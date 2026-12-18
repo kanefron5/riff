@@ -4,7 +4,16 @@ import AppKit
 @MainActor
 final class RiffDelegate: NSObject, NSApplicationDelegate {
     var store: Store?
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    weak var mainWindow: NSWindow?
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            mainWindow?.makeKeyAndOrderFront(nil)
+        }
+        return true
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let store else { return .terminateNow }
         Task {
@@ -49,7 +58,7 @@ struct RiffApp: App {
                     .foregroundStyle(.white)
                     .frame(minWidth: 910, minHeight: 610)
                     .ignoresSafeArea(.container, edges: .top)
-                    .background(WindowReader())
+                    .background(WindowReader { delegate.mainWindow = $0 })
                     .task {
                         delegate.store = store
                         await store.start()
@@ -93,10 +102,15 @@ struct RiffApp: App {
 }
 
 struct WindowReader: NSViewRepresentable {
+    var onWindow: (NSWindow) -> Void
+
     final class Reader: NSView {
+        var onWindow: ((NSWindow) -> Void)?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
+            onWindow?(window)
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.backgroundColor = .black
@@ -105,7 +119,11 @@ struct WindowReader: NSViewRepresentable {
             window.isMovableByWindowBackground = true
         }
     }
-    func makeNSView(context: Context) -> NSView { Reader() }
+    func makeNSView(context: Context) -> NSView {
+        let reader = Reader()
+        reader.onWindow = onWindow
+        return reader
+    }
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
