@@ -1,0 +1,290 @@
+import Foundation
+import XCTest
+@testable import Riff
+
+final class LibraryTests: XCTestCase {
+    private let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("RiffLibrary-\(UUID().uuidString)", isDirectory: true)
+    private var music: URL { root.appendingPathComponent("Новая музыка", isDirectory: true) }
+    private var data: URL { root.appendingPathComponent("Database", isDirectory: true) }
+    private let files = FileManager.default
+
+    private actor Reader {
+        var count = 0
+
+        func read(_ url: URL, _ sidecar: URL?) throws -> AudioTags {
+            count += 1
+            let title = try String(contentsOf: url, encoding: .utf8)
+            guard title != "corrupt" else { throw Metadata.Failure.unreadable }
+            let cover = try sidecar.map { try String(contentsOf: $0, encoding: .utf8) }
+            return AudioTags(title: title, artist: "Артист", album: "Альбом", albumArtist: "Группа",
+                             genre: cover ?? "Рок", year: 2003, disc: 1, number: 2, duration: 123.5, artwork: nil)
+        }
+    }
+
+    private let reader = Reader()
+
+    private func library() throws -> Library {
+        try Library(directory: data, reader: { [reader] url, _, image in try await reader.read(url, image) })
+    }
+
+    override func setUpWithError() throws {
+        try files.createDirectory(at: music, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try files.removeItem(at: root)
+    }
+
+    @discardableResult
+    private func write(_ name: String, _ contents: String) throws -> URL {
+        let url = music.appendingPathComponent(name)
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(contents.utf8).write(to: url)
+        return url
+    }
+
+    func testSQLiteRelationshipsPersistAcrossLaunches() async throws {
+        let first = try library()
+        let source = try await first.add(music, automatic: true)
+        try write("01.MP3", "Первый")
+        try write("Альбом/02.flac", "Второй")
+        try write("Альбом/.hidden.mp3", "Скрытый")
+        try write("Альбом/ignore.txt", "Текст")
+        try files.createSymbolicLink(at: music.appendingPathComponent("loop"), withDestinationURL: music)
+        _ = try await first.scan(source.id) { _ in }
+        let state = try await first.snapshot()
+        XCTAssertEqual(state.tracks.count, 2)
+        let one = try XCTUnwrap(state.tracks.first { $0.title == "Первый" })
+        let two = try XCTUnwrap(state.tracks.first { $0.title == "Второй" })
+        XCTAssertEqual(two.path, "Альбом/02.flac")
+        XCTAssertEqual(two.duration, 123.5)
+        try await first.setAutomatic(source.id, false)
+        try await first.like(two.id, true)
+        let list = try await first.createPlaylist("Избранное")
+        try await first.renamePlaylist(list, "  На USB  ")
+        try await first.setTracks(list, [two.id, one.id, one.id])
+        do {
+            try await first.setTracks(list, ["unknown-id"])
+            XCTFail("Foreign key violation should roll back the playlist edit")
+        } catch { }
+        var play = Listen(id: "first", trackID: two.id, started: Date(), seconds: 7.5, repeated: false)
+        try await first.record(play)
+        play.seconds = 22
+        try await first.record(play)
+        play.seconds = 14
+        try await first.record(play)
+        play.id = "loop"
+        play.started.addTimeInterval(30)
+        play.repeated = true
+        try await first.record(play)
+
+        let reopened = try library()
+        let result = try await reopened.snapshot()
+        XCTAssertEqual(result.sources.first?.automatic, false)
+        XCTAssertNotNil(result.sources.first?.lastScan)
+        XCTAssertEqual(result.tracks.filter { $0.liked != nil }.map(\.id), [two.id])
+        XCTAssertEqual(result.playlists, [Playlist(id: list, name: "На USB", trackIDs: [two.id, one.id])])
+        XCTAssertEqual(result.listens.map(\.seconds), [14, 22])
+        XCTAssertEqual(result.listens.map(\.repeated), [true, false])
+        try await reopened.deletePlaylist(list)
+        try await reopened.like(two.id, false)
+        let edited = try await reopened.snapshot()
+        XCTAssertTrue(edited.playlists.isEmpty)
+        XCTAssertTrue(edited.tracks.allSatisfy { $0.liked == nil })
+        XCTAssertEqual(edited.listens.count, 2)
+    }
+
+    func testIncrementalReadAndReappearance() async throws {
+        let db = try library()
+        let url = try write("song.m4a", "Первый")
+        let source = try await db.add(music, automatic: false)
+        _ = try await db.scan(source.id) { _ in }
+        let initial = try await db.snapshot()
+        let track = try XCTUnwrap(initial.tracks.first)
+        let list = try await db.createPlaylist("Mix")
+        try await db.setTracks(list, [track.id])
+        try await db.like(track.id, true)
+        _ = try await db.scan(source.id) { _ in }
+        let count = await reader.count
+        XCTAssertEqual(count, 1)
+        try write("FOLDER.jpg", "first")
+        _ = try await db.scan(source.id) { _ in }
+        try write("FOLDER.jpg", "changed")
+        _ = try await db.scan(source.id) { _ in }
+        let changed = try await db.snapshot()
+        XCTAssertEqual(changed.tracks.first?.genre, "changed")
+        let countAfterChange = await reader.count
+        XCTAssertEqual(countAfterChange, 3)
+
+        let renamed = music.appendingPathComponent("Переименован.m4a")
+        try files.moveItem(at: url, to: renamed)
+        _ = try await db.scan(source.id) { _ in }
+        let moved = try await db.snapshot()
+        XCTAssertEqual(moved.tracks.first?.id, track.id)
+        XCTAssertEqual(moved.tracks.first?.path, renamed.lastPathComponent)
+
+        try write(renamed.lastPathComponent, "corrupt")
+        let errors = try await db.scan(source.id) { _ in }
+        XCTAssertEqual(errors, 1)
+        let damaged = try await db.snapshot()
+        XCTAssertEqual(damaged.tracks.first?.title, track.title)
+        try files.removeItem(at: renamed)
+        _ = try await db.scan(source.id) { _ in }
+        let absent = try await db.snapshot()
+        XCTAssertTrue(absent.tracks.isEmpty)
+        XCTAssertEqual(absent.playlists.first?.trackIDs, [])
+        try write(renamed.lastPathComponent, "Возврат")
+        _ = try await db.scan(source.id) { _ in }
+        let restored = try await db.snapshot()
+        XCTAssertEqual(restored.tracks.first?.id, track.id)
+        XCTAssertEqual(restored.tracks.first?.title, "Возврат")
+        XCTAssertNotNil(restored.tracks.first?.liked)
+        XCTAssertEqual(restored.playlists.first?.trackIDs, [track.id])
+    }
+
+    func testEjectDuringScanAndOfflineLaunchDoNotMutateCatalog() async throws {
+        let db = try library()
+        let folder = music
+        let disconnected = root.appendingPathComponent("disconnected")
+        let source = try await db.add(folder, automatic: true)
+        try write("song.flac", "Первый")
+        _ = try await db.scan(source.id) { _ in }
+        let state = try await db.snapshot()
+        let track = try XCTUnwrap(state.tracks.first)
+        try await db.like(track.id, true)
+        let playlist = try await db.createPlaylist("Проверка")
+        try await db.setTracks(playlist, [track.id])
+        try await db.record(.init(id: "1", trackID: track.id, started: Date(), seconds: 12, repeated: false))
+        let before = try await db.snapshot()
+        try write("new.mp3", "Второй")
+        do {
+            _ = try await db.scan(source.id) { _ in
+                try? FileManager.default.moveItem(at: folder, to: disconnected)
+            }
+            XCTFail("An interrupted enumeration must never commit")
+        } catch { }
+        let reopened = try library()
+        do {
+            _ = try await reopened.scan(source.id) { _ in }
+            XCTFail("An offline scan must fail")
+        } catch { }
+        let offline = try await reopened.snapshot()
+        XCTAssertEqual(offline.sources.first?.online, false)
+        XCTAssertEqual(offline.sources.first?.lastScan, before.sources.first?.lastScan)
+        XCTAssertEqual(offline.tracks, before.tracks)
+        XCTAssertEqual(offline.playlists, before.playlists)
+        XCTAssertEqual(offline.listens.map(\.id), ["1"])
+        try files.moveItem(at: disconnected, to: folder)
+        let reconnected = try await reopened.refreshSources()
+        XCTAssertEqual(reconnected.first?.online, true)
+        let returned = try await reopened.snapshot()
+        XCTAssertEqual(returned.tracks, before.tracks)
+        _ = try await reopened.scan(source.id) { _ in }
+        let rescanned = try await reopened.snapshot()
+        XCTAssertEqual(rescanned.tracks.count, 2)
+        XCTAssertEqual(rescanned.playlists, before.playlists)
+    }
+
+    func testVolumeIdentityAndReadding() async throws {
+        let db = try library()
+        let url = try write("Nested/song.mp3", "Трек")
+        let source = try await db.add(music, automatic: false)
+        let same = try await db.add(music, automatic: true)
+        XCTAssertEqual(same.id, source.id)
+        XCTAssertTrue(same.automatic)
+        do {
+            _ = try await db.add(url.deletingLastPathComponent(), automatic: false)
+            XCTFail("Overlapping paths lead to duplicated tracks")
+        } catch { }
+        let base = try XCTUnwrap(music.resourceValues(forKeys: [.volumeURLKey]).volume)
+        var staleMount = source
+        staleMount.path = root.appendingPathComponent("old volume").path
+        XCTAssertEqual(LibraryVolumes.resolve(staleMount, mountedRoots: [base])?.path, source.path)
+        // A user can select the entire mounted volume instead of a subfolder.
+        staleMount.relativePath = ""
+        XCTAssertEqual(LibraryVolumes.resolve(staleMount, mountedRoots: [base])?.path, base.path)
+        var wrongVolume = source
+        wrongVolume.volumeID = UUID().uuidString
+        XCTAssertNil(LibraryVolumes.resolve(wrongVolume, mountedRoots: [base]))
+        _ = try await db.scan(source.id) { _ in }
+        let first = try await db.snapshot()
+        try await db.removeSource(source.id)
+        let removed = try await db.snapshot()
+        XCTAssertTrue(removed.sources.isEmpty)
+        XCTAssertTrue(removed.tracks.isEmpty)
+        XCTAssertTrue(files.fileExists(atPath: url.path))
+        let restored = try await db.add(music, automatic: false)
+        XCTAssertEqual(restored.id, source.id)
+        let current = try await db.snapshot()
+        XCTAssertEqual(first.tracks, current.tracks)
+    }
+
+    func testRealTagsAndArtworkSurviveDisconnect() async throws {
+        guard let ffmpeg = AudioTools.url("ffmpeg") else { throw XCTSkip("FFmpeg нужен для создания тестовых файлов") }
+        func generate(_ arguments: [String]) throws {
+            let process = Process()
+            process.executableURL = ffmpeg
+            process.arguments = ["-nostdin", "-v", "error", "-y"] + arguments
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        let album = music.appendingPathComponent("Альбом", isDirectory: true)
+        try files.createDirectory(at: album, withIntermediateDirectories: true)
+        try generate(["-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1", "-update", "1",
+                      album.appendingPathComponent("cover.jpg").path])
+        for ext in ["mp3", "m4a", "flac"] {
+            try generate(["-f", "lavfi", "-i", "sine=duration=1", "-metadata", "artist=Группа",
+                          "-metadata", "title=Трек \(ext)", "-metadata", "album=Дебют",
+                          album.appendingPathComponent("Трек.\(ext)").path])
+        }
+        let db = try Library(directory: data)
+        let source = try await db.add(music, automatic: true)
+        let errors = try await db.scan(source.id) { _ in }
+        XCTAssertEqual(errors, 0)
+        let scanned = try await db.snapshot()
+        XCTAssertEqual(Set(scanned.tracks.map(\.title)), Set(["Трек mp3", "Трек m4a", "Трек flac"]))
+        for track in scanned.tracks {
+            XCTAssertEqual(track.album, "Дебют")
+            XCTAssertEqual(track.artist, "Группа")
+            XCTAssertTrue(files.fileExists(atPath: URL(fileURLWithPath: source.path).appendingPathComponent(track.path).path))
+            XCTAssertNotNil(track.artwork)
+        }
+        try files.moveItem(at: music, to: root.appendingPathComponent("detached"))
+        let after = try await db.snapshot()
+        XCTAssertEqual(after.sources.first?.online, false)
+        XCTAssertEqual(after.tracks, scanned.tracks)
+        let art = try XCTUnwrap(after.tracks.first?.artwork)
+        XCTAssertTrue(files.fileExists(atPath: data.appendingPathComponent("Artwork").appendingPathComponent(art).path))
+    }
+
+    func testCancellationLeavesPreviousScanIntact() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: false)
+        try write("song.mp3", "Первый")
+        _ = try await db.scan(source.id) { _ in }
+        let before = try await db.snapshot()
+        try write("new.flac", "Второй")
+        let started = expectation(description: "Сканирование началось")
+        let slow = try Library(directory: data, reader: { [reader] url, _, image in
+            started.fulfill()
+            try await Task.sleep(for: .seconds(10))
+            return try await reader.read(url, image)
+        })
+        let scan = Task { try await slow.scan(source.id) { _ in } }
+        await fulfillment(of: [started], timeout: 2)
+        // The metadata task must not block ongoing playback writes.
+        let oldTrack = try XCTUnwrap(before.tracks.first)
+        try await slow.record(.init(id: "listen", trackID: oldTrack.id, started: Date(), seconds: 15, repeated: false))
+        scan.cancel()
+        do {
+            _ = try await scan.value
+            XCTFail("Cancelled scan should not succeed")
+        } catch is CancellationError { }
+        let after = try await slow.snapshot()
+        XCTAssertEqual(after.tracks, before.tracks)
+        XCTAssertEqual(after.sources, before.sources)
+        XCTAssertEqual(after.listens.map(\.seconds), [15])
+    }
+}

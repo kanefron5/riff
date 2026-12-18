@@ -1,0 +1,168 @@
+import SwiftUI
+import AppKit
+
+@MainActor
+final class RiffDelegate: NSObject, NSApplicationDelegate {
+    var store: Store?
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let store else { return .terminateNow }
+        Task {
+            await store.shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+
+@main
+struct RiffApp: App {
+    @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
+    let store: Store?
+    let failure: String
+    init() {
+        do {
+            var directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                         appropriateFor: nil, create: true).appendingPathComponent("Riff")
+            var integrate = true
+            #if DEBUG
+            if let path = ProcessInfo.processInfo.environment["RIFF_TEST_DATA"] {
+                directory = URL(fileURLWithPath: path, isDirectory: true)
+                integrate = false
+            }
+            #endif
+            store = try Store(directory: directory, systemIntegration: integrate)
+            failure = ""
+        } catch { store = nil; failure = error.localizedDescription }
+    }
+
+    var body: some Scene {
+        Window("Riff", id: "main") {
+            if let store {
+                Shell()
+                    .environment(store)
+                    .preferredColorScheme(.dark)
+                    .tint(.greenRI)
+                    .buttonStyle(.plain)
+                    .focusEffectDisabled()
+                    .font(.system(size: 14))
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 910, minHeight: 610)
+                    .ignoresSafeArea(.container, edges: .top)
+                    .background(WindowReader())
+                    .task {
+                        delegate.store = store
+                        await store.start()
+                    }
+            } else {
+                ContentUnavailableView("Не удалось открыть медиатеку", systemImage: "externaldrive.badge.exclamationmark",
+                                       description: Text(failure)).frame(width: 520, height: 300)
+            }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1110, height: 780)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Добавить папку…") { store?.pickFolder() }.keyboardShortcut("o")
+                Button("Новый плейлист…") { store?.dialog = .newPlaylist([]) }.keyboardShortcut("n")
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Папки с музыкой…") { store?.go(.sources) }.keyboardShortcut(",")
+            }
+            CommandMenu("Медиатека") {
+                Button("Главная") { store?.go(.home) }.keyboardShortcut("1")
+                Button("Все треки") { store?.go(.tracks) }.keyboardShortcut("2")
+                Button("Любимые треки") { store?.go(.favorites) }.keyboardShortcut("3")
+                Button("История") { store?.go(.history) }.keyboardShortcut("4")
+                Button("Поиск") { store?.focusSearch() }.keyboardShortcut("f")
+                Divider()
+                Button("Обновить папки") { store?.scanAll() }.keyboardShortcut("r")
+                Button("Назад") { store?.goBack() }.keyboardShortcut("[")
+                Button("Вперёд") { store?.goForward() }.keyboardShortcut("]")
+            }
+            CommandMenu("Воспроизведение") {
+                Button("Воспроизвести / пауза") { store?.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
+                Button("Следующий трек") { store?.player.next() }.keyboardShortcut(.rightArrow)
+                Button("Предыдущий трек") { store?.player.previous() }.keyboardShortcut(.leftArrow)
+                Button("Перемешать") { store?.player.toggleShuffle() }.keyboardShortcut("s")
+                Button("Повтор") { store?.player.cycleRepeat() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Очередь") { store?.show(.queue) }.keyboardShortcut("j")
+            }
+        }
+    }
+}
+
+struct WindowReader: NSViewRepresentable {
+    final class Reader: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = .black
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.tabbingMode = .disallowed
+            window.isMovableByWindowBackground = true
+        }
+    }
+    func makeNSView(context: Context) -> NSView { Reader() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+struct Shell: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        @Bindable var store = store
+        GeometryReader { geo in
+            let narrow = geo.size.width < 1020 && store.panel != nil
+            let side: CGFloat = store.collapsed || narrow ? 72 : store.wide && store.panel == nil ? min(425, geo.size.width * 0.39) : min(312, geo.size.width * 0.315)
+            VStack(spacing: 0) {
+                TopBar().frame(height: 64)
+                HStack(spacing: 8) {
+                    Sidebar(compact: side < 100).frame(width: side).pane()
+                    MainPage()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .pane()
+                        .overlay(alignment: .bottom) {
+                            if let text = store.toast {
+                                Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
+                                    .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                                    .shadow(radius: 18).padding(18).allowsHitTesting(false)
+                            }
+                        }
+                    if let panel = store.panel {
+                        Inspector(panel: panel).frame(width: min(320, geo.size.width * 0.26)).pane()
+                    } else {
+                        Button { store.show(.nowPlaying) } label: {
+                            Image(systemName: "chevron.left").font(.system(size: 16)).foregroundStyle(Color.muted)
+                                .frame(width: 32).frame(maxHeight: .infinity).contentShape(Rectangle())
+                        }.pane().help("Сейчас играет")
+                    }
+                }
+                .padding(.leading, 8).padding(.trailing, store.panel == nil ? 0 : 8)
+                PlaybackBar(player: store.player).frame(height: 88)
+            }
+            .background(.black)
+        }
+        .sheet(item: $store.dialog) { dialog in
+            DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
+        }
+        .alert("Riff", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
+            Button("Закрыть") { store.alert = nil }
+        } message: { Text(store.alert ?? "") }
+    }
+}
+
+struct MainPage: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        Group {
+            switch store.page {
+            case .home, .albums, .artists, .playlists: Discover()
+            case .sources: SourcesView()
+            case .history: HistoryView()
+            default: CollectionView(page: store.page)
+            }
+        }.id(store.page)
+    }
+}

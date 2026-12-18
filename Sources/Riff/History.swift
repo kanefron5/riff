@@ -1,0 +1,126 @@
+import SwiftUI
+
+struct HistoryView: View {
+    @Environment(Store.self) var store
+    @State private var range = 0
+
+    var events: [Listen] {
+        let calendar = Calendar.current
+        guard range > 0, let start = calendar.date(byAdding: .day, value: 1 - range, to: calendar.startOfDay(for: Date())) else { return store.listens }
+        return store.listens.filter { $0.started >= start }
+    }
+    var body: some View {
+        let history = events
+        let stats = HistoryStats(history)
+        let tracks = stats.topIDs.compactMap { store.catalog.byID[$0] }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Text("История").font(.system(size: 32, weight: .heavy))
+                    Spacer()
+                    Menu {
+                        Picker("Период", selection: $range) {
+                            Text("За всё время").tag(0)
+                            Text("7 дней").tag(7)
+                            Text("30 дней").tag(30)
+                            Text("365 дней").tag(365)
+                        }.pickerStyle(.inline)
+                    } label: {
+                        Text(range == 0 ? "За всё время" : "\(range) дней")
+                    }.fixedSize()
+                }
+                HStack(spacing: 10) {
+                    metric("Прослушано", durationText(stats.totalSeconds))
+                    metric("Запуски", history.count.formatted())
+                    metric("Повторы", stats.loops.formatted())
+                }
+                if !history.isEmpty {
+                    if range == 0 || range >= 7 { week(stats) }
+                    if !tracks.isEmpty {
+                        Button { store.go(.replays) } label: {
+                            HStack {
+                                Text("На повторе").font(.system(size: 22, weight: .bold))
+                                Image(systemName: "chevron.right").foregroundStyle(Color.muted)
+                            }
+                        }.padding(.top, 5)
+                        VStack(spacing: 2) {
+                            ForEach(Array(tracks.prefix(5).enumerated()), id: \.element.id) { index, t in
+                                let count = stats.perTrack[t.id] ?? .init()
+                                eventRow(t, detail: "Запусков \(count.times) • повторов \(count.loops)",
+                                         time: durationText(count.seconds)) { store.player.play(tracks, at: index) }
+                            }
+                        }
+                    }
+                    Text("Последние прослушивания").font(.system(size: 22, weight: .bold)).padding(.top, 5)
+                    LazyVStack(spacing: 1) {
+                        ForEach(history) { event in
+                            let date = event.started.formatted(date: .abbreviated, time: .shortened)
+                            if let track = store.catalog.byID[event.trackID] {
+                                eventRow(track, detail: date + (event.repeated ? " • Повтор" : ""),
+                                         time: clockText(event.seconds)) { store.player.play([track], at: 0) }
+                            } else {
+                                HStack {
+                                    Text("Трек вне медиатеки • " + date)
+                                    Spacer()
+                                    Text(clockText(event.seconds))
+                                }.foregroundStyle(Color.muted).padding(10)
+                            }
+                        }
+                    }
+                } else {
+                    VStack(spacing: 14) {
+                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 46, weight: .light)).foregroundStyle(Color.muted)
+                        Text("Пока нет прослушиваний").font(.system(size: 21, weight: .bold))
+                        Text("Здесь появятся треки, время прослушивания и повторы.")
+                            .foregroundStyle(Color.muted).multilineTextAlignment(.center)
+                        Chip(title: "Все треки", active: true) { store.go(.tracks) }.padding(.top, 8)
+                    }.padding(.top, 58).frame(maxWidth: .infinity)
+                }
+            }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+        }.background(alignment: .top) {
+            LinearGradient(colors: [Color(hex: 0x45223b), .paneRI], startPoint: .top, endPoint: .bottom).frame(height: 275)
+        }
+    }
+
+    func metric(_ label: String, _ amount: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).foregroundStyle(Color.muted).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(amount).font(.system(size: 23, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    func week(_ stats: HistoryStats) -> some View {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let maxTime = max(1, days.map { stats.days[$0] ?? 0 }.max() ?? 1)
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("За последние 7 дней").font(.system(size: 17, weight: .bold))
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(days, id: \.self) { day in
+                    let value = stats.days[day] ?? 0
+                    VStack(spacing: 7) {
+                        RoundedRectangle(cornerRadius: 4).fill(value > 0 ? Color.greenRI : Color.white.opacity(0.14))
+                            .frame(height: max(3, value / maxTime * 62))
+                        Text(day.formatted(.dateTime.day().month(.twoDigits))).font(.system(size: 11)).foregroundStyle(Color.muted)
+                    }.frame(maxWidth: .infinity).help(durationText(value))
+                }
+            }
+        }.padding(16).background(Color.raised, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    func eventRow(_ t: Track, detail: String, time: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Art(key: t.artwork, size: 42)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(t.title + " • " + t.artist).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                    Text(detail).font(.system(size: 13)).foregroundStyle(Color.muted).lineLimit(1)
+                }
+                Spacer()
+                Text(time).foregroundStyle(Color.muted).monospacedDigit().fixedSize()
+            }.padding(7)
+        }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }
+    }
+}

@@ -1,0 +1,219 @@
+import AVFAudio
+import Foundation
+import XCTest
+@testable import Riff
+
+final class PlayerTests: XCTestCase {
+    private func track(_ id: String) -> Track {
+        Track(id: id, sourceID: "test", path: id, title: id, artist: "", album: "",
+              albumArtist: "", genre: "", year: 0, disc: 0, number: 0,
+              duration: 30, artwork: nil, added: .distantPast, liked: nil)
+    }
+
+    func testShuffleWithDuplicatesAndQueueEdits() {
+        var queue = PlayerQueue()
+        queue.replace(with: ["a", "b", "c", "a", "d"].map(track), at: 3)
+        queue.toggleShuffle()
+        XCTAssertEqual(queue.index, 0)
+        XCTAssertEqual(queue.current?.id, "a")
+        queue.append(track("e"))
+        queue.remove(at: queue.tracks.firstIndex(where: { $0.id == "b" })!)
+        queue.toggleShuffle()
+        XCTAssertEqual(queue.tracks.map(\.id), ["a", "c", "a", "d", "e"])
+        XCTAssertEqual(queue.index, 2)
+        queue.remove(at: 0)
+        XCTAssertEqual(queue.index, 1)
+        XCTAssertEqual(queue.current?.id, "a")
+        while !queue.tracks.isEmpty { queue.remove(at: 0) }
+        XCTAssertNil(queue.current)
+        queue.append(track("new"))
+        XCTAssertEqual(queue.current?.id, "new")
+    }
+
+    func testRepeatOneDoesNotOverrideExplicitNext() {
+        var queue = PlayerQueue()
+        queue.replace(with: ["a", "b"].map(track), at: 0)
+        XCTAssertEqual(queue.nextIndex(repeating: .one, automatic: true), 0)
+        XCTAssertEqual(queue.nextIndex(repeating: .one, automatic: false), 1)
+        queue.select(1)
+        XCTAssertEqual(queue.nextIndex(repeating: .all, automatic: true), 0)
+        XCTAssertNil(queue.nextIndex(repeating: .off, automatic: true))
+    }
+
+    func testHistoryExcludesSeeksAndResumesSameSession() throws {
+        var clock = PlayerSession(trackID: "x", position: 0, repeated: true)
+        clock.sample(3)
+        XCTAssertNil(clock.checkpoint(force: false))
+        let paused = try XCTUnwrap(clock.checkpoint(force: true))
+        XCTAssertEqual(paused.seconds, 3)
+        XCTAssertNil(clock.checkpoint(force: true))
+        clock.rebase(to: 50)
+        clock.sample(52)
+        clock.rebase(to: 1)
+        clock.sample(4)
+        let resumed = try XCTUnwrap(clock.checkpoint(force: false))
+        XCTAssertEqual(resumed.seconds, 8)
+        XCTAssertEqual(resumed.id, paused.id)
+        XCTAssertTrue(resumed.repeated)
+        clock.sample(.nan)
+        clock.sample(0)
+        XCTAssertNil(clock.checkpoint(force: true))
+    }
+
+    @MainActor
+    func testDisconnectedDiskKeepsQueueAndAllowsCancellingAutoResume() async throws {
+        let suite = "RiffPlayerTest-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        player.onListen = { _ in XCTFail("No audio was played") }
+        player.volume = 0.4
+        player.toggleMute()
+        XCTAssertEqual(player.volume, 0)
+        player.toggleMute()
+        XCTAssertEqual(player.volume, 0.4)
+        player.volume = 2
+        XCTAssertEqual(player.volume, 1)
+        player.volume = .nan
+        XCTAssertEqual(player.volume, 0)
+        player.play(["a", "b"].map(track), at: 1)
+        XCTAssertTrue(player.waiting)
+        XCTAssertTrue(player.willResume)
+        XCTAssertFalse(player.playing)
+        player.seek(12)
+        player.refreshAvailability()
+        XCTAssertEqual(player.elapsed, 12)
+        XCTAssertEqual(player.current?.id, "b")
+        XCTAssertEqual(player.queue.count, 2)
+        player.toggle()
+        player.resolve = { _ in URL(fileURLWithPath: "/tmp/unused.wav") }
+        player.refreshAvailability()
+        XCTAssertFalse(player.waiting)
+        XCTAssertFalse(player.willResume)
+        XCTAssertFalse(player.loading)
+        XCTAssertEqual(player.elapsed, 12)
+    }
+
+    private func writeSilence(at url: URL) throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
+        let frames: AVAudioFrameCount = 44100
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+        buffer.frameLength = frames
+        let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+        samples.update(repeating: 0, count: Int(frames))
+        let output = try AVAudioFile(forWriting: url, settings: format.settings)
+        try output.write(from: buffer)
+    }
+
+    func testDecodeCancelsAndCleansUpTemporaryPCM() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("RiffTest-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url)
+        let cancelled = PlayerDecoder()
+        cancelled.cancel()
+        XCTAssertThrowsError(try cancelled.open(url)) { XCTAssertTrue($0 is CancellationError) }
+        let direct = try PlayerDecoder().open(url)
+        XCTAssertFalse(direct.converted)
+        XCTAssertEqual(direct.player.duration, 1, accuracy: 0.01)
+        guard AudioTools.url("ffmpeg") != nil else { return }
+        var file: PlayerAudio? = try PlayerDecoder().open(url, convert: true)
+        let temp = try XCTUnwrap(file?.player.url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: temp.path))
+        XCTAssertNotEqual(url, temp)
+        file = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: temp.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @MainActor
+    func testLocalFormatQueue() async throws {
+        guard let executable = AudioTools.url("ffmpeg") else {
+            throw XCTSkip("Для создания тестовых файлов нужен FFmpeg")
+        }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("RiffFormats-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = ["silent.wav", "silent.flac", "silent.mp3", "aac.m4a", "alac.m4a", "silent.aac",
+                     "silent.aiff", "silent.ogg", "silent.opus", "silent.wma"]
+        let process = Process()
+        process.executableURL = executable
+        var args = ["-nostdin", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=0.4"]
+        for file in files {
+            if file == "alac.m4a" { args += ["-c:a", "alac"] }
+            args.append(directory.appendingPathComponent(file).path)
+        }
+        process.arguments = args
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+        let probe = try AVAudioPlayer(contentsOf: directory.appendingPathComponent(files[0]))
+        probe.volume = 0
+        guard probe.prepareToPlay() else { throw XCTSkip("Нет доступа к аудиовыходу Core Audio") }
+        probe.stop()
+
+        let suite = "RiffPlayerTest-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        var heard: [String] = []
+        player.onListen = { event in
+            XCTAssertEqual(event.seconds, 0.4, accuracy: 0.1, event.trackID)
+            heard.append(event.trackID)
+        }
+        player.onError = { XCTFail($0) }
+        player.resolve = { directory.appendingPathComponent($0.path) }
+        player.volume = 0
+        player.play(files.map(track), at: 0)
+        for _ in 0..<300 where player.willResume { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(heard, files)
+        XCTAssertFalse(player.willResume)
+    }
+
+    @MainActor
+    func testSilentPlaybackAcrossReconnect() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("RiffTest-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url)
+        let probe = try AVAudioPlayer(contentsOf: url)
+        probe.volume = 0
+        guard probe.prepareToPlay() else { throw XCTSkip("Нет доступа к аудиовыходу Core Audio") }
+        probe.stop()
+
+        let suite = "RiffPlayerTest-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        var online = true
+        var events: [String: Listen] = [:]
+        player.onListen = { events[$0.id] = $0 }
+        player.onError = { XCTFail($0) }
+        player.resolve = { _ in online ? url : nil }
+        player.volume = 0
+        player.play([track("silence")], at: 0)
+        for _ in 0..<80 where !player.playing { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertTrue(player.playing)
+        try await Task.sleep(for: .milliseconds(180))
+        player.pause()
+        let paused = player.elapsed
+        XCTAssertGreaterThan(paused, 0)
+        player.seek(0.5)
+        player.resume()
+        try await Task.sleep(for: .milliseconds(125))
+        online = false
+        player.refreshAvailability()
+        XCTAssertTrue(player.waiting)
+        XCTAssertFalse(player.playing)
+        XCTAssertGreaterThan(player.elapsed, 0.5)
+        online = true
+        player.refreshAvailability()
+        for _ in 0..<100 where player.willResume { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertFalse(player.waiting)
+        XCTAssertFalse(player.willResume)
+        XCTAssertEqual(events.count, 1)
+        let event = try XCTUnwrap(events.values.first)
+        XCTAssertEqual(event.seconds, paused + 0.5, accuracy: 0.04)
+    }
+}
