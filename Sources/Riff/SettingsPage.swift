@@ -107,6 +107,7 @@ private struct SettingsButton: ButtonStyle {
         configuration.label.font(.system(size: 14, weight: .bold))
             .padding(.horizontal, 16).frame(height: 34)
             .background(.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
+            .pointerStyle(enabled ? .link : nil)
             .opacity(enabled ? 1 : 0.45)
     }
 }
@@ -117,7 +118,7 @@ private struct LibrarySettings: View {
         @Bindable var settings = store
         SettingRow(title: "Только исполнители альбомов",
                    detail: "В разделе «Исполнители» показывать имена из тега Album Artist. Если тег пуст, использовать первого исполнителя трека. Приглашённых артистов по-прежнему можно найти по трекам.") {
-            Toggle("Только исполнители альбомов", isOn: $settings.albumArtistsOnly)
+            Toggle("Только исполнители альбомов", isOn: $settings.albumArtistsOnly).handCursor()
         }
         SettingRow(title: "Папки с музыкой", detail: "Riff ищет треки и во вложенных папках. При отключении диска список треков сохранится.") {
             Button("Добавить папку") { store.pickFolder() }.buttonStyle(SettingsButton())
@@ -151,13 +152,13 @@ private struct RecommendationSettings: View {
     var body: some View {
         @Bindable var settings = store
         SettingRow(title: "Локальные рекомендации", detail: explanation) {
-            Toggle("Локальные рекомендации", isOn: $settings.recommendations)
+            Toggle("Локальные рекомендации", isOn: $settings.recommendations).handCursor()
         }
         if store.recommendations { IndexSettings() }
         SettingRow(title: "Музыка без остановки",
                    detail: store.recommendations ? "Подбирать похожие треки, когда очередь закончится." : "Сначала включите локальные рекомендации.",
                    help: "Когда закончится альбом, плейлист или очередь, Riff продолжит играть музыку из вашей медиатеки. Он подберёт треки по тому, что вы только что слушали и что вам нравится. Если включён повтор, сначала выключите его. «Моя волна» и радио по треку работают независимо от этой настройки.") {
-            Toggle("Музыка без остановки", isOn: $settings.continuation).disabled(!store.recommendations)
+            Toggle("Музыка без остановки", isOn: $settings.continuation).handCursor().disabled(!store.recommendations)
         }
     }
 }
@@ -194,7 +195,7 @@ private struct IndexSettings: View {
                 .font(.caption).foregroundStyle(Color.muted)
         }.disabled(store.resetting)
         .alert("Удалить индекс рекомендаций?", isPresented: $confirming) {
-            Button("Отмена", role: .cancel) {}
+            Button("Отмена", role: .cancel) {}.handCursor()
             Button(rebuild ? "Перестроить" : "Сбросить", role: .destructive) {
                 store.resetAudio(rebuild: rebuild)
             }
@@ -218,7 +219,7 @@ private struct CrossfadeSettings: View {
             HStack(spacing: 12) {
                 Text("0 сек.")
                 Slider(value: Binding(get: { Double(player.crossfade) },
-                                      set: { player.crossfade = Int($0.rounded()) }), in: 0...12)
+                                      set: { player.crossfade = Int($0.rounded()) }), in: 0...12).handCursor()
                     .accessibilityLabel("Плавный переход между треками")
                     .accessibilityValue("\(player.crossfade) сек.")
                 Text("12 сек.")

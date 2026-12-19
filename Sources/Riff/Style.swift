@@ -21,6 +21,104 @@ extension View {
     }
 }
 
+private struct HandCursor: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content.pointerStyle(enabled ? .link : nil)
+    }
+}
+
+extension View {
+    func handCursor() -> some View { modifier(HandCursor()) }
+}
+
+struct RiffButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        PlainButtonStyle().makeBody(configuration: configuration).handCursor()
+    }
+}
+
+struct CollectionHover: ViewModifier {
+    @Environment(Store.self) private var store
+    let page: Page
+    let inset: CGFloat
+    var cardSize: CGFloat? = nil
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        let selected = cardSize == nil && store.page == page
+        content
+            .buttonStyle(.plain).handCursor()
+            .background(selected ? Color(hex: hovered ? 0x333333 : 0x292929) : hovered ? Color.raised : .clear,
+                        in: RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .topLeading) {
+                if hovered {
+                    ZStack {
+                        if let cardSize {
+                            RoundedRectangle(cornerRadius: page.isArtist ? cardSize / 2 : 4)
+                                .fill(.black.opacity(0.24))
+                                .frame(width: cardSize, height: cardSize)
+                                .allowsHitTesting(false)
+                        }
+                        CollectionPlayback(page: page, cardSize: cardSize)
+                    }
+                    .padding(inset)
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.13), value: hovered)
+    }
+
+}
+
+struct CollectionPlayback: View {
+    @Environment(Store.self) private var store
+    let page: Page
+    var cardSize: CGFloat? = nil
+    var shortcut = false
+
+    @ViewBuilder var body: some View {
+        let catalog = store.catalog
+        let tracks = page == .replays
+            ? HistoryStats(store.listens).topIDs.compactMap { catalog.byID[$0] }
+            : catalog.items(page)
+        if !tracks.isEmpty {
+            let queue = store.player.queue
+            let current = store.currentID != nil && queue.count == tracks.count &&
+                (store.player.shuffled
+                    ? queue.map(\.id).sorted() == tracks.map(\.id).sorted()
+                    : queue.elementsEqual(tracks) { $0.id == $1.id })
+            let playing = current && store.isPlaying
+            let action = {
+                if current { store.player.toggle() }
+                else { store.player.play(tracks, at: store.player.shuffled ? tracks.indices.randomElement() ?? 0 : 0) }
+            }
+            if shortcut {
+                PlayButton(playing: playing, side: 32, action: action)
+                    .shadow(color: .black.opacity(0.42), radius: 5, y: 3)
+            } else if let cardSize {
+                PlayButton(playing: playing, side: min(48, cardSize * 0.4), action: action)
+                    .shadow(color: .black.opacity(0.35), radius: 5, y: 3)
+                    .padding(8)
+                    .frame(width: cardSize, height: cardSize, alignment: .bottomTrailing)
+                    .transition(.opacity.combined(with: .offset(y: 6)))
+            } else {
+                Button(action: action) {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: page.isArtist ? 24 : 4))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).handCursor()
+                .accessibilityLabel(playing ? "Пауза" : "Слушать")
+            }
+        }
+    }
+}
+
 struct HoverButton: ButtonStyle {
     var base: Color = .clear
     var radius: CGFloat = 6
@@ -38,7 +136,7 @@ struct HoverButton: ButtonStyle {
         var body: some View {
             content.contentShape(Rectangle()).background(hovered ? Color.white.opacity(light) : Color.clear)
                 .background(base).clipShape(RoundedRectangle(cornerRadius: radius))
-                .opacity(pressed ? 0.75 : 1).onHover { hovered = $0 }
+                .handCursor().opacity(pressed ? 0.75 : 1).onHover { hovered = $0 }
         }
     }
 }
@@ -66,7 +164,7 @@ struct Glyph: View {
                 .frame(width: side, height: side)
                 .background(background, in: Circle()).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).handCursor()
         .onHover { hovered = $0 }
         .scaleEffect(hovered && enabled ? 1.055 : 1)
         .opacity(enabled ? 1 : 0.42)
@@ -87,7 +185,7 @@ struct PlayButton: View {
                 .foregroundStyle(.black).frame(width: side, height: side)
                 .background(light ? Color.white : .greenRI, in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).handCursor()
         .onHover { hovered = $0 }
         .scaleEffect(hovered ? 1.055 : 1)
         .accessibilityLabel(playing ? "Пауза" : "Слушать").help(playing ? "Пауза" : "Слушать")
@@ -106,7 +204,7 @@ struct Chip: View {
                 .padding(.horizontal, 12).frame(height: 32)
                 .background(active ? Color.white : .white.opacity(hovered ? 0.2 : 0.1), in: Capsule())
                 .contentShape(Capsule())
-        }.buttonStyle(.plain).onHover { hovered = $0 }.fixedSize()
+        }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.fixedSize()
     }
 }
 
@@ -134,7 +232,7 @@ struct ArtistLink: View {
     var body: some View {
         Button { store.go(.artist(name)) } label: {
             Text(name).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
-        }.buttonStyle(.plain).onHover { hovered = $0 }.help(name)
+        }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.help(name)
     }
 }
 
@@ -185,6 +283,25 @@ private enum ImageCache {
     }
 }
 
+// Use the same cached thumbnail as the shortcut. Give saturated pixels more
+// weight so a white border or a dark background does not wash out the tint.
+func shortcutTint(_ url: URL) -> Color? {
+    guard let image = ImageCache.load(url, pixels: 144)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+          let ctx = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let bytes = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+    ctx.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+    var sum = SIMD3<Double>.zero
+    for i in stride(from: 0, to: 1024, by: 4) {
+        let rgb = SIMD3(Double(bytes[i]), Double(bytes[i+1]), Double(bytes[i+2])) / 255
+        let chroma = rgb.max() - rgb.min()
+        sum += rgb * (0.025 + chroma * chroma)
+    }
+    guard sum.max() > 0 else { return nil }
+    let tint = sum / sum.max() * 0.32 + 0.055
+    return Color(red: tint.x, green: tint.y, blue: tint.z)
+}
+
 struct Art: View {
     @Environment(Store.self) var store
     var key: String?
@@ -219,6 +336,7 @@ struct Cover: View {
     @Environment(Store.self) var store
     var page: Page
     var size: CGFloat
+    var square = false
     var body: some View {
         Group {
             switch page {
@@ -244,9 +362,9 @@ struct Cover: View {
                 } else { Art(key: keys.first, size: size) }
             default:
                 Art(key: store.catalog.items(page).first(where: { $0.artwork != nil })?.artwork,
-                    size: size, artist: page.isArtist)
+                    size: size, artist: page.isArtist && !square, radius: square ? 0 : 4)
             }
-        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: page.isArtist ? size/2 : 4))
+        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: square ? 0 : (page.isArtist ? size/2 : 4)))
     }
 
     func playlistArt() -> [String] {

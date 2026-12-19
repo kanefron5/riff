@@ -24,6 +24,8 @@ private enum SortOrder: String, CaseIterable {
 struct CollectionView: View {
     @Environment(Store.self) var store
     let page: Page
+    @State private var scrollPosition = ScrollPosition()
+    @State private var tracksExpanded = false
     @State private var genre: String?
     @State private var sort = SortOrder.original
     @State private var searching = false
@@ -65,6 +67,9 @@ struct CollectionView: View {
             (genre == nil || t.genre == genre) && (filter.isEmpty ||
                 (t.title + " " + t.artist + " " + t.album).localizedStandardContains(filter))
         })
+        let previewLimit = 5
+        let collapsible = page.isArtist && filter.isEmpty && shown.count > previewLimit
+        let previewCount = collapsible ? previewLimit : 0
         GeometryReader { geo in
             let width = geo.size.width
             let artworkSize = max(100, min(224, width * 0.214))
@@ -90,18 +95,36 @@ struct CollectionView: View {
                             }.scrollIndicators(.hidden).padding(.top, 7).padding(.bottom, 11)
                         }
                         if page.isArtist {
-                            Text("Все треки").font(.system(size: 24, weight: .bold)).padding(.top, 8).padding(.bottom, 16)
+                            Text("Треки").font(.system(size: 24, weight: .bold)).padding(.top, 8).padding(.bottom, 16)
                         } else if !shown.isEmpty {
                             TrackHeader(width: width, page: page)
                         }
                         if shown.isEmpty { empty }
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, t in
-                                SongRow(track: t, position: index, width: width, page: page, playlist: playlist,
-                                        count: stats.perTrack[t.id]?.times ?? 0) {
-                                    store.player.play(shown, at: index)
-                                }
+                        // Keep the preview mounted when collapsing from the bottom of a long list.
+                        if collapsible {
+                            VStack(spacing: 0) {
+                                trackRows(shown, indices: 0..<previewCount, width: width, stats: stats)
                             }
+                        }
+                        if !collapsible || tracksExpanded {
+                            LazyVStack(spacing: 0) {
+                                trackRows(shown, indices: previewCount..<shown.count, width: width, stats: stats)
+                            }
+                        }
+                        if collapsible {
+                            Button(tracksExpanded ? "Свернуть" : "Ещё") {
+                                if tracksExpanded { scrollPosition.scrollTo(edge: .top) }
+                                tracksExpanded.toggle()
+                            }
+                            .buttonStyle(.plain).handCursor()
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Color.muted)
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                        }
+                        if case .artist(let name) = page, !items.isEmpty {
+                            Text("Альбомы").font(.system(size: 24, weight: .bold))
+                                .padding(.top, 30).padding(.bottom, 16)
+                            CatalogGrid(pages: c.albumsForArtist(name), width: width - 32, discography: true)
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 60).frame(maxWidth: .infinity, alignment: .leading)
@@ -113,6 +136,7 @@ struct CollectionView: View {
                     }
                 }
             }
+            .scrollPosition($scrollPosition)
         }
         .task(id: page == .search ? store.query + c.revision.uuidString : "") {
             guard page == .search else { return }
@@ -122,6 +146,15 @@ struct CollectionView: View {
             if Task.isCancelled { return }
             let matches = await Task.detached(priority: .userInitiated) { c.matches(query) }.value
             if !Task.isCancelled { searchResults = matches; searchingNow = false }
+        }
+    }
+
+    private func trackRows(_ tracks: [Track], indices: Range<Int>, width: CGFloat, stats: HistoryStats) -> some View {
+        ForEach(Array(zip(indices, tracks[indices])), id: \.1.id) { index, track in
+            SongRow(track: track, position: index, width: width, page: page, playlist: playlist,
+                    count: stats.perTrack[track.id]?.times ?? 0) {
+                store.player.play(tracks, at: index)
+            }
         }
     }
 
@@ -193,7 +226,7 @@ struct CollectionView: View {
             if let playlist {
                 Menu { PlaylistActions(list: playlist) } label: {
                     Image(systemName: "ellipsis").icon(23, weight: .bold).foregroundStyle(Color.muted)
-                }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             } else if page == .tracks {
                 Glyph("folder.badge.plus", "Добавить папку", size: 23) { store.pickFolder() }
             } else if !tracks.isEmpty {
@@ -205,7 +238,7 @@ struct CollectionView: View {
                     }
                 } label: {
                     Image(systemName: "plus.circle").icon(25).foregroundStyle(Color.muted)
-                }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить список в плейлист")
+                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить список в плейлист")
             }
             Spacer(minLength: 0)
             if page != .search {
@@ -228,7 +261,7 @@ struct CollectionView: View {
                     if !searching && width > 485 { Text(sortTitle).lineLimit(1) }
                     Image(systemName: "list.bullet").icon(15)
                 }.foregroundStyle(Color.muted)
-            }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Сортировка").padding(.trailing, 10)
+            }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Сортировка").padding(.trailing, 10)
         }.frame(height: 89)
     }
 
@@ -302,7 +335,9 @@ struct SongRow: View {
             }.help(offline ? "Ожидание подключения диска" : running ? "Пауза" : "Воспроизвести")
             HStack(spacing: 12) {
                 if !page.isAlbum {
-                    Art(key: track.artwork, size: 40).onTapGesture { play() }
+                    Art(key: track.artwork, size: 40)
+                        .overlay(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(hovered ? 0.24 : 0)))
+                        .handCursor().onTapGesture { play() }
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Button(action: play) {
@@ -326,14 +361,14 @@ struct SongRow: View {
                 .minimumScaleFactor(0.7).frame(width: 54, alignment: .trailing)
             Menu { TrackActions(track: track, playlist: playlist) } label: {
                 Image(systemName: "ellipsis").icon(15, weight: .bold)
-            }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().frame(width: 39)
+            }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().frame(width: 39)
                 .opacity(hovered ? 1 : 0).help("Меню трека")
         }
         .frame(height: 56).contentShape(Rectangle())
         .background(hovered ? .white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))
         .opacity(offline ? 0.53 : 1)
         .onHover { hovered = $0 }
-        .onTapGesture(count: 2) { play() }
+        .handCursor().onTapGesture(count: 2) { play() }
         .contextMenu { TrackActions(track: track, playlist: playlist) }
     }
 }

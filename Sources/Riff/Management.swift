@@ -26,13 +26,13 @@ struct FolderRow: View {
                         .disabled(store.scans[source.id] != nil)
                 } label: {
                     Image(systemName: "ellipsis").icon(18, weight: .bold)
-                }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             }
             Divider()
             HStack(spacing: 10) {
                 Text(trackCount(store.catalog.sourceCounts[source.id] ?? 0)).bold()
                 Spacer()
-                Toggle("Автообновление", isOn: Binding(get: { source.automatic }, set: { store.automatic(source, enabled: $0) }))
+                Toggle("Автообновление", isOn: Binding(get: { source.automatic }, set: { store.automatic(source, enabled: $0) })).handCursor()
                     .toggleStyle(.switch).controlSize(.small).fixedSize()
             }
             if !source.online {
@@ -81,13 +81,13 @@ struct DialogView: View {
             }
             HStack {
                 Spacer()
-                Button("Отмена") { store.dialog = nil }.keyboardShortcut(.cancelAction)
+                Button("Отмена") { store.dialog = nil }.keyboardShortcut(.cancelAction).handCursor()
                 switch dialog {
                 case .newPlaylist, .rename:
-                    Button("Сохранить") { submit() }.buttonStyle(.borderedProminent).tint(.greenRI)
+                    Button("Сохранить") { submit() }.buttonStyle(.borderedProminent).tint(.greenRI).handCursor()
                         .keyboardShortcut(.defaultAction).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                case .delete: Button("Удалить", role: .destructive) { submit() }
-                case .remove: Button("Убрать", role: .destructive) { submit() }
+                case .delete: Button("Удалить", role: .destructive) { submit() }.handCursor()
+                case .remove: Button("Убрать", role: .destructive) { submit() }.handCursor()
                 }
             }.controlSize(.large).buttonStyle(.bordered)
         }.padding(24).frame(width: 412).background(Color(hex: 0x242424))

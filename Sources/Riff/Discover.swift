@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Discover: View {
     @Environment(Store.self) var store
+    @State private var tint: Color?
     private var catalog: Catalog { store.catalog }
     private var shortcuts: [Page] {
         var list = [Page]()
@@ -38,17 +39,19 @@ struct Discover: View {
                                 .padding(.bottom, 16)
                         }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: cols), spacing: 8) {
-                            ForEach(shortcuts) { page in QuickLink(page: page) }
+                            ForEach(shortcuts) { page in QuickLink(page: page, home: true) }
+                        }.onPreferenceChange(ShortcutTintKey.self) { color in
+                            tint = color
                         }
                         if let first = catalog.tracks.first {
                             Feature(track: first, width: geo.size.width - 2*inset).padding(.top, 32)
                             if !catalog.albums.isEmpty {
                                 section("Недавно добавленные альбомы", page: .albums)
-                                cards(catalog.albumKeys.prefix(5).map { Page.album($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                                CatalogGrid(pages: catalog.albumKeys.prefix(5).map { Page.album($0) }, width: geo.size.width - inset * 2, singleRow: true)
                             }
                             if !catalog.artists.isEmpty {
                                 section("Исполнители", page: .artists)
-                                cards(catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                                CatalogGrid(pages: catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, singleRow: true)
                             }
                         } else {
                             Welcome().padding(.top, 24)
@@ -62,7 +65,7 @@ struct Discover: View {
                             }
                         }.padding(.vertical, 16)
                         if !catalog.tracks.isEmpty || store.page == .playlists {
-                            cards(pages, width: geo.size.width - inset * 2)
+                            CatalogGrid(pages: pages, width: geo.size.width - inset * 2)
                         } else { Welcome() }
                     }
                 }
@@ -70,7 +73,10 @@ struct Discover: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(alignment: .top) {
-                LinearGradient(colors: [Color(hex: 0x242424), .paneRI], startPoint: .top, endPoint: .bottom).frame(height: 236)
+                (tint ?? Color(hex: 0x242424))
+                    .animation(.easeInOut(duration: 0.38), value: tint)
+                    .frame(height: store.page == .home ? (cols == 4 ? 254 : 336) : 236)
+                    .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
             }
         }
     }
@@ -88,37 +94,102 @@ struct Discover: View {
             Text(title).font(.system(size: 23, weight: .bold)).lineLimit(1)
         }.padding(.top, 30).padding(.bottom, 10)
     }
+}
 
-    func cards(_ pages: [Page], width: CGFloat, singleRow: Bool = false) -> some View {
+struct CatalogGrid: View {
+    @Environment(Store.self) private var store
+    let pages: [Page]
+    let width: CGFloat
+    var singleRow = false
+    var discography = false
+
+    var body: some View {
+        let catalog = store.catalog
         let n = max(2, Int(width / 168))
-        let size = max(65, (width - 16 * CGFloat(n-1)) / CGFloat(n))
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: n), alignment: .leading, spacing: 22) {
+        let inset: CGFloat = 12
+        let size = max(65, (width + 2 * inset) / CGFloat(n) - 2 * inset)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: n), alignment: .leading, spacing: 0) {
             ForEach(singleRow ? Array(pages.prefix(n)) : pages) { page in
                 Button { store.go(page) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Cover(page: page, size: size).shadow(color: .black.opacity(0.35), radius: 8).padding(.bottom, 6)
                         Text(catalog.title(page)).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                         if case .album(let key) = page {
-                            Text(catalog.albums[key]?.first?.creditedArtist ?? "").lineLimit(1).foregroundStyle(Color.muted)
+                            Text(subtitle(catalog.albums[key] ?? [])).lineLimit(1).foregroundStyle(Color.muted)
                         } else { Text(page.kind).foregroundStyle(Color.muted) }
                     }.frame(width: size, alignment: .leading)
-                }.buttonStyle(HoverButton())
+                    .padding(inset).contentShape(Rectangle())
+                }
+                .modifier(CollectionHover(page: page, inset: inset, cardSize: size))
             }
         }
+        .padding(.horizontal, -inset)
+    }
+
+    private func subtitle(_ tracks: [Track]) -> String {
+        guard discography else { return tracks.first?.creditedArtist ?? "" }
+        let count = trackCount(tracks.count)
+        guard let year = tracks.first?.year, year > 0 else { return count }
+        return "\(year) • \(count)"
+    }
+}
+
+private struct ShortcutTintKey: PreferenceKey {
+    static let defaultValue: Color? = nil
+    static func reduce(value: inout Color?, nextValue: () -> Color?) {
+        value = value ?? nextValue()
     }
 }
 
 struct QuickLink: View {
     @Environment(Store.self) var store
     let page: Page
+    var home = false
+    @State private var hovered = false
+    @State private var artworkTint: Color?
+
+    private var tint: Color {
+        switch page {
+        case .favorites: return Color(hex: 0x49378c)
+        case .tracks: return Color(hex: 0x155f52)
+        case .replays: return Color(hex: 0x702c46)
+        case .history: return Color(hex: 0x713b24)
+        case .settings: return Color(hex: 0x394764)
+        default: return artworkTint ?? Color(hex: 0x414141)
+        }
+    }
+
     var body: some View {
+        let key = home && (page.isAlbum || page.isArtist || page.playlistID != nil)
+            ? store.catalog.items(page).first(where: { $0.artwork != nil })?.artwork : nil
         Button { store.go(page) } label: {
             HStack(spacing: 8) {
-                Cover(page: page, size: 48)
+                Cover(page: page, size: 48, square: home)
+                    .shadow(color: .black.opacity(0.28), radius: 8, x: 4)
                 Text(store.catalog.title(page)).font(.system(size: 14, weight: .bold)).lineLimit(2)
-                Spacer(minLength: 4)
-            }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 48)
-        }.buttonStyle(HoverButton(base: .white.opacity(0.095), radius: 4, light: 0.13))
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, home ? 40 : 0)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).handCursor()
+        .background(.white.opacity(hovered ? 0.21 : 0.105))
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(alignment: .trailing) {
+            if home && hovered && page != .settings && page != .history {
+                CollectionPlayback(page: page, shortcut: true).padding(.trailing, 8)
+            }
+        }
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.16), value: hovered)
+        .preference(key: ShortcutTintKey.self, value: home && hovered ? tint : nil)
+        .task(id: key) {
+            artworkTint = nil
+            guard let url = store.artURL(key) else { return }
+            let color = await Task.detached(priority: .utility) { shortcutTint(url) }.value
+            if !Task.isCancelled { artworkTint = color }
+        }
     }
 }
 

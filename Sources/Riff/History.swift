@@ -27,7 +27,7 @@ struct HistoryView: View {
                         }.pickerStyle(.inline)
                     } label: {
                         Text(range == 0 ? "За всё время" : "\(range) дней")
-                    }.fixedSize()
+                    }.fixedSize().handCursor()
                 }
                 HStack(spacing: 10) {
                     metric("Прослушано", durationText(stats.totalSeconds))

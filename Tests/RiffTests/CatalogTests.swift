@@ -21,6 +21,18 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(catalog.items(.album(tracks[0].albumKey)).map(\.id), tracks.map(\.id))
     }
 
+    func testArtistAlbumsIncludeHiddenTracksOnceAndSortNewestFirst() {
+        let tracks = (1...6).map { song($0, by: "Маяки") }
+        var guest = song(7, by: "Гость feat. Маяки")
+        guest.albumArtist = "Гость"
+        guest.year = 2026
+        var catalog = Catalog(tracks + [guest])
+        XCTAssertEqual(catalog.albumsForArtist("Маяки"), [.album(guest.albumKey), .album(tracks[0].albumKey)])
+        catalog.albumArtistsOnly = true
+        XCTAssertEqual(catalog.albumsForArtist("Полюс"), [.album(tracks[0].albumKey)])
+        XCTAssertEqual(catalog.albumsForArtist("Гость"), [.album(guest.albumKey)])
+    }
+
     func testAlbumArtistGrouping() {
         let duet = song(1, by: "Маяки feat. Гость")
         var single = song(2, by: "Маяки feat. Полюс")

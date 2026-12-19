@@ -121,6 +121,15 @@ struct Catalog: Sendable {
         }
     }
 
+    func albumsForArtist(_ name: String) -> [Page] {
+        let keys = Set(items(.artist(name)).map(\.albumKey))
+        return keys.sorted { lhs, rhs in
+            let a = albums[lhs]?.first?.year ?? 0
+            let b = albums[rhs]?.first?.year ?? 0
+            return a == b ? lhs < rhs : a > b
+        }.map(Page.album)
+    }
+
     func items(_ page: Page) -> [Track] {
         switch page {
         case .album(let key): return albums[key] ?? []

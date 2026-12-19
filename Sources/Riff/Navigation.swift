@@ -61,7 +61,7 @@ struct TopBar: View {
                         Text(store.account.prefix(1).uppercased()).font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                             .frame(width: 32, height: 32).background(Color(hex: 0xb7d8c6), in: Circle())
                             .frame(width: 48, height: 48).background(Color.raised, in: Circle())
-                    }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(store.account)
+                    }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(store.account)
                 }.padding(.trailing, 8).frame(width: 156, alignment: .trailing)
             }.frame(height: 64)
         }
@@ -196,7 +196,7 @@ struct Sidebar: View {
         } label: {
             Image(systemName: "plus").icon(17).frame(width: 36, height: 36)
                 .foregroundStyle(Color.muted).background(Color.raised, in: Circle())
-        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить в медиатеку")
+        }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить в медиатеку")
     }
 }
 
@@ -215,7 +215,6 @@ struct Entry: View {
     }
 
     var body: some View {
-        let isSelected = store.page == page
         let title = store.catalog.title(page)
         Button { store.go(page) } label: {
             HStack(spacing: 12) {
@@ -223,7 +222,7 @@ struct Entry: View {
                 if !compact {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(.system(size: 16))
-                            .foregroundStyle((page == .favorites || isSelected) ? Color.greenRI : .white)
+                            .foregroundStyle((page == .favorites) ? Color.greenRI : .white)
                         HStack(spacing: 4) {
                             if page == .favorites { Image(systemName: "pin.fill").font(.system(size: 12)).rotationEffect(.degrees(42)).foregroundStyle(Color.greenRI) }
                             Text(subtitle).foregroundStyle(Color.muted)
@@ -231,9 +230,9 @@ struct Entry: View {
                     }.lineLimit(1)
                     Spacer(minLength: 0)
                 }
-            }.padding(compact ? 4 : 8).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(compact ? 4 : 8).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(HoverButton(base: isSelected ? .white.opacity(0.075) : .clear))
+        .modifier(CollectionHover(page: page, inset: compact ? 4 : 8))
         .help(title)
         .contextMenu {
             if let id = page.playlistID, let list = store.catalog.playlists.first(where: { $0.id == id }) {

@@ -52,7 +52,7 @@ struct RiffApp: App {
                     .environment(store)
                     .preferredColorScheme(.dark)
                     .tint(.greenRI)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RiffButtonStyle())
                     .focusEffectDisabled()
                     .font(.system(size: 14))
                     .foregroundStyle(.white)
