@@ -21,6 +21,24 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(catalog.items(.album(tracks[0].albumKey)).map(\.id), tracks.map(\.id))
     }
 
+    func testAlbumArtistGrouping() {
+        let duet = song(1, by: "Маяки feat. Гость")
+        var single = song(2, by: "Маяки feat. Полюс")
+        single.albumArtist = "  "
+        var catalog = Catalog([duet, single])
+        let original = catalog.artistNames
+        XCTAssertTrue(original.contains("Гость"))
+        catalog.albumArtistsOnly = true
+        XCTAssertEqual(catalog.artistNames, ["Маяки", "Полюс"])
+        XCTAssertEqual(catalog.items(.artist("Полюс")).map(\.id), ["1"])
+        XCTAssertEqual(catalog.items(.artist("Маяки")).map(\.id), ["2"])
+        XCTAssertEqual(catalog.items(.artist("Гость")).map(\.id), ["1"])
+        XCTAssertEqual(catalog.matches("Гость").map(\.id), ["1"])
+        catalog.albumArtistsOnly = false
+        XCTAssertEqual(catalog.artistNames, original)
+        XCTAssertEqual(catalog.items(.artist("Маяки")).count, 2)
+    }
+
     func testStatsDistinguishTotalListensFromRepeatStarts() {
         let now = Date()
         let stats = HistoryStats([

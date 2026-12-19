@@ -67,7 +67,11 @@ struct Catalog: Sendable {
     let albums: [String:[Track]]
     let artists: [String:[Track]]
     let albumKeys: [String]
-    let artistNames: [String]
+    private let trackArtistNames: [String]
+    private let albumArtistNames: [String]
+    private let albumArtistTracks: [String:[Track]]
+    var albumArtistsOnly = false
+    var artistNames: [String] { albumArtistsOnly ? albumArtistNames : trackArtistNames }
     let sourceCounts: [String:Int]
 
     init(_ tracks: [Track] = [], _ playlists: [Playlist] = []) {
@@ -79,11 +83,18 @@ struct Catalog: Sendable {
         self.playlists = playlists
         var artists = [String:[Track]](), albums = [String:[Track]](), counts = [String:Int]()
         var artistNames = [String](), albumKeys = [String]()
+        var albumArtistNames = [String]()
+        var albumArtistTracks = [String:[Track]]()
         var credits = [String:[String]]()
         for t in self.tracks {
             if credits[t.artist] == nil { credits[t.artist] = t.artists }
             let names = credits[t.artist] ?? [t.artist]
-            let key = t.keyForAlbum(primaryArtist: names.first ?? t.artist)
+            let primary = names.first ?? t.artist
+            let credit = t.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+            let owner = credit.isEmpty ? primary : credit
+            if albumArtistTracks[owner] == nil { albumArtistNames.append(owner) }
+            albumArtistTracks[owner, default: []].append(t)
+            let key = t.keyForAlbum(primaryArtist: primary)
             if albums[key] == nil { albumKeys.append(key) }
             albums[key, default: []].append(t)
             var seen = Set<String>()
@@ -95,7 +106,9 @@ struct Catalog: Sendable {
         }
         self.artists = artists
         self.albums = albums.mapValues { $0.sorted(by: Track.albumOrder) }
-        self.artistNames = artistNames
+        self.trackArtistNames = artistNames
+        self.albumArtistNames = albumArtistNames
+        self.albumArtistTracks = albumArtistTracks
         self.albumKeys = albumKeys
         self.sourceCounts = counts
     }
@@ -111,7 +124,10 @@ struct Catalog: Sendable {
     func items(_ page: Page) -> [Track] {
         switch page {
         case .album(let key): return albums[key] ?? []
-        case .artist(let name): return artists[name] ?? []
+        case .artist(let name):
+            // Keep guest links in track credits usable even when hidden from the list.
+            if albumArtistsOnly, let tracks = albumArtistTracks[name] { return tracks }
+            return artists[name] ?? []
         case .playlist(let id): return playlists.first(where: { $0.id == id })?.trackIDs.compactMap { byID[$0] } ?? []
         case .favorites: return favorites
         default: return tracks

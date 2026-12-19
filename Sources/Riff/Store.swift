@@ -22,6 +22,12 @@ final class Store {
     let account = NSUserName()
     private let library: Library
     var catalog = Catalog()
+    var albumArtistsOnly = UserDefaults.standard.bool(forKey: "library.albumArtistsOnly") {
+        didSet {
+            UserDefaults.standard.set(albumArtistsOnly, forKey: "library.albumArtistsOnly")
+            catalog.albumArtistsOnly = albumArtistsOnly
+        }
+    }
     var sources: [Source] = []
     var listens: [Listen] = []
     var scans: [String:Int] = [:]
@@ -250,8 +256,9 @@ final class Store {
         reloadID += 1
         let revision = reloadID
         let state = try await library.snapshot()
-        let next = await Task.detached(priority: .userInitiated) { Catalog(state.tracks, state.playlists) }.value
+        var next = await Task.detached(priority: .userInitiated) { Catalog(state.tracks, state.playlists) }.value
         guard revision == reloadID else { return }
+        next.albumArtistsOnly = albumArtistsOnly
         catalog = next
         let changed = sources != state.sources
         sources = state.sources

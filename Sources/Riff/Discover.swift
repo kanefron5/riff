@@ -127,7 +127,7 @@ struct Feature: View {
     let track: Track
     var width: CGFloat
     var body: some View {
-        let artist = track.artists.first ?? track.artist
+        let artist = store.albumArtistsOnly ? track.creditedArtist : (track.artists.first ?? track.artist)
         let album = store.catalog.items(.album(track.albumKey))
         let now = album.contains(where: { $0.id == store.currentID })
         VStack(alignment: .leading, spacing: 20) {

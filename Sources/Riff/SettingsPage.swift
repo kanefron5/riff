@@ -9,7 +9,7 @@ enum SettingsSection: String, CaseIterable {
         let terms: String
         switch self {
         case .library:
-            terms = "папки с музыкой добавить диск обновить сканирование автообновление все треки " +
+            terms = "исполнители исполнителей альбомов группировка теги album artist приглашённые фиты папки с музыкой добавить диск обновить сканирование автообновление все треки " +
                 sources.map { $0.name + " " + $0.path }.joined(separator: " ")
         case .playback:
             terms = "плавный переход между треками затухание затухания наложение наложения кроссфейд crossfade"
@@ -114,6 +114,11 @@ private struct SettingsButton: ButtonStyle {
 private struct LibrarySettings: View {
     @Environment(Store.self) private var store
     var body: some View {
+        @Bindable var settings = store
+        SettingRow(title: "Только исполнители альбомов",
+                   detail: "В разделе «Исполнители» показывать имена из тега Album Artist. Если тег пуст, использовать первого исполнителя трека. Приглашённых артистов по-прежнему можно найти по трекам.") {
+            Toggle("Только исполнители альбомов", isOn: $settings.albumArtistsOnly)
+        }
         SettingRow(title: "Папки с музыкой", detail: "Riff ищет треки и во вложенных папках. При отключении диска список треков сохранится.") {
             Button("Добавить папку") { store.pickFolder() }.buttonStyle(SettingsButton())
         }

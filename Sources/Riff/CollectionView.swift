@@ -166,7 +166,7 @@ struct CollectionView: View {
                     HStack(spacing: 5) {
                         if page.isAlbum, let first = items.first {
                             let name = first.creditedArtist
-                            if c.artists[name] != nil { ArtistLink(name: name, color: .white).fontWeight(.bold) }
+                            if !c.items(.artist(name)).isEmpty { ArtistLink(name: name, color: .white).fontWeight(.bold) }
                             else { Text(name).bold() }
                             if first.year > 0 { Text("• \(first.year.formatted(.number.grouping(.never)))") }
                         } else {
