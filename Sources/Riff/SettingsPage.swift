@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable {
     case library = "Медиатека"
+    case playback = "Воспроизведение"
     case recommendations = "Рекомендации"
 
     func matches(_ query: String, sources: [Source]) -> Bool {
@@ -10,6 +11,8 @@ enum SettingsSection: String, CaseIterable {
         case .library:
             terms = "папки с музыкой добавить диск обновить сканирование автообновление все треки " +
                 sources.map { $0.name + " " + $0.path }.joined(separator: " ")
+        case .playback:
+            terms = "плавный переход между треками затухание затухания наложение наложения кроссфейд crossfade"
         case .recommendations:
             terms = "локальные рекомендации моя волна радио музыка без остановки автопродолжение очередь воспроизведение анализ музыки индекс индексация перестроить сбросить пауза продолжить Discogs-EffNet"
         }
@@ -59,6 +62,7 @@ struct SettingsPage: View {
                             Text(section.rawValue).font(.system(size: 16, weight: .bold))
                             switch section {
                             case .library: LibrarySettings()
+                            case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
                             }
                         }.padding(.vertical, section == sections.first ? 36 : 28)
@@ -192,5 +196,28 @@ private struct IndexSettings: View {
         } message: {
             Text(rebuild ? "Анализ начнётся заново. История сохранится." : "Анализ встанет на паузу. История сохранится.")
         }
+    }
+}
+
+private struct CrossfadeSettings: View {
+    @ObservedObject var player: Player
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Плавный переход между треками")
+                Spacer()
+                Text("\(player.crossfade) сек.").monospacedDigit().foregroundStyle(Color.greenRI)
+            }
+            Text("Изменить время затухания и наложения отрывков.").foregroundStyle(Color.muted)
+            HStack(spacing: 12) {
+                Text("0 сек.")
+                Slider(value: Binding(get: { Double(player.crossfade) },
+                                      set: { player.crossfade = Int($0.rounded()) }), in: 0...12)
+                    .accessibilityLabel("Плавный переход между треками")
+                    .accessibilityValue("\(player.crossfade) сек.")
+                Text("12 сек.")
+            }.foregroundStyle(Color.muted).padding(.top, 6)
+        }.font(.system(size: 14))
     }
 }

@@ -21,6 +21,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(matches("РАДИО"), [.recommendations])
         XCTAssertEqual(matches("музыка  очередь"), [.recommendations])
         XCTAssertEqual(matches("индекс"), [.recommendations])
+        XCTAssertEqual(matches("плавный переход"), [.playback])
         XCTAssertEqual(matches("концерты usb"), [.library])
         XCTAssertTrue(matches("несуществующий параметр").isEmpty)
     }

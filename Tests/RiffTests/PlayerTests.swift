@@ -10,6 +10,38 @@ final class PlayerTests: XCTestCase {
               duration: 30, artwork: nil, added: .distantPast, liked: nil)
     }
 
+    @MainActor
+    func testCrossfade() async throws {
+        let suite = "RiffFade-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        XCTAssertEqual(player.crossfade, 0)
+        player.crossfade = 15
+        XCTAssertEqual(Player(systemIntegration: false, defaults: defaults).crossfade, 12)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url)
+        let probe = try AVAudioPlayer(contentsOf: url)
+        guard probe.prepareToPlay() else { throw XCTSkip("Нет доступа к Core Audio") }
+        probe.stop()
+        player.volume = 0
+        player.resolve = { _ in url }
+        player.onError = { XCTFail($0) }
+        player.play([track("a"), track("b")], at: 0)
+        for _ in 0..<100 where player.overlap == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertGreaterThan(player.overlap, 0)
+        XCTAssertLessThanOrEqual(player.overlap, 0.5)
+        player.pause()
+        try await Task.sleep(for: .milliseconds(550))
+        player.resume()
+        for _ in 0..<100 where player.index == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(player.index, 1)
+        XCTAssertGreaterThan(player.elapsed, 0.2)
+        XCTAssertEqual(player.overlap, 0)
+    }
+
     func testShuffleWithDuplicatesAndQueueEdits() {
         var queue = PlayerQueue()
         queue.replace(with: ["a", "b", "c", "a", "d"].map(track), at: 3)
