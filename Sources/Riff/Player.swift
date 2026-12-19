@@ -6,6 +6,50 @@ import Foundation
 final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var resolve: (Track) -> URL? = { _ in nil }
     var artworkURL: (Track) -> URL? = { _ in nil }
+    var suggest: (Mix, [Track]) async -> Track? = { _,_ in nil }
+    var autoContinue = false {
+        didSet { if !autoContinue && mix == .continuation { stopMix() } }
+    }
+    @Published private(set) var mix: Mix?
+    private var selection: Task<Void,Never>?
+    private var suppressContinuation = false
+    private var manual = false
+    private var recent = [Track]()
+
+
+    func stopForQueue() {
+        suppressContinuation = true
+        stopMix()
+    }
+
+    func stopMix() {
+        selection?.cancel()
+        selection = nil
+        if let mix, mix != .continuation {
+            repeatMode = RepeatMode(rawValue: defaults.string(forKey: "player.repeat") ?? "") ?? .off
+        }
+        mix = nil
+    }
+
+    func wave() {
+        stopMix()
+        selection = Task {
+            guard let track = await suggest(.wave, recent), !Task.isCancelled else { return }
+            startMix(.wave, track)
+        }
+    }
+
+    func radio(_ track: Track) {
+        startMix(.radio(track.id), track)
+    }
+
+    private func startMix(_ mode: Mix, _ track: Track) {
+        play([track], at: 0)
+        manual = mode != .wave
+        mix = mode
+        repeatMode = .off
+    }
+
     var onListen: (Listen) -> Void = { _ in }
     var onError: (String) -> Void = { _ in }
 
@@ -57,7 +101,10 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func play(_ tracks: [Track], at position: Int) {
         guard tracks.indices.contains(position) else { return }
-        endSession()
+        stopMix()
+        suppressContinuation = false
+        endSession(skipped: true)
+        manual = true
         heardInQueue.removeAll()
         lineup.replace(with: tracks, at: position)
         startSelection(automatically: true)
@@ -65,15 +112,20 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func play(at position: Int) {
         guard queue.indices.contains(position) else { return }
-        endSession()
+        endSession(skipped: true)
+        manual = true
         lineup.select(position)
         startSelection(automatically: true)
     }
 
     func enqueue(_ track: Track) {
+        let pending = selection != nil && mix != nil
+        selection?.cancel()
+        selection = nil
         let wasEmpty = queue.isEmpty
         lineup.append(track)
-        if wasEmpty { startSelection(automatically: false) }
+        if pending && !wasEmpty { play(at: queue.count - 1) }
+        else if wasEmpty { startSelection(automatically: false) }
         else { remote?.publish(self) }
     }
 
@@ -83,7 +135,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let resume = willResume
         if replacing { endSession() }
         lineup.remove(at: position)
-        if queue.isEmpty { heardInQueue.removeAll() }
+        if queue.isEmpty { stopMix(); heardInQueue.removeAll() }
         if replacing { startSelection(automatically: resume) }
         else { remote?.publish(self) }
     }
@@ -93,6 +145,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func resume() {
+        selection?.cancel()
+        selection = nil
         guard let track = current, !playing else { return }
         willResume = true
         guard let url = resolve(track) else { waitForSource(); return }
@@ -103,6 +157,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func pause() {
+        selection?.cancel()
+        selection = nil
         willResume = false
         pauseAudio()
         remote?.publish(self)
@@ -162,6 +218,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func shutdown() {
+        stopMix()
         endSession()
         remote?.clear()
         remote = nil
@@ -170,7 +227,30 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func advance(automatic: Bool) {
         guard current != nil else { return }
         let next = lineup.nextIndex(repeating: repeatMode, automatic: automatic)
-        endSession()
+        endSession(skipped: !automatic)
+        manual = false
+        if next == nil, repeatMode == .off, let mode = mix ?? (autoContinue && !suppressContinuation ? Mix.continuation : nil) {
+            mix = mode
+            elapsed = 0
+            var context = recent
+            if let current, context.last?.id != current.id { context.append(current) }
+            selection = Task {
+                let recommendation = await suggest(mode, context)
+                guard !Task.isCancelled else { return }
+                selection = nil
+                guard let track = recommendation, resolve(track) != nil else {
+                    stopMix()
+                    lineup.select(0)
+                    startSelection(automatically: false)
+                    return
+                }
+                if queue.count >= 200 { lineup.remove(at: 0) }
+                lineup.append(track)
+                lineup.select(queue.count - 1)
+                startSelection(automatically: true)
+            }
+            return
+        }
         if next == nil { heardInQueue.removeAll() }
         lineup.select(next ?? 0)
         startSelection(automatically: next != nil)
@@ -223,7 +303,9 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard file.player.play() else { decodingFailed(); return }
         if session == nil {
             let repeated = lastPlayedID == track.id || (repeatMode == .all && heardInQueue.contains(track.id))
-            session = PlayerSession(trackID: track.id, position: elapsed, repeated: repeated)
+            session = PlayerSession(trackID: track.id, position: elapsed, repeated: repeated, manual: manual)
+            recent.append(track)
+            if recent.count > 64 { recent.removeFirst() }
         } else {
             session?.rebase(to: elapsed)
         }
@@ -274,8 +356,14 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         audio = nil
     }
 
-    private func endSession() {
+    private func endSession(skipped: Bool = false) {
+        selection?.cancel()
+        selection = nil
         releaseFile()
+        if skipped, var event = session?.listen, event.seconds > 0, event.seconds < duration * 0.6 {
+            event.skipped = true
+            onListen(event)
+        }
         session = nil
         willResume = false
         waiting = false

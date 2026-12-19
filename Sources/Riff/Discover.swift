@@ -9,7 +9,7 @@ struct Discover: View {
         if let recent = store.listens.first, let t = catalog.byID[recent.trackID] { append(.album(t.albumKey)) }
         append(.favorites)
         for p in catalog.playlists.prefix(3) { append(.playlist(p.id)) }
-        if catalog.tracks.isEmpty { append(.tracks); append(.history); append(.sources) }
+        if catalog.tracks.isEmpty { append(.tracks); append(.history); append(.settings) }
         for i in 0..<4 {
             if i < catalog.albumKeys.count { append(.album(catalog.albumKeys[i])) }
             if i < catalog.artistNames.count { append(.artist(catalog.artistNames[i])) }
@@ -33,6 +33,10 @@ struct Discover: View {
                         }
                     }.scrollIndicators(.hidden).padding(.bottom, 16)
                     if store.page == .home {
+                        if store.recommendations {
+                            GreenButton(title: "Моя волна", icon: "waveform") { store.player.wave() }
+                                .padding(.bottom, 16)
+                        }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: cols), spacing: 8) {
                             ForEach(shortcuts) { page in QuickLink(page: page) }
                         }
@@ -172,7 +176,7 @@ struct Welcome: View {
                 : "Проверьте доступность папок и добавьте файлы с музыкой.")
                 .frame(maxWidth: 350).lineSpacing(3).foregroundStyle(Color.muted).multilineTextAlignment(.center)
             GreenButton(title: fresh ? "Добавить папку" : "Папки с музыкой", icon: "folder.badge.plus") {
-                if fresh { store.pickFolder() } else { store.go(.sources) }
+                if fresh { store.pickFolder() } else { store.go(.settings) }
             }.padding(.top, 9)
         }.frame(maxWidth: .infinity).padding(.vertical, 8)
     }

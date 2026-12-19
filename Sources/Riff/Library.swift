@@ -1,7 +1,7 @@
 import Foundation
 
 actor Library {
-    private let db: LibrarySQLite
+    let db: LibrarySQLite
     private let cache: URL
     private let reader: LibraryScanner.Reader
     private var jobs: [String: (id: UUID, task: Task<LibraryScanner.Batch, Error>)] = [:]
@@ -155,9 +155,9 @@ actor Library {
             Playlist(id: row.text(0), name: row.text(1), trackIDs: entries[row.text(0)] ?? [])
         }
         let listens = try db.query("""
-            SELECT id,track_id,started,seconds,repeated FROM listens ORDER BY started DESC,rowid DESC
+            SELECT id,track_id,started,seconds,repeated,manual,skipped FROM listens ORDER BY started DESC,rowid DESC
             """) { row in
-            Listen(id: row.text(0), trackID: row.text(1), started: row.date(2), seconds: row.real(3), repeated: row.flag(4))
+            Listen(id: row.text(0), trackID: row.text(1), started: row.date(2), seconds: row.real(3), repeated: row.flag(4), manual: row.flag(5), skipped: row.flag(6))
         }
         return Snapshot(sources: folders, tracks: tracks, playlists: playlists, listens: listens)
     }
@@ -211,16 +211,35 @@ actor Library {
         guard listen.seconds.isFinite, listen.seconds > 0 else { return }
         // Progress and final callbacks may arrive out of order.
         try db.execute("""
-            INSERT INTO listens(id,track_id,started,seconds,repeated) VALUES(?,?,?,?,?)
-            ON CONFLICT(id) DO UPDATE SET seconds=max(seconds,excluded.seconds), repeated=max(repeated,excluded.repeated)
-            """, [.text(listen.id), .text(listen.trackID), .date(listen.started), .real(listen.seconds), .flag(listen.repeated)])
+            INSERT INTO listens(id,track_id,started,seconds,repeated,manual,skipped) VALUES(?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET seconds=max(seconds,excluded.seconds), repeated=max(repeated,excluded.repeated),
+            manual=max(manual,excluded.manual), skipped=max(skipped,excluded.skipped)
+            """, [.text(listen.id), .text(listen.trackID), .date(listen.started), .real(listen.seconds), .flag(listen.repeated),
+                  .flag(listen.manual), .flag(listen.skipped)])
     }
 }
 
 private extension LibrarySQLite {
     func createSchema() throws {
         let version = try query("PRAGMA user_version") { $0.integer(0) }.first
-        if version == 1 { return }
+        if version == 1 {
+            // Additive extension. Older Riff versions require user_version=1 and
+            // write explicit column lists. Defaults keep those writes valid.
+            try transaction {
+                let present = try query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'") {
+                    $0.integer(0)
+                }
+                guard present.isEmpty else { return }
+                try execute("ALTER TABLE listens ADD COLUMN manual INTEGER NOT NULL DEFAULT 0")
+                try execute("ALTER TABLE listens ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0")
+                try execute("""
+                    CREATE TABLE embeddings(
+                        track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+                        version TEXT NOT NULL, stamp TEXT NOT NULL, vector BLOB NOT NULL)
+                    """)
+            }
+            return
+        }
         guard version == 0 else { throw LibraryError("Для этой медиатеки нужна более новая версия Riff.") }
         try transaction {
             try execute("""
@@ -257,5 +276,6 @@ private extension LibrarySQLite {
             try execute("CREATE INDEX listens_by_time ON listens(started)")
             try execute("PRAGMA user_version=1")
         }
+        try createSchema()
     }
 }

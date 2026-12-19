@@ -7,7 +7,7 @@ struct LibraryError: LocalizedError {
 }
 
 enum SQLValue {
-    case text(String), integer(Int64), real(Double), null
+    case blob(Data), text(String), integer(Int64), real(Double), null
 
     static func flag(_ value: Bool) -> Self { .integer(value ? 1 : 0) }
     static func date(_ date: Date) -> Self { .real(date.timeIntervalSince1970) }
@@ -80,6 +80,11 @@ final class LibrarySQLite {
             let column = Int32(index + 1)
             let result: Int32
             switch value {
+            case .blob(let data):
+                result = data.withUnsafeBytes {
+                    sqlite3_bind_blob(statement, column, $0.baseAddress, Int32(data.count),
+                                      unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                }
             case .text(let string):
                 result = sqlite3_bind_text(statement, column, string, Int32(string.utf8.count),
                                            unsafeBitCast(-1, to: sqlite3_destructor_type.self))
@@ -101,6 +106,13 @@ final class LibrarySQLite {
 
     struct Row {
         fileprivate let statement: OpaquePointer
+        func vector(_ index: Int32) -> [Float]? {
+            guard sqlite3_column_bytes(statement, index) == 1280 * 4,
+                  let bytes = sqlite3_column_blob(statement, index) else { return nil }
+            var result = [Float](repeating: 0, count: 1280)
+            _ = result.withUnsafeMutableBytes { memcpy($0.baseAddress!, bytes, $0.count) }
+            return result
+        }
         func isNull(_ index: Int32) -> Bool { sqlite3_column_type(statement, index) == SQLITE_NULL }
         func string(_ index: Int32) -> String? {
             guard let text = sqlite3_column_text(statement, index) else { return nil }

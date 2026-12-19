@@ -76,7 +76,7 @@ struct RiffApp: App {
                 Button("Новый плейлист…") { store?.dialog = .newPlaylist([]) }.keyboardShortcut("n")
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Папки с музыкой…") { store?.go(.sources) }.keyboardShortcut(",")
+                Button("Настройки…") { store?.go(.settings) }.keyboardShortcut(",")
             }
             CommandMenu("Медиатека") {
                 Button("Главная") { store?.go(.home) }.keyboardShortcut("1")
@@ -177,7 +177,7 @@ struct MainPage: View {
         Group {
             switch store.page {
             case .home, .albums, .artists, .playlists: Discover()
-            case .sources: SourcesView()
+            case .settings: SettingsPage()
             case .history: HistoryView()
             default: CollectionView(page: store.page)
             }

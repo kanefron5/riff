@@ -230,7 +230,7 @@ struct Cover: View {
             case .tracks: gradient(0x096252, 0x52cdb1, "music.note.list")
             case .history: gradient(0x733314, 0xdb9049, "clock.arrow.circlepath")
             case .replays: gradient(0xbd2066, 0xff9644, "repeat")
-            case .sources: gradient(0x283a54, 0x6799d1, "folder.fill")
+            case .settings: gradient(0x283a54, 0x6799d1, "gearshape.fill")
             case .playlist:
                 let keys = playlistArt()
                 if keys.count == 4 {
@@ -272,6 +272,9 @@ struct TrackActions: View {
     var playlist: Playlist? = nil
     var body: some View {
         Button(store.liked(track) ? "Удалить из любимых" : "В любимые треки") { store.favorite(track) }
+        if store.recommendations {
+            Button("Радио по треку") { store.radio(track) }.disabled(store.offline(track))
+        }
         Menu("Добавить в плейлист") {
             Button("Новый плейлист…") { store.dialog = .newPlaylist([track.id]) }
             Divider()

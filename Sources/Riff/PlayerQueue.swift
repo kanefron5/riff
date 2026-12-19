@@ -79,8 +79,8 @@ struct PlayerSession {
     private var baseline: Double
     private var saved: Double = 0
 
-    init(trackID: String, position: Double, repeated: Bool) {
-        listen = Listen(id: UUID().uuidString, trackID: trackID, started: Date(), seconds: 0, repeated: repeated)
+    init(trackID: String, position: Double, repeated: Bool, manual: Bool = false) {
+        listen = Listen(id: UUID().uuidString, trackID: trackID, started: Date(), seconds: 0, repeated: repeated, manual: manual)
         baseline = position
     }
 

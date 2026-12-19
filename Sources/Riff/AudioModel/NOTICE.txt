@@ -1,0 +1,6 @@
+Discogs-EffNet bsdynamic-1, Pablo Alonso, Music Technology Group, Universitat Pompeu Fabra.
+https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bsdynamic-1.onnx
+Original and adaptation (embedding branch, batch 1, Core ML FP16) licensed under CC BY-NC-SA 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+No warranty. For commercial licensing contact MTG-UPF.
+Alonso-Jiménez, Serra and Bogdanov. Music Representation Learning Based on Editorial Metadata from Discogs. ISMIR 2022.

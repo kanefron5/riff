@@ -1,0 +1,196 @@
+import SwiftUI
+
+enum SettingsSection: String, CaseIterable {
+    case library = "Медиатека"
+    case recommendations = "Рекомендации"
+
+    func matches(_ query: String, sources: [Source]) -> Bool {
+        let terms: String
+        switch self {
+        case .library:
+            terms = "папки с музыкой добавить диск обновить сканирование автообновление все треки " +
+                sources.map { $0.name + " " + $0.path }.joined(separator: " ")
+        case .recommendations:
+            terms = "локальные рекомендации моя волна радио музыка без остановки автопродолжение очередь воспроизведение анализ музыки индекс индексация перестроить сбросить пауза продолжить Discogs-EffNet"
+        }
+        let text = rawValue + " " + terms
+        return query.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}
+
+struct SettingsPage: View {
+    @Environment(Store.self) private var store
+    @State private var searching = false
+    @State private var query = ""
+    @FocusState private var focused: Bool
+
+    private func closeSearch() {
+        query = ""
+        searching = false
+    }
+
+    var body: some View {
+        let sections = SettingsSection.allCases.filter { section in
+            return section.matches(query, sources: store.sources)
+        }
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("Настройки").font(.system(size: 32, weight: .bold))
+                        Spacer()
+                        Glyph(searching ? "xmark" : "magnifyingglass", searching ? "Закрыть поиск" : "Поиск по настройкам") {
+                            if searching { closeSearch() } else { searching = true }
+                        }
+                    }
+                    if searching {
+                        TextField("Поиск по настройкам", text: $query)
+                            .textFieldStyle(.plain).padding(10)
+                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                            .focused($focused).onAppear { focused = true }
+                            .onExitCommand { closeSearch() }.padding(.top, 16)
+                    }
+                    if sections.isEmpty {
+                        Text("Настройки не найдены").foregroundStyle(Color.muted).padding(.top, 32)
+                    }
+                    ForEach(sections, id: \.self) { section in
+                        if section != sections.first { Divider() }
+                        VStack(alignment: .leading, spacing: 18) {
+                            Text(section.rawValue).font(.system(size: 16, weight: .bold))
+                            switch section {
+                            case .library: LibrarySettings()
+                            case .recommendations: RecommendationSettings()
+                            }
+                        }.padding(.vertical, section == sections.first ? 36 : 28)
+                    }
+                }
+                .frame(maxWidth: 820, alignment: .leading)
+                .padding(.horizontal, geo.size.width < 500 ? 18 : 32).padding(.vertical, 30)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .background(Color.paneRI).toggleStyle(.switch).tint(Color.greenRI)
+    }
+}
+
+private struct SettingRow<Control: View>: View {
+    let title: String
+    let detail: String
+    var help: String? = nil
+    @ViewBuilder let control: () -> Control
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(title)
+                    if let help {
+                        Image(systemName: "questionmark.circle").foregroundStyle(Color.muted)
+                            .accessibilityLabel(help).help(help)
+                    }
+                }
+                Text(detail).foregroundStyle(Color.muted).lineSpacing(2)
+            }.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            control().fixedSize().labelsHidden()
+        }.font(.system(size: 14))
+    }
+}
+
+private struct SettingsButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 14, weight: .bold))
+            .padding(.horizontal, 16).frame(height: 34)
+            .background(.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
+            .opacity(enabled ? 1 : 0.45)
+    }
+}
+
+private struct LibrarySettings: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        SettingRow(title: "Папки с музыкой", detail: "Riff ищет треки и во вложенных папках. При отключении диска список треков сохранится.") {
+            Button("Добавить папку") { store.pickFolder() }.buttonStyle(SettingsButton())
+        }
+        if !store.sources.isEmpty {
+            SettingRow(title: "Обновление медиатеки", detail: "При автообновлении Riff проверяет папки при запуске и каждые 10 минут.") {
+                Button("Обновить все") { store.scanAll() }.buttonStyle(SettingsButton())
+                    .disabled(store.sources.allSatisfy { !$0.online || store.scans[$0.id] != nil })
+            }
+            ForEach(store.sources) { source in FolderRow(source: source) }
+            if !store.catalog.tracks.isEmpty {
+                Button { store.go(.tracks) } label: {
+                    HStack { Text("Все треки").bold(); Image(systemName: "chevron.right") }
+                }
+            }
+        }
+    }
+}
+
+private struct RecommendationSettings: View {
+    @Environment(Store.self) private var store
+
+    private var explanation: String {
+        let intro = "Для «Моей волны» и радио Riff сравнивает звучание треков по нескольким фрагментам каждой записи. Всё происходит на этом Mac."
+        let count = store.catalog.tracks.count
+        guard !store.recommendations else { return intro }
+        let time = count > 0 ? " В вашей медиатеке \(trackCount(count)). На полный анализ потребуется \(AudioProgress.estimate(tracks: count))." : ""
+        return intro + "\n\nПервый анализ может занять много времени." + time + " Музыку можно слушать сразу. После перезапуска анализ продолжится."
+    }
+
+    var body: some View {
+        @Bindable var settings = store
+        SettingRow(title: "Локальные рекомендации", detail: explanation) {
+            Toggle("Локальные рекомендации", isOn: $settings.recommendations)
+        }
+        if store.recommendations { IndexSettings() }
+        SettingRow(title: "Музыка без остановки",
+                   detail: store.recommendations ? "Подбирать похожие треки, когда очередь закончится." : "Сначала включите локальные рекомендации.",
+                   help: "Когда закончится альбом, плейлист или очередь, Riff продолжит играть музыку из вашей медиатеки. Он подберёт треки по тому, что вы только что слушали и что вам нравится. Если включён повтор, сначала выключите его. «Моя волна» и радио по треку работают независимо от этой настройки.") {
+            Toggle("Музыка без остановки", isOn: $settings.continuation).disabled(!store.recommendations)
+        }
+    }
+}
+
+private struct IndexSettings: View {
+    @Environment(Store.self) private var store
+    @State private var rebuild = false
+    @State private var confirming = false
+    var body: some View {
+        let state = store.progress
+        VStack(alignment: .leading, spacing: 12) {
+            SettingRow(title: "Анализ треков для рекомендаций", detail: "Обработано треков: \(state.indexed) из \(state.total)") {
+                if store.paused || state.running {
+                    Button(store.paused ? "Продолжить" : "Пауза") { store.paused.toggle() }.buttonStyle(SettingsButton())
+                }
+            }
+            if store.paused {
+                Text("Анализ приостановлен").foregroundStyle(Color.muted)
+            } else if state.running && state.remaining > 0 {
+                let time = AudioProgress.estimate(tracks: state.remaining, secondsPerTrack: state.secondsPerTrack)
+                Text("До завершения \(time). Можно продолжать слушать музыку.")
+                    .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            ProgressView(value: Double(state.indexed), total: Double(max(1,state.total)))
+            if state.offline > 0 { Text("Нет доступа к трекам: \(state.offline)") }
+            if let error = state.error {
+                Text("Ошибок: \(state.failed) · \(error)").foregroundStyle(.orange).lineLimit(3)
+            }
+            HStack {
+                Button("Перестроить") { rebuild = true; confirming = true }
+                Button("Сбросить") { rebuild = false; confirming = true }
+            }.buttonStyle(SettingsButton())
+            Text("Discogs-EffNet · Pablo Alonso, MTG-UPF · CC BY-NC-SA 4.0")
+                .font(.caption).foregroundStyle(Color.muted)
+        }.disabled(store.resetting)
+        .alert("Удалить индекс рекомендаций?", isPresented: $confirming) {
+            Button("Отмена", role: .cancel) {}
+            Button(rebuild ? "Перестроить" : "Сбросить", role: .destructive) {
+                store.resetAudio(rebuild: rebuild)
+            }
+        } message: {
+            Text(rebuild ? "Анализ начнётся заново. История сохранится." : "Анализ встанет на паузу. История сохранится.")
+        }
+    }
+}

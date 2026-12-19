@@ -9,6 +9,8 @@ stage="$(mktemp -d "$PWD/.build/package.XXXXXX")"
 app="$stage/Riff.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/"
+xcrun coremlcompiler compile Sources/Riff/AudioModel/Discogs.mlpackage "$app/Contents/Resources"
+cp Sources/Riff/AudioModel/NOTICE.txt "$app/Contents/Resources/Discogs-NOTICE.txt"
 swiftc -swift-version 5 -target arm64-apple-macos27.0 -parse-as-library -O -whole-module-optimization \
   -module-name Riff Sources/Riff/*.swift -o "$app/Contents/MacOS/Riff"
 swift Resources/Icon.swift "$stage/Riff.iconset"

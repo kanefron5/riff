@@ -54,6 +54,8 @@ struct Listen: Identifiable, Sendable {
     var started: Date
     var seconds: Double
     var repeated: Bool
+    var manual = false
+    var skipped = false
 }
 
 struct Snapshot: Sendable {

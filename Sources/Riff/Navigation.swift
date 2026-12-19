@@ -41,15 +41,17 @@ struct TopBar: View {
                 Spacer(minLength: 4)
                 HStack(spacing: 8) {
                     Glyph("chart.bar.xaxis", "История и статистика", size: 17, active: store.page == .history) { store.go(.history) }
-                    Glyph(store.scans.isEmpty ? "folder" : "arrow.triangle.2.circlepath", "Папки с музыкой",
-                          size: 17, active: store.page == .sources || !store.scans.isEmpty) { store.go(.sources) }
+                    Glyph("gearshape", "Настройки",
+                          size: 18, active: store.page == .settings) { store.go(.settings) }
                         .overlay(alignment: .topTrailing) {
                             if store.sources.contains(where: { !$0.online }) {
                                 Circle().fill(.orange).frame(width: 7, height: 7).padding(2)
+                            } else if !store.scans.isEmpty {
+                                Circle().fill(Color.greenRI).frame(width: 7, height: 7).padding(2)
                             }
                         }
                     Menu {
-                        Button("Папки с музыкой") { store.go(.sources) }
+                        Button("Настройки") { store.go(.settings) }
                         Button("Добавить папку…") { store.pickFolder() }
                         Button("Обновить все папки") { store.scanAll() }.disabled(store.sources.allSatisfy { !$0.online })
                         Divider()
@@ -170,7 +172,7 @@ struct Sidebar: View {
                             Text(store.sources.isEmpty ? "Добавьте папку на Mac или USB-диске." : "Проверьте подключение и статус сканирования.")
                                 .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                             Button {
-                                if store.sources.isEmpty { store.pickFolder() } else { store.go(.sources) }
+                                if store.sources.isEmpty { store.pickFolder() } else { store.go(.settings) }
                             } label: {
                                 Text(store.sources.isEmpty ? "Добавить папку" : "Открыть папки")
                                     .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
@@ -190,7 +192,7 @@ struct Sidebar: View {
         Menu {
             Button("Создать плейлист…") { store.dialog = .newPlaylist([]) }
             Button("Добавить папку…") { store.pickFolder() }
-            Button("Папки с музыкой") { store.go(.sources) }
+            Button("Настройки") { store.go(.settings) }
         } label: {
             Image(systemName: "plus").icon(17).frame(width: 36, height: 36)
                 .foregroundStyle(Color.muted).background(Color.raised, in: Circle())

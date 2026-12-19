@@ -1,0 +1,89 @@
+import Accelerate
+import AVFAudio
+import XCTest
+@testable import Riff
+
+final class RecommendationTests: XCTestCase {
+    private func song(_ id: String) -> Track {
+        Track(id: id, sourceID: "local", path: id, title: id, artist: id, album: "",
+              albumArtist: "", genre: "", year: 0, disc: 0, number: 0,
+              duration: 180, artwork: nil, added: .distantPast, liked: nil)
+    }
+
+    private let vectors: [String:[Float]] = ["a":[1,0], "b":[0.8,0.6], "c":[0,1], "d":[1,0]]
+
+    func testRadioOfflineAndCooldown() {
+        var tracks = ["a","b","c","d"].map(song)
+        tracks[3].sourceID = "usb"
+        let catalog = Catalog(tracks)
+        func rank(_ recent: [Track]) -> [String] {
+            Taste.rank(.radio("a"), catalog: catalog, vectors: vectors, online: ["local"],
+                       history: [], recent: recent, jitter: { 0 }).map(\.id)
+        }
+        XCTAssertEqual(rank([song("a")]), ["b","c"])
+        XCTAssertEqual(rank([song("b"),song("a")]), ["c","b"])
+        XCTAssertEqual(rank([song("a"),song("b"),song("c")]).first, "a")
+    }
+
+    func testClustersAndColdStart() throws {
+        let clusters = Taste.clusters([([1,0],3),([0,1],2),([0.8,0.6],1)])
+        XCTAssertEqual(clusters.count, 2)
+        XCTAssertEqual(clusters[0].weight, 4)
+        XCTAssertNil(Taste.unit([0,0]))
+        let catalog = Catalog(["a","b","c"].map(song))
+        let cold = Taste.rank(.wave, catalog: catalog, vectors: vectors, online: ["local"], history: [], recent: [])
+        XCTAssertEqual(Set(cold.map(\.id)), ["a","b","c"])
+        let next = Taste.rank(.continuation, catalog: catalog, vectors: vectors, online: ["local"],
+                              history: [], recent: [song("a")], jitter: { 0 })
+        XCTAssertEqual(next.first?.id, "b")
+    }
+
+    func testManualRepeatAndSkip() {
+        let events = [
+            Listen(id: "1", trackID: "a", started: .now, seconds: 5, repeated: false, skipped: true),
+            Listen(id: "2", trackID: "c", started: .now, seconds: 175, repeated: true, manual: true)
+        ]
+        let result = Taste.rank(.wave, catalog: Catalog(["a","b","c"].map(song)), vectors: vectors,
+                                online: ["local"], history: events, recent: [], jitter: { 0 })
+        XCTAssertEqual(result.first?.id, "c")
+        XCTAssertEqual(result.last?.id, "a")
+    }
+
+    func testCoreMLFromAudioThroughSQLite() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let music = root.appendingPathComponent("music")
+        try FileManager.default.createDirectory(at: music, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = music.appendingPathComponent("tone.wav")
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160000))
+        buffer.frameLength = 160000
+        let samples = try XCTUnwrap(buffer.floatChannelData?[0])
+        for i in 0..<160000 { samples[i] = 0.3 * sin(Float(i) * (i < 80000 ? 0.1 : 0.5)) }
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+        let library = try Library(directory: root)
+        let source = try await library.add(music, automatic: false)
+        _ = try await library.scan(source.id) { _ in }
+        let snapshot = try await library.snapshot()
+        XCTAssertEqual(snapshot.tracks.count, 1)
+        await AudioIndexer.run(library: library, catalog: Catalog(snapshot.tracks), sources: snapshot.sources) {
+            XCTAssertNil($0.error)
+        }
+        let reopened = try Library(directory: root)
+        let items = try await reopened.indexItems()
+        XCTAssertEqual(items.map(\.ready), [true])
+        let reader = try LibrarySQLite(url: root.appendingPathComponent("Library.sqlite"))
+        let vector = try XCTUnwrap(reader.audioVectors().values.first)
+        XCTAssertEqual(vector.count, 1280)
+        XCTAssertEqual(vDSP.dot(vector,vector), 1, accuracy: 0.0001)
+        try FileManager.default.setAttributes([.modificationDate:Date(timeIntervalSinceNow: 200)], ofItemAtPath: url.path)
+        _ = try await reopened.scan(source.id) { _ in }
+        let changed = try await reopened.indexItems()
+        XCTAssertEqual(changed.map(\.ready), [false])
+        try await reopened.save(vector, for: items[0])
+        XCTAssertTrue(try reader.audioVectors().isEmpty)
+        try await reopened.save(vector, for: changed[0])
+        try await reopened.resetAudio()
+        XCTAssertTrue(try reader.audioVectors().isEmpty)
+    }
+}

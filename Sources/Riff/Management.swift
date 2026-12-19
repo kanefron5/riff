@@ -1,38 +1,5 @@
 import SwiftUI
 
-struct SourcesView: View {
-    @Environment(Store.self) var store
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Папки с музыкой").font(.system(size: 32, weight: .heavy))
-                Text("Riff ищет музыку во вложенных папках. Если отключить диск, треки и обложки останутся в медиатеке.")
-                    .foregroundStyle(Color.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 12) {
-                    GreenButton(title: "Добавить папку", icon: "plus") { store.pickFolder() }
-                    if !store.sources.isEmpty {
-                        Button { store.scanAll() } label: { Label("Обновить все", systemImage: "arrow.clockwise").bold() }
-                            .disabled(store.sources.allSatisfy { !$0.online || store.scans[$0.id] != nil })
-                    }
-                }.padding(.bottom, 6)
-                ForEach(store.sources) { source in FolderRow(source: source) }
-                if store.sources.isEmpty {
-                    Vinyl().frame(width: 212, height: 156).frame(maxWidth: .infinity).padding(.top, 22)
-                } else if !store.catalog.tracks.isEmpty {
-                    Button { store.go(.tracks) } label: {
-                        HStack { Text("Все треки").bold(); Image(systemName: "chevron.right") }
-                    }.padding(.top, 6)
-                }
-                Text("При автообновлении Riff проверяет папку при запуске и каждые 10 минут, пока приложение открыто. Файлы остаются на диске.")
-                    .foregroundStyle(Color.muted).font(.system(size: 13)).lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
-            }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
-        }.background(alignment: .top) {
-            LinearGradient(colors: [Color(hex: 0x233d34), .paneRI], startPoint: .top, endPoint: .bottom).frame(height: 215)
-        }
-    }
-}
-
 struct FolderRow: View {
     @Environment(Store.self) var store
     let source: Source

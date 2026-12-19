@@ -287,4 +287,35 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(after.sources, before.sources)
         XCTAssertEqual(after.listens.map(\.seconds), [15])
     }
+
+    func testOriginalHistoryWriterAndIncrementalAudioIndex() async throws {
+        let first = try library()
+        let source = try await first.add(music, automatic: false)
+        try write("song.mp3", "Track")
+        _ = try await first.scan(source.id) { _ in }
+        let items = try await first.indexItems()
+        let item = try XCTUnwrap(items.first)
+        let db = try LibrarySQLite(url: data.appendingPathComponent("Library.sqlite"))
+        XCTAssertEqual(try db.query("PRAGMA user_version") { $0.integer(0) }, [1])
+        try db.execute("""
+            INSERT INTO listens(id,track_id,started,seconds,repeated) VALUES(?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET seconds=max(seconds,excluded.seconds), repeated=max(repeated,excluded.repeated)
+            """, [.text("old"), .text(item.id), .date(.now), .real(12), .flag(false)])
+        let vector = [Float](repeating: 0.125, count: 1280)
+        try await first.save(vector, for: item)
+        try write("cover.jpg", "new cover")
+        try write("other.mp3", "Another track")
+        _ = try await first.scan(source.id) { _ in }
+        let second = try library()
+        let state = try await second.snapshot()
+        XCTAssertEqual(state.listens.first?.manual, false)
+        XCTAssertEqual(state.listens.first?.skipped, false)
+        let updated = try await second.indexItems()
+        XCTAssertEqual(updated.count, 2)
+        XCTAssertEqual(updated.filter(\.ready).map(\.id), [item.id])
+        try db.execute("UPDATE embeddings SET version='old'")
+        XCTAssertTrue(try db.audioVectors().isEmpty)
+        let outdated = try await second.indexItems()
+        XCTAssertFalse(outdated.contains(where: \.ready))
+    }
 }

@@ -216,4 +216,43 @@ final class PlayerTests: XCTestCase {
         let event = try XCTUnwrap(events.values.first)
         XCTAssertEqual(event.seconds, paused + 0.5, accuracy: 0.04)
     }
+
+    @MainActor
+    func testRecommendationTransitions() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Mix-\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url)
+        let suite = "Mix-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        player.volume = 0
+        player.resolve = { _ in url }
+        var modes = [Mix]()
+        player.suggest = { mode, recent in
+            modes.append(mode)
+            return self.track("generated-\(modes.count)")
+        }
+        player.autoContinue = true
+        player.play([track("a"), track("b")], at: 0)
+        player.next()
+        XCTAssertTrue(modes.isEmpty)
+        for _ in 0..<120 where player.current?.id == "b" { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(player.current?.id, "generated-1")
+        XCTAssertEqual(modes, [.continuation])
+        player.radio(track("seed"))
+        player.next()
+        for _ in 0..<40 where player.current?.id == "seed" { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(modes.last, .radio("seed"))
+        XCTAssertEqual(player.queue.map(\.id), ["seed","generated-2"])
+        player.wave()
+        for _ in 0..<40 where player.mix != .wave { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(modes.last, .wave)
+        XCTAssertEqual(player.current?.id, "generated-3")
+        player.stopForQueue()
+        player.next()
+        XCTAssertNil(player.mix)
+        XCTAssertFalse(player.willResume)
+    }
 }

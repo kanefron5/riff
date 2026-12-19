@@ -5,7 +5,7 @@ let package = Package(
     name: "Riff",
     platforms: [.macOS("27.0")],
     targets: [
-        .executableTarget(name: "Riff"),
+        .executableTarget(name: "Riff", resources: [.copy("AudioModel")]),
         .testTarget(name: "RiffTests", dependencies: ["Riff"])
     ],
     swiftLanguageModes: [.v5]

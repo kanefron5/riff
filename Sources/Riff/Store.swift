@@ -40,6 +40,102 @@ final class Store {
     var currentID: String?
     var isPlaying = false
     var ready = false
+    var recommendations = UserDefaults.standard.bool(forKey: "mix.enabled") {
+        didSet {
+            UserDefaults.standard.set(recommendations, forKey: "mix.enabled")
+            if !recommendations {
+                player.stopMix()
+                ranker = Ranker()
+            }
+            refreshAudio()
+        }
+    }
+    var continuation = UserDefaults.standard.bool(forKey: "mix.auto") {
+        didSet {
+            UserDefaults.standard.set(continuation, forKey: "mix.auto")
+            configurePlayer()
+        }
+    }
+    var paused = UserDefaults.standard.bool(forKey: "mix.paused") {
+        didSet {
+            UserDefaults.standard.set(paused, forKey: "mix.paused")
+            refreshAudio()
+        }
+    }
+    var progress = AudioProgress()
+    var resetting = false
+    @ObservationIgnored private var ranker = Ranker()
+    @ObservationIgnored private var audioTask: Task<Void,Never>?
+    @ObservationIgnored private var audioRevision = 0
+    @ObservationIgnored private var closing = false
+
+    private func configurePlayer() {
+        player.autoContinue = recommendations && continuation
+    }
+
+    func radio(_ track: Track) {
+        guard recommendations, !resetting else { return }
+        if !paused && progress.running { refreshAudio(priorityID: track.id) }
+        player.radio(track)
+    }
+
+    private func refreshAudio(priorityID: String? = nil) {
+        configurePlayer()
+        audioRevision += 1
+        let previous = audioTask
+        previous?.cancel()
+        progress.running = false
+        guard recommendations, !closing, !resetting else { return }
+        audioTask = Task(priority: .background) { [weak self, library, catalog, sources, paused] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            if paused {
+                do {
+                    let items = try await library.indexItems()
+                    if !Task.isCancelled {
+                        self?.progress = AudioProgress(total: items.count, indexed: items.filter(\.ready).count)
+                    }
+                } catch { self?.progress.error = error.localizedDescription }
+                return
+            }
+            await AudioIndexer.run(library: library, catalog: catalog, sources: sources, priorityID: priorityID) { [weak self] value in
+                guard !Task.isCancelled else { return }
+                if value.indexed != self?.progress.indexed { self?.audioRevision += 1 }
+                self?.progress = value
+            }
+        }
+    }
+
+    func resetAudio(rebuild: Bool) {
+        guard !resetting else { return }
+        resetting = true
+        player.stopMix()
+        audioTask?.cancel()
+        Task {
+            await audioTask?.value
+            do {
+                try await library.resetAudio()
+                progress = AudioProgress()
+                ranker = Ranker()
+            } catch { alert = error.localizedDescription }
+            resetting = false
+            paused = !rebuild
+        }
+    }
+
+    private func recommendation(_ mode: Mix, recent: [Track]) async -> Track? {
+        guard recommendations, !resetting else { return nil }
+        do {
+            let result = try await ranker.next(mode, directory: directory, revision: audioRevision,
+                catalog: catalog, sources: sources, history: listens, recent: recent)
+            if let result, !offline(result), catalog.byID[result.id] != nil { return result }
+            if !Task.isCancelled {
+                message("Нет доступных треков для подбора. Проверьте индекс рекомендаций в настройках.")
+            }
+        } catch { if !Task.isCancelled { message(error.localizedDescription) } }
+        return nil
+    }
+
     @ObservationIgnored private var lastSave: Task<Void,Never>?
     @ObservationIgnored private var libraryWrite: Task<Void,Never>?
     @ObservationIgnored private var toastTask: Task<Void,Never>?
@@ -53,6 +149,9 @@ final class Store {
         library = try Library(directory: directory)
         player = Player(systemIntegration: systemIntegration)
         player.resolve = { [weak self] track in self?.file(track, verifyVolume: true) }
+        player.suggest = { [weak self] mode, recent in
+            await self?.recommendation(mode, recent: recent)
+        }
         player.onListen = { [weak self] event in self?.record(event) }
         player.onError = { [weak self] message in self?.alert = message }
         player.artworkURL = { [weak self] track in self?.artURL(track.artwork) }
@@ -122,10 +221,13 @@ final class Store {
     }
 
     func shutdown() async {
+        closing = true
+        audioTask?.cancel()
         monitoring?.cancel()
         for token in observations { NSWorkspace.shared.notificationCenter.removeObserver(token) }
         for task in scanTasks.values { task.cancel() }
         player.shutdown()
+        await audioTask?.value
         await lastSave?.value
         await libraryWrite?.value
     }
@@ -144,14 +246,16 @@ final class Store {
         }
     }
 
-    private func reload() async throws {
+    private func reload(index: Bool = true) async throws {
         reloadID += 1
         let revision = reloadID
         let state = try await library.snapshot()
         let next = await Task.detached(priority: .userInitiated) { Catalog(state.tracks, state.playlists) }.value
         guard revision == reloadID else { return }
         catalog = next
+        let changed = sources != state.sources
         sources = state.sources
+        if index || changed { refreshAudio(priorityID: player.current?.id) }
         if listens.isEmpty { listens = state.listens }
         player.refreshAvailability()
     }
@@ -165,6 +269,7 @@ final class Store {
                     message("«\(s.name)» отключена. Медиатека сохранена.")
                 }
                 sources = found
+                refreshAudio()
                 player.refreshAvailability()
             } else if player.waiting {
                 player.refreshAvailability()
@@ -196,7 +301,7 @@ final class Store {
     }
 
     func addFolders(_ urls: [URL], automatic: Bool) {
-        go(.sources)
+        go(.settings)
         Task {
             for url in urls {
                 do {
@@ -224,7 +329,7 @@ final class Store {
                 }
                 try await reload()
                 if failures > 0 { report[id] = "Не удалось прочитать файлов: \(failures)" }
-                else if page == .sources { message("Медиатека обновлена") }
+                else if page == .settings { message("Медиатека обновлена") }
             } catch {
                 if !Task.isCancelled { report[id] = error.localizedDescription }
                 await checkVolumes()
@@ -238,7 +343,7 @@ final class Store {
         let previous = libraryWrite
         libraryWrite = Task {
             await previous?.value
-            do { try await body(library); try await reload() }
+            do { try await body(library); try await reload(index: false) }
             catch { alert = error.localizedDescription }
         }
     }

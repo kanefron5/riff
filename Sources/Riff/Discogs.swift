@@ -1,0 +1,109 @@
+import Accelerate
+import CoreML
+import Foundation
+
+/// One instance per indexing job. Model and FFT buffers stay off the main actor.
+final class Discogs {
+    static let version = "discogs-bsdynamic-1/coreml16/mel-v1"
+    private let model: MLModel
+    private let fft: FFTSetup
+    private let window = (0..<512).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / 511)) }
+
+    init() throws {
+        #if SWIFT_PACKAGE
+        let package = Bundle.module.resourceURL!.appendingPathComponent("AudioModel/Discogs.mlpackage")
+        let url = try MLModel.compileModel(at: package)
+        defer { try? FileManager.default.removeItem(at: url) }
+        #else
+        guard let url = Bundle.main.url(forResource: "Discogs", withExtension: "mlmodelc") else {
+            throw LibraryError("Модель Discogs-EffNet отсутствует в приложении.")
+        }
+        #endif
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = .all
+        model = try MLModel(contentsOf: url, configuration: configuration)
+        guard let setup = vDSP_create_fftsetup(9, FFTRadix(kFFTRadix2)) else {
+            throw LibraryError("Не удалось подготовить FFT.")
+        }
+        fft = setup
+    }
+
+    deinit { vDSP_destroy_fftsetup(fft) }
+
+    // Essentia TensorflowInputMusiCNN: Slaney scale, linear triangles of unit area.
+    private static let filters: [[(Int, Float)]] = {
+        let step = log(6.4) / 27
+        let edges = (0...97).map { i -> Double in
+            let mel = (15 + log(8.0) / step) * Double(i) / 97
+            return mel < 15 ? mel * 200 / 3 : 1000 * exp(step * (mel - 15))
+        }
+        return (0..<96).map { band in
+            let a = edges[band], b = edges[band+1], c = edges[band+2]
+            return (0...256).compactMap { bin in
+                let hz = Double(bin) * 31.25
+                let height = min((hz-a)/(b-a), (c-hz)/(c-b))
+                return height > 0 ? (bin, Float(2 * height / (c-a))) : nil
+            }
+        }
+    }()
+
+    func predict(_ samples: [Float]) throws -> [Float] {
+        let input = try MLMultiArray(shape: [1,128,96], dataType: .float32)
+        let mel = input.dataPointer.assumingMemoryBound(to: Float.self)
+        var real = [Float](repeating: 0, count: 512)
+        var imaginary = real, power = real
+        for frame in 0..<128 {
+            for i in 0..<512 {
+                let j = frame * 256 + i
+                real[i] = j < samples.count ? samples[j] * window[i] : 0
+                imaginary[i] = 0
+            }
+            real.withUnsafeMutableBufferPointer { r in
+                imaginary.withUnsafeMutableBufferPointer { im in
+                    var split = DSPSplitComplex(realp: r.baseAddress!, imagp: im.baseAddress!)
+                    vDSP_fft_zip(fft, &split, 1, 9, FFTDirection(FFT_FORWARD))
+                    vDSP_zvmags(&split, 1, &power, 1, 257)
+                }
+            }
+            for (band, weights) in Self.filters.enumerated() {
+                let energy = weights.reduce(Float.zero) { $0 + power[$1.0] * $1.1 }
+                mel[frame*96 + band] = log10(1 + 10000 * energy)
+            }
+        }
+        let features = try MLDictionaryFeatureProvider(dictionary: ["mel":input])
+        guard let result = try model.prediction(from: features).featureValue(for: "embedding")?.multiArrayValue,
+              result.count == 1280 else { throw LibraryError("Неверный выход Discogs-EffNet.") }
+        return (0..<1280).map { result[$0].floatValue }
+    }
+
+    func analyze(_ url: URL, duration: Double) async throws -> [Float] {
+        guard let decoder = AudioTools.url("ffmpeg") else { throw PlayerDecoder.Failure.noDecoder }
+        var sum = [Float](repeating: 0, count: 1280)
+        let span = max(0, duration - 2.064)
+        for fraction in span > 0 ? [0.15, 0.5, 0.85] : [0.0] {
+            try Task.checkCancellation()
+            let process = Process(), pipe = Pipe()
+            process.executableURL = decoder
+            process.qualityOfService = .background
+            process.arguments = ["-nostdin","-v","error","-threads","1","-protocol_whitelist","file,pipe",
+                                 "-ss",String(span * fraction),"-i",url.path,"-map","0:a:0","-t","2.064",
+                                 "-ac","1","-ar","16000","-f","f32le","pipe:1"]
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            let data = await withTaskCancellationHandler {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                return data
+            } onCancel: {
+                if process.isRunning { process.terminate() }
+            }
+            try Task.checkCancellation()
+            guard process.terminationStatus == 0, data.count >= 4 else { continue }
+            let samples = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            sum = vDSP.add(sum, try predict(samples))
+        }
+        guard let vector = Taste.unit(sum) else { throw PlayerDecoder.Failure.unreadable }
+        return vector
+    }
+}

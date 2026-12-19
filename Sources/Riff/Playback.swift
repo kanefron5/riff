@@ -25,7 +25,7 @@ struct PlaybackBar: View {
                         Text(track.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                     }.help(track.title)
                     if player.waiting {
-                        Button { store.go(.sources) } label: {
+                        Button { store.go(.settings) } label: {
                             Text(player.willResume ? "Ждём подключения диска" : "Диск недоступен")
                                 .font(.system(size: 12)).foregroundStyle(.orange).lineLimit(1)
                         }
@@ -160,7 +160,7 @@ struct InspectorContent: View {
                                 .filter { !$0.isEmpty }.joined(separator: " • ")).foregroundStyle(Color.muted)
                             if player.waiting { Text("Подключите диск, чтобы продолжить.").foregroundStyle(.orange) }
                             if let source = store.sources.first(where: { $0.id == t.sourceID }) {
-                                Button { store.go(.sources) } label: {
+                                Button { store.go(.settings) } label: {
                                     Label(source.name, systemImage: "externaldrive").foregroundStyle(Color.muted).lineLimit(2)
                                 }
                             }
@@ -178,6 +178,14 @@ struct InspectorContent: View {
     var queue: some View {
         ScrollViewReader { reader in
             LazyVStack(spacing: 2) {
+                if let mode = player.mix {
+                    HStack {
+                        Image(systemName: "waveform")
+                        Text(mode.title).bold()
+                        Spacer()
+                        Glyph("stop.circle", "Остановить подбор", size: 16) { player.stopForQueue() }
+                    }.foregroundStyle(Color.greenRI).padding(8)
+                }
                 ForEach(player.queue.indices, id: \.self) { i in
                     let t = player.queue[i]
                     HStack(spacing: 8) {
