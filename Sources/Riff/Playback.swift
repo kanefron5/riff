@@ -77,7 +77,6 @@ struct PlaybackBar: View {
         HStack(spacing: 1) {
             Glyph("rectangle.stack", "Сейчас играет", side: 30, active: store.panel == .nowPlaying) { store.show(.nowPlaying) }
             Glyph("list.bullet", "Очередь", side: 30, active: store.panel == .queue) { store.show(.queue) }
-            Glyph("clock.arrow.circlepath", "История", side: 30, active: store.page == .history) { store.go(.history) }
             Glyph(player.volume == 0 ? "speaker.slash" : player.volume < 0.4 ? "speaker.wave.1" : "speaker.wave.2",
                   "Выключить или включить звук", side: 28) { player.toggleMute() }
             Scrubber(value: player.volume, maximum: 1, label: "Громкость") { player.volume = $0 }
