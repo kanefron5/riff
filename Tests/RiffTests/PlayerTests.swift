@@ -172,9 +172,9 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(player.elapsed, 12)
     }
 
-    private func writeSilence(at url: URL) throws {
+    private func writeSilence(at url: URL, seconds: UInt32 = 1) throws {
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
-        let frames: AVAudioFrameCount = 44100
+        let frames: AVAudioFrameCount = 44100 * seconds
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
         buffer.frameLength = frames
         let samples = try XCTUnwrap(buffer.floatChannelData?[0])
@@ -331,5 +331,90 @@ final class PlayerTests: XCTestCase {
         player.next()
         XCTAssertNil(player.mix)
         XCTAssertFalse(player.willResume)
+    }
+}
+
+extension PlayerTests {
+    @MainActor
+    func testRestoreAlbumAndClearQueue() throws {
+        let suite = "Resume-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let catalog = ["a": track("a"), "b": track("b")]
+        let first = Player(systemIntegration: false, defaults: defaults)
+        first.resumeDirectory = directory
+        first.play([track("a"), track("b"), track("a")], at: 2)
+        first.toggleShuffle()
+        first.seek(14.25)
+        let order = first.queue.map(\.id)
+        first.shutdown()
+
+        let second = Player(systemIntegration: false, defaults: defaults)
+        second.resumeDirectory = directory
+        second.restore(catalog: catalog, history: [], recommendations: false)
+        XCTAssertEqual(second.queue.map(\.id), order)
+        XCTAssertTrue(second.waiting)
+        XCTAssertFalse(second.willResume)
+        XCTAssertEqual(second.elapsed, 14.25)
+        second.toggleShuffle()
+        XCTAssertEqual(second.index, 2)
+        while !second.queue.isEmpty { second.remove(at: 0) }
+        second.shutdown()
+        let third = Player(systemIntegration: false, defaults: defaults)
+        third.resumeDirectory = directory
+        third.restore(catalog: catalog, history: [], recommendations: false)
+        XCTAssertNil(third.current)
+    }
+
+    @MainActor
+    func testWaveResumeWithoutShutdown() async throws {
+        let suite = "Wave-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let url = directory.appendingPathComponent("audio.wav")
+        try writeSilence(at: url, seconds: 4)
+        let first = Player(systemIntegration: false, defaults: defaults)
+        defer { first.shutdown() }
+        first.resumeDirectory = directory
+        first.volume = 0
+        first.resolve = { _ in url }
+        first.suggest = { _, _ in self.track("a") }
+        first.wave()
+        let cursor = directory.appendingPathComponent("Position.json")
+        for _ in 0..<150 where !FileManager.default.fileExists(atPath: cursor.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let second = Player(systemIntegration: false, defaults: defaults)
+        defer { second.shutdown() }
+        second.resumeDirectory = directory
+        second.resolve = { _ in url }
+        second.restore(catalog: ["a": track("a")], history: [], recommendations: true)
+        XCTAssertFalse(second.willResume)
+        XCTAssertEqual(second.mix, .wave)
+        XCTAssertGreaterThanOrEqual(second.elapsed, 1)
+        XCTAssertLessThanOrEqual(first.elapsed - second.elapsed, 1.3)
+        first.shutdown()
+        second.suggest = { mode, recent in
+            XCTAssertEqual(mode, .wave)
+            XCTAssertEqual(recent.last?.id, "a")
+            return self.track("b")
+        }
+        second.resume()
+        for _ in 0..<80 where !second.playing { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(second.playing)
+        XCTAssertGreaterThanOrEqual(second.elapsed, 1)
+        second.next()
+        for _ in 0..<80 where second.index == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(second.queue.map(\.id), ["a", "b"])
     }
 }

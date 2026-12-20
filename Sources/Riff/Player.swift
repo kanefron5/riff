@@ -21,6 +21,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
 
     func stopForQueue() {
+        defer { savePlayback() }
         suppressContinuation = true
         stopMix()
     }
@@ -33,6 +34,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             repeatMode = RepeatMode(rawValue: defaults.string(forKey: "player.repeat") ?? "") ?? .off
         }
         mix = nil
+        savePlayback()
     }
 
     func wave() {
@@ -48,6 +50,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func startMix(_ mode: Mix, _ track: Track) {
+        defer { savePlayback() }
         play([track], at: 0)
         manual = mode != .wave
         mix = mode
@@ -96,6 +99,11 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var incoming: (track: Track, url: URL, file: PlayerAudio, mode: Mix?)?
     private(set) var overlap: Double = 0
 
+    var resumeDirectory: URL?
+    private let writer = DispatchQueue(label: "Riff.playback", qos: .utility)
+    private var revision: UUID?
+    private var savedPosition = 0.0
+
     private let defaults: UserDefaults
     private var audibleLevel = 0.75
     private var audio: PlayerAudio?
@@ -139,6 +147,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func enqueue(_ track: Track, next: Bool = false) {
+        defer { savePlayback() }
         cancelFade()
         let pending = selection != nil && mix != nil
         selection?.cancel()
@@ -152,6 +161,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func remove(at position: Int) {
+        defer { savePlayback() }
         guard queue.indices.contains(position) else { return }
         cancelFade()
         let replacing = index == position
@@ -180,6 +190,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func pause() {
+        defer { savePosition() }
         selection?.cancel()
         selection = nil
         willResume = false
@@ -198,6 +209,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func seek(_ seconds: Double) {
+        defer { savePosition() }
         guard current != nil, seconds.isFinite, duration > 0 else { return }
         cancelFade()
         checkpoint()
@@ -211,6 +223,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func toggleShuffle() {
+        defer { savePlayback() }
         cancelFade()
         lineup.toggleShuffle()
         defaults.set(shuffled, forKey: "player.shuffle")
@@ -218,6 +231,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func cycleRepeat() {
+        defer { savePlayback() }
         cancelFade()
         switch repeatMode {
         case .off: repeatMode = .all
@@ -244,6 +258,10 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func shutdown() {
+        pauseAudio()
+        savePlayback()
+        writer.sync {}
+        resumeDirectory = nil
         stopMix()
         endSession()
         remote?.clear()
@@ -283,6 +301,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func startSelection(automatically: Bool) {
+        defer { savePlayback() }
         elapsed = 0
         duration = current?.duration ?? 0
         if automatically { resume() }
@@ -324,6 +343,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func start(_ file: PlayerAudio, continuing: Bool = false) {
+        defer { savePlayback() }
         guard let track = current else { return }
         updateVolumes()
         if !file.player.isPlaying && !file.player.play() { decodingFailed(); return }
@@ -344,6 +364,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 do { try await Task.sleep(nanoseconds: self?.tickInterval ?? 250_000_000) } catch { return }
                 guard let self, self.playing else { return }
                 self.checkpoint(force: false)
+                if self.elapsed - self.savedPosition >= 1 { self.savePosition() }
                 self.tickFade()
             }
         }
@@ -401,6 +422,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func waitForSource() {
+        defer { savePosition() }
         guard !waiting else { return }
         releaseFile()
         waiting = true
@@ -525,5 +547,85 @@ extension Player {
         guard player.play() else { self.incoming = nil; return }
         overlap = remaining
         updateVolumes()
+    }
+}
+
+extension Player {
+    private struct Playback: Codable {
+        let revision: UUID
+        let queue: PlayerQueue.Snapshot
+        let mix: Mix?
+        let recent: [String]
+        let manual: Bool
+        let suppressContinuation: Bool
+        let repeatMode: RepeatMode
+        let elapsed: Double
+        let listenID: String?
+    }
+
+    private struct Position: Codable {
+        let revision: UUID
+        let elapsed: Double
+    }
+
+    // Only the small cursor changes during playback. A stale cursor must
+    // never apply to a different occurrence, even for duplicate tracks.
+    private func savePosition() {
+        guard let directory = resumeDirectory, let revision else { return }
+        savedPosition = elapsed
+        let position = Position(revision: revision, elapsed: elapsed)
+        writer.async {
+            try? JSONEncoder().encode(position).write(to: directory.appendingPathComponent("Position.json"), options: .atomic)
+        }
+    }
+
+    private func savePlayback() {
+        guard let directory = resumeDirectory else { return }
+        let url = directory.appendingPathComponent("Playback.json")
+        guard current != nil else {
+            if revision != nil { writer.async { try? FileManager.default.removeItem(at: url) } }
+            revision = nil
+            return
+        }
+        let id = UUID()
+        revision = id
+        savedPosition = elapsed
+        let state = Playback(revision: id, queue: lineup.snapshot, mix: mix, recent: recent.map(\.id),
+                             manual: manual, suppressContinuation: suppressContinuation,
+                             repeatMode: repeatMode, elapsed: elapsed, listenID: session?.listen.id)
+        writer.async {
+            try? JSONEncoder().encode(state).write(to: url, options: .atomic)
+        }
+    }
+
+    func restore(catalog: [String: Track], history: [Listen], recommendations: Bool) {
+        guard current == nil, let directory = resumeDirectory else { return }
+        func read<T: Decodable>(_ name: String) -> T? {
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)) else { return nil }
+            return try? JSONDecoder().decode(T.self, from: data)
+        }
+        guard let state: Playback = read("Playback.json"),
+              let restored = PlayerQueue(state.queue, catalog: catalog), let track = restored.current else { return }
+        let position: Position? = read("Position.json")
+        let time = position.flatMap { $0.revision == state.revision ? $0.elapsed : nil } ?? state.elapsed
+        revision = state.revision
+        lineup = restored
+        duration = track.duration
+        elapsed = max(0, duration > 0 ? min(time, max(0, duration - 0.01)) : time)
+        savedPosition = elapsed
+        manual = state.manual
+        suppressContinuation = state.suppressContinuation
+        recent = state.recent.compactMap { catalog[$0] }
+        if recommendations && (state.mix != .continuation || autoContinue) {
+            mix = state.mix
+            repeatMode = state.repeatMode
+        }
+        if let id = state.listenID, let event = history.first(where: { $0.id == id && $0.trackID == track.id }) {
+            session = PlayerSession(resuming: event, at: elapsed)
+            lastPlayedID = track.id
+            heardInQueue.insert(track.id)
+        }
+        waiting = resolve(track) == nil
+        remote?.publish(self)
     }
 }

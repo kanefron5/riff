@@ -154,6 +154,7 @@ final class Store {
         self.directory = directory
         library = try Library(directory: directory)
         player = Player(systemIntegration: systemIntegration)
+        player.resumeDirectory = directory
         player.resolve = { [weak self] track in self?.file(track, verifyVolume: true) }
         player.suggest = { [weak self] mode, recent in
             await self?.recommendation(mode, recent: recent)
@@ -285,6 +286,7 @@ final class Store {
             let current = Set(listens.map(\.id))
             listens += state.listens.filter { !current.contains($0.id) }
             loadedHistory = true
+            player.restore(catalog: catalog.byID, history: listens, recommendations: recommendations)
         }
         player.refreshAvailability()
     }

@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-enum Mix: Equatable {
+enum Mix: Equatable, Codable {
     case wave, radio(String), continuation
 
     var title: String {

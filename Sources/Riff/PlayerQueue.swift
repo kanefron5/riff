@@ -1,6 +1,6 @@
 import Foundation
 
-enum RepeatMode: String, Sendable {
+enum RepeatMode: String, Sendable, Codable {
     case off, all, one
 }
 
@@ -114,5 +114,46 @@ struct PlayerSession {
         guard listen.seconds > saved, force || listen.seconds - saved >= 5 else { return nil }
         saved = listen.seconds
         return listen
+    }
+}
+
+extension PlayerQueue {
+    struct Snapshot: Codable {
+        struct Entry: Codable {
+            let id: String
+            let order: Int
+            let manual: Bool
+        }
+        let entries: [Entry]
+        let shuffled: Bool
+        let index: Int
+    }
+
+    var snapshot: Snapshot {
+        Snapshot(entries: tracks.indices.map {
+            .init(id: tracks[$0].id, order: offsets[$0].order, manual: offsets[$0].manual)
+        }, shuffled: shuffled, index: index)
+    }
+
+    init?(_ snapshot: Snapshot, catalog: [String: Track]) {
+        guard snapshot.entries.indices.contains(snapshot.index) else { return nil }
+        shuffled = snapshot.shuffled
+        for (i, entry) in snapshot.entries.enumerated() {
+            guard let track = catalog[entry.id] else { continue }
+            guard (0..<Int.max - 1).contains(entry.order) else { return nil }
+            if i == snapshot.index { index = tracks.count }
+            tracks.append(track)
+            offsets.append((entry.order, entry.manual))
+            nextOffset = max(nextOffset, entry.order + 1)
+        }
+        guard current != nil else { return nil }
+    }
+}
+
+extension PlayerSession {
+    init(resuming event: Listen, at position: Double) {
+        listen = event
+        baseline = position
+        saved = event.seconds
     }
 }
