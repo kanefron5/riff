@@ -30,7 +30,7 @@ struct TopBar: View {
         GeometryReader { geo in
             HStack(spacing: 0) {
                 dragArea.frame(width: 90)
-                Glyph("chevron.left", "Назад", size: 22, side: 34) { store.goBack() }.disabled(store.back.isEmpty)
+                Glyph("chevron.left", "Назад", size: 22, side: 34) { store.goBack() }.disabled(store.back.isEmpty && !store.showingLyrics)
                 Glyph("chevron.right", "Вперёд", size: 22, side: 34) { store.goForward() }.disabled(store.forward.isEmpty)
                 dragArea.frame(minWidth: 4, maxWidth: .infinity)
                 Button { store.go(.home); searching = false } label: {

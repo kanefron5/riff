@@ -47,6 +47,8 @@ final class Store {
     var panel: Panel?
     var collapsed = false
     var wide = false
+    var lyrics: String?
+    var showingLyrics = false
     var currentID: String?
     var isPlaying = false
     var ready = false
@@ -183,16 +185,29 @@ final class Store {
     func liked(_ t: Track) -> Bool { catalog.byID[t.id]?.liked != nil }
 
     func go(_ destination: Page) {
+        showingLyrics = false
         guard destination != page else { return }
         back.append(page)
         if back.count > 150 { back.removeFirst() }
         forward.removeAll()
         page = destination
     }
-    func goBack() { if let p = back.popLast() { forward.append(page); page = p } }
-    func goForward() { if let p = forward.popLast() { back.append(page); page = p } }
+    func goBack() {
+        if showingLyrics { showingLyrics = false; return }
+        if let p = back.popLast() { forward.append(page); page = p }
+    }
+    func goForward() {
+        if let p = forward.popLast() {
+            showingLyrics = false
+            back.append(page)
+            page = p
+        }
+    }
     func focusSearch() { searchFocus += 1 }
-    func show(_ p: Panel) { withAnimation(.easeOut(duration: 0.18)) { panel = panel == p ? nil : p } }
+    func show(_ p: Panel) {
+        showingLyrics = false
+        withAnimation(.easeOut(duration: 0.18)) { panel = panel == p ? nil : p }
+    }
 
     func message(_ text: String) {
         toastTask?.cancel()

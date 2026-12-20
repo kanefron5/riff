@@ -211,6 +211,12 @@ struct Shell: View {
                     }
                 }
                 .padding(.leading, 8).padding(.trailing, store.panel == nil ? 0 : 8)
+                .overlay {
+                    if store.showingLyrics, let text = store.lyrics {
+                        LyricsView(text: text, title: store.player.current?.title ?? "")
+                            .id(store.currentID)
+                    }
+                }
                 PlaybackBar(player: store.player).frame(height: 88)
             }
             .background(.black)

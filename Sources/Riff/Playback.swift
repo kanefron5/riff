@@ -13,6 +13,17 @@ struct PlaybackBar: View {
                 options.frame(width: side, alignment: .trailing)
             }.frame(height: 88)
         }
+        .task(id: player.current?.id) {
+            store.lyrics = nil
+            guard let track = player.current, let url = player.resolve(track) else {
+                store.showingLyrics = false
+                return
+            }
+            let text = await Metadata.lyrics(url)
+            guard !Task.isCancelled, player.current?.id == track.id else { return }
+            store.lyrics = text
+            if text == nil { store.showingLyrics = false }
+        }
         .onChange(of: player.current?.id, initial: true) { _, value in store.currentID = value }
         .onChange(of: player.willResume, initial: true) { _, value in store.isPlaying = value }
     }
@@ -20,6 +31,13 @@ struct PlaybackBar: View {
     private var options: some View {
         HStack(spacing: 1) {
             Glyph("rectangle.stack", "Сейчас играет", side: 30, active: store.panel == .nowPlaying) { store.show(.nowPlaying) }
+            LyricsButton(active: store.showingLyrics) {
+                store.showingLyrics.toggle()
+            }
+            .disabled(store.lyrics == nil)
+            .overlay(alignment: .bottom) {
+                if store.showingLyrics { Circle().fill(Color.greenRI).frame(width: 4, height: 4) }
+            }
             Glyph("list.bullet", "Очередь", side: 30, active: store.panel == .queue) { store.show(.queue) }
             Glyph(player.volume == 0 ? "speaker.slash" : player.volume < 0.4 ? "speaker.wave.1" : "speaker.wave.2",
                   "Выключить или включить звук", side: 28) { player.toggleMute() }

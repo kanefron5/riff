@@ -29,6 +29,34 @@ extension Metadata {
         }
     }
 
+    static func lyrics(_ url: URL) async -> String? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                let entries = "stream=codec_type,index:stream_tags:format_tags"
+                guard let data = try? output("ffprobe", [
+                    "-select_streams", "a:0", "-show_entries", entries, "-of", "json", "-i", url.path
+                ], limit: 2 * 1024 * 1024),
+                let result = try? JSONDecoder().decode(ProbeResult.self, from: data) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                for tags in [result.streams.first?.tags, result.format.tags] {
+                    for (key, value) in (tags ?? [:]).sorted(by: { $0.key < $1.key }) {
+                        let name = key.lowercased().filter { !$0.isWhitespace && $0 != "_" }
+                        guard ["lyrics", "unsyncedlyrics", "unsynchronisedlyrics", "uslt", "©lyr"].contains(name)
+                            || name.hasPrefix("lyrics-") else { continue }
+                        let text = value.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
+                        if !text.isEmpty {
+                            continuation.resume(returning: text)
+                            return
+                        }
+                    }
+                }
+                continuation.resume(returning: nil)
+            }
+        }
+    }
+
     private static func readProbe(_ url: URL, cache: URL) throws -> AudioTags {
         let tags = "title,artist,album,genre,track,tracknumber,disc,discnumber,album_artist,albumartist,album artist,date,year"
         let entries = "stream=codec_type,index,duration:stream_disposition=attached_pic:stream_tags=\(tags):format=duration:format_tags=\(tags)"

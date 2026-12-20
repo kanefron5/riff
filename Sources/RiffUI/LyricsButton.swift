@@ -1,0 +1,35 @@
+import SwiftUI
+
+public struct LyricsButton: View {
+    @Environment(\.isEnabled) private var enabled
+    private let active: Bool
+    private let action: () -> Void
+
+    public init(active: Bool, action: @escaping () -> Void) {
+        self.active = active
+        self.action = action
+    }
+
+    public var body: some View {
+        ScalingButton(enabled: enabled, action: action) { hovered in
+            Path { path in
+                path.addArc(center: CGPoint(x: 4, y: 4), radius: 3.2,
+                            startAngle: .degrees(140), endAngle: .degrees(400), clockwise: false)
+                path.addLine(to: CGPoint(x: 5.7, y: 17))
+                path.addQuadCurve(to: CGPoint(x: 2.3, y: 17), control: CGPoint(x: 4, y: 20.4))
+                path.addLine(to: CGPoint(x: 1.55, y: 6.06))
+                path.move(to: CGPoint(x: 1.55, y: 6.06))
+                path.addLine(to: CGPoint(x: 6.45, y: 6.06))
+            }
+            .stroke(style: StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round))
+            .frame(width: 8, height: 20)
+            .rotationEffect(.degrees(45))
+            .foregroundStyle(active ? Color.greenRI : hovered && enabled ? .white : .muted)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
+        }
+        .opacity(enabled ? 1 : 0.32)
+        .accessibilityLabel("Текст песни")
+        .help("Текст песни")
+    }
+}

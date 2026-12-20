@@ -25,6 +25,18 @@ final class MetadataTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
     }
 
+    func testEmbeddedLyrics() async throws {
+        for ext in ["mp3", "m4a", "flac", "ogg", "wav"] {
+            let url = root.appendingPathComponent("song.\(ext)")
+            var args = ["-f", "lavfi", "-i", "anullsrc", "-t", "0.1"]
+            if ext != "wav" { args += ["-metadata", "lyrics=Строка 1\nСтрока 2"] }
+            if ext == "ogg" { args += ["-c:a", "libopus"] }
+            try ffmpeg(args + [url.path])
+            let lyrics = await Metadata.lyrics(url)
+            XCTAssertEqual(lyrics, ext == "wav" ? nil : "Строка 1\nСтрока 2", ext)
+        }
+    }
+
     private func makeCover(_ name: String, color: String = "red") throws -> URL {
         let url = root.appendingPathComponent(name)
         try ffmpeg(["-f", "lavfi", "-i", "color=\(color):s=1024x1024", "-frames:v", "1", "-update", "1", url.path])
