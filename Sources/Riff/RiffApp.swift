@@ -106,9 +106,19 @@ struct WindowReader: NSViewRepresentable {
 
     final class Reader: NSView {
         var onWindow: ((NSWindow) -> Void)?
+        private var mouseMonitor: Any?
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if let mouseMonitor {
+                NSEvent.removeMonitor(mouseMonitor)
+                self.mouseMonitor = nil
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
             guard let window else { return }
             onWindow?(window)
             window.titleVisibility = .hidden
@@ -116,7 +126,47 @@ struct WindowReader: NSViewRepresentable {
             window.backgroundColor = .black
             window.appearance = NSAppearance(named: .darkAqua)
             window.tabbingMode = .disallowed
-            window.isMovableByWindowBackground = true
+            window.isMovableByWindowBackground = false
+            // The transparent native title bar also starts drags over SwiftUI controls.
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak window] event in
+                if let window, event.window === window {
+                    window.isMovable = window.frame.height - event.locationInWindow.y > TopBar.barHeight
+                }
+                return event
+            }
+            for event in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification,
+                          NSWindow.didBecomeKeyNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(alignControls),
+                                                       name: event, object: window)
+            }
+            DispatchQueue.main.async { [weak self] in self?.alignControls() }
+        }
+
+        @objc private func alignControls() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let bar = close.superview, let container = bar.superview,
+                  container !== window.contentView?.superview else { return }
+
+            // Keep the native buttons inside the title bar's hit-testing area.
+            let height = TopBar.barHeight
+            if container.frame.height < height {
+                var frame = container.frame
+                if container.superview?.isFlipped != true {
+                    frame.origin.y = frame.maxY - height
+                }
+                frame.size.height = height
+                container.frame = frame
+                container.layoutSubtreeIfNeeded()
+            }
+            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            for (index, type) in buttons.enumerated() {
+                guard let button = window.standardWindowButton(type), button.superview === bar else { continue }
+                let center = bar.convert(NSPoint(x: 27 + CGFloat(index) * 23,
+                                                 y: window.frame.height - height / 2), from: nil)
+                button.setFrameOrigin(NSPoint(x: center.x - button.frame.width / 2,
+                                              y: center.y - button.frame.height / 2))
+            }
         }
     }
     func makeNSView(context: Context) -> NSView {
@@ -128,6 +178,8 @@ struct WindowReader: NSViewRepresentable {
 }
 
 struct Shell: View {
+    @FocusState private var searching: Bool
+    @State private var searchFrame: CGRect = .zero
     @Environment(Store.self) var store
     var body: some View {
         @Bindable var store = store
@@ -135,7 +187,7 @@ struct Shell: View {
             let narrow = geo.size.width < 1020 && store.panel != nil
             let side: CGFloat = store.collapsed || narrow ? 72 : store.wide && store.panel == nil ? min(425, geo.size.width * 0.39) : min(312, geo.size.width * 0.315)
             VStack(spacing: 0) {
-                TopBar().frame(height: 64)
+                TopBar(searching: $searching, searchFrame: $searchFrame).frame(height: TopBar.barHeight)
                 HStack(spacing: 8) {
                     Sidebar(compact: side < 100).frame(width: side).pane()
                     MainPage()
@@ -162,6 +214,12 @@ struct Shell: View {
             }
             .background(.black)
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+            if searching && !searchFrame.contains(tap.location) {
+                searching = false
+            }
+        })
         .sheet(item: $store.dialog) { dialog in
             DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
         }
