@@ -7,10 +7,13 @@ enum SettingsSection: String, CaseIterable {
     case recommendations = "Рекомендации"
     case developer = "Для разработчиков"
     case storage = "Хранилище"
+    case about = "О приложении"
 
     func matches(_ query: String, sources: [Source]) -> Bool {
         let terms: String
         switch self {
+        case .about:
+            terms = "Riff версия version"
         case .developer:
             terms = "debug отладка история изменения весов в рекомендациях журнал"
         case .storage:

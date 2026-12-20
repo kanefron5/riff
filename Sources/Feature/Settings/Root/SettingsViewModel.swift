@@ -1,7 +1,25 @@
+import Foundation
 import Observation
 import RiffDomain
 
 @Observable final class SettingsViewModel {
+    let version: String = {
+        let key = "CFBundleShortVersionString"
+        if Bundle.main.bundleIdentifier == "local.riff.desktop",
+           let version = Bundle.main.object(forInfoDictionaryKey: key) as? String {
+            return version
+        }
+        #if DEBUG
+        // swift run запускает бинарник без пакета .app.
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../Resources/Info.plist").standardizedFileURL
+        if let info = try? NSDictionary(contentsOf: root, error: ()), let version = info[key] as? String {
+            return version
+        }
+        #endif
+        return "Недоступна"
+    }()
+
     private(set) var searching = false
     var query = ""
 

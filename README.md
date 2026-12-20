@@ -101,3 +101,17 @@ swift test
 source environment.sh
 swift package dump-package | python3 Tools/module_graph.py > Docs/Modules.md
 ```
+
+## Версия приложения
+
+Версия хранится в `Resources/Info.plist` в ключе `CFBundleShortVersionString` и отображается в разделе «Настройки → О приложении».
+
+Перед слиянием включите изменение версии в коммит ветки задачи. Запустите одну команду по типу изменения.
+
+| Изменение | Команда | Пример |
+| --- | --- | --- |
+| Новая функция | `python3 Tools/bump_version.py major` | 1.2.3 → 2.0.0 |
+| Расширение функции | `python3 Tools/bump_version.py minor` | 1.2.3 → 1.3.0 |
+| Исправление ошибки | `python3 Tools/bump_version.py patch` | 1.2.3 → 1.2.4 |
+
+При нескольких типах изменений выберите старший. Повторная сборка из того же коммита сохраняет версию.

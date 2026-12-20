@@ -22,6 +22,14 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(AudioProgress.estimate(tracks: 4145), "около 21 мин")
     }
 
+    func testAboutSection() {
+        let model = SettingsViewModel()
+        XCTAssertEqual(model.sections(sources: []).last, .about)
+        XCTAssertNotNil(model.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression))
+        model.query = "версия Riff"
+        XCTAssertEqual(model.sections(sources: []), [.about])
+    }
+
     func testSectionSearch() {
         let source = Source(id: "1", name: "Концерты", path: "/Volumes/USB", volumeID: "", relativePath: "",
                             automatic: false, lastScan: nil, online: false)

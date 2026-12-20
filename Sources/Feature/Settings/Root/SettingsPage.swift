@@ -44,6 +44,9 @@ package struct SettingsPage: View {
                             case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
                             case .storage: StorageSettings()
+                            case .about:
+                                LabeledContent("Версия Riff", value: model.version)
+                                    .textSelection(.enabled)
                             }
                         }.padding(.vertical, section == sections.first ? 36 : 28)
                     }
