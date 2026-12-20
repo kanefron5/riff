@@ -20,9 +20,9 @@ extension Player {
             selection = nil
         }
 
-        func request(_ mode: Mix, current: Track? = nil,
-                     suggest: @escaping (Mix, [Track]) async -> Track?,
-                     completion: @escaping (Track?) -> Void) {
+        func request<Result>(_ mode: Mix, current: Track? = nil,
+                     suggest: @escaping (Mix, [Track]) async -> Result,
+                     completion: @escaping (Result) -> Void) {
             cancel()
             var context = recent
             if let current, context.last?.id != current.id { context.append(current) }
@@ -53,7 +53,7 @@ extension Player {
             return .queued(position)
         }
         guard current != nil, repeatMode == .off else { return nil }
-        if let mix { return .recommendation(mix) }
+        if mix == .wave { return .recommendation(.wave) }
         return autoContinue && !recommendations.suppressContinuation ? .recommendation(.continuation) : nil
     }
 }

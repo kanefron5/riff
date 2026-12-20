@@ -80,7 +80,10 @@ package final class Store {
         player.resumeDirectory = directory
         player.resolve = { [weak self] track in self?.file(track, verifyVolume: true) }
         player.suggest = { [weak self] mode, recent in
-            await self?.recommendation(mode, recent: recent)
+            await self?.recommendationsFor(mode, recent: recent, limit: 1).first
+        }
+        player.radioTracks = { [weak self] seed, recent in
+            await self?.recommendationsFor(.radio(seed.id), recent: recent, limit: 24) ?? []
         }
         player.onListen = { [weak self] event in self?.record(event) }
         player.onError = { [weak self] message in self?.alert = message }
@@ -132,6 +135,7 @@ extension Store {
     package func radio(_ track: Track) {
         guard recommendations, !resetting else { return }
         if !paused && progress.running { refreshAudio(priorityID: track.id) }
+        if panel != .queue { show(.queue) }
         player.radio(track)
     }
 
@@ -179,16 +183,17 @@ extension Store {
         }
     }
 
-    private func recommendation(_ mode: Mix, recent: [Track]) async -> Track? {
-        guard recommendations, !resetting else { return nil }
+    private func recommendationsFor(_ mode: Mix, recent: [Track], limit: Int) async -> [Track] {
+        guard recommendations, !resetting else { return [] }
         do {
-            let result = try await ranker.next(mode, directory: directory, revision: audioRevision,
+            let result = try await ranker.ranked(mode, limit: limit, directory: directory, revision: audioRevision,
                 catalog: catalog, sources: sources, history: listens, recent: recent, discover: player.discoveryDue)
-            if let result, !offline(result), catalog.byID[result.id] != nil { return result }
+            let available = result.filter { !offline($0) && catalog.byID[$0.id] != nil }
+            if !available.isEmpty { return available }
             if !Task.isCancelled {
                 message("Нет доступных треков для подбора. Проверьте индекс рекомендаций в настройках.")
             }
         } catch { if !Task.isCancelled { message(error.localizedDescription) } }
-        return nil
+        return []
     }
 }

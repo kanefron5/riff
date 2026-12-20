@@ -9,10 +9,11 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package var resolve: (Track) -> URL? = { _ in nil }
     package var artworkURL: (Track) -> URL? = { _ in nil }
     package var suggest: (Mix, [Track]) async -> Track? = { _,_ in nil }
+    package var radioTracks: (Track, [Track]) async -> [Track] = { _, _ in [] }
     package var autoContinue = false {
         didSet {
             if !autoContinue && mix == .continuation { stopMix() }
-            else if !autoContinue && mix == nil && index == queue.count - 1 { cancelFade() }
+            else if !autoContinue && mix != .wave && index == queue.count - 1 { cancelFade() }
         }
     }
     @Published package private(set) var mix: Mix?
@@ -29,7 +30,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package func stopMix() {
         cancelFade()
         recommendations.cancel()
-        if let mix, mix != .continuation {
+        if mix != nil {
             repeatMode = RepeatMode(rawValue: defaults.string(forKey: "player.repeat") ?? "") ?? .off
         }
         mix = nil
@@ -39,17 +40,31 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package func wave() {
         stopMix()
         recommendations.request(.wave, suggest: suggest) { [weak self] track in
-            if let track { self?.startMix(.wave, track) }
+            if let track { self?.startMix(.wave, [track]) }
         }
     }
 
     package func radio(_ track: Track) {
-        startMix(.radio(track.id), track)
+        stopMix()
+        let mode = Mix.radio(track.id)
+        recommendations.request(mode, current: track, suggest: { [radioTracks] _, recent in
+            await radioTracks(track, recent)
+        }) { [weak self] tracks in
+            self?.startMix(mode, [track] + tracks)
+        }
     }
 
-    private func startMix(_ mode: Mix, _ track: Track) {
+    private func startMix(_ mode: Mix, _ tracks: [Track]) {
         defer { savePlayback() }
-        play([track], at: 0)
+        if case .radio(let seed) = mode, current?.id == seed, willResume {
+            cancelFade()
+            recommendations.suppressContinuation = false
+            heardInQueue.removeAll()
+            lineup.replace(with: tracks, at: 0)
+            remote?.publish(self)
+        } else {
+            play(tracks, at: 0)
+        }
         recommendations.accept(mode)
         manual = mode != .wave
         mix = mode

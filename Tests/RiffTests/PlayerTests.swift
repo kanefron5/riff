@@ -309,6 +309,39 @@ final class PlayerTests: XCTestCase {
     }
 
     @MainActor
+    func testRadioKeepsPlayingSession() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Radio-\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url, seconds: 6)
+        let player = Player(systemIntegration: false)
+        defer { player.shutdown() }
+        player.resolve = { _ in url }
+        player.radioTracks = { _, _ in [self.track("next")] }
+        var events = [String: Listen]()
+        player.onListen = { events[$0.id] = $0 }
+        let seed = track("seed")
+        player.play([track("old"), seed], at: 1)
+        for _ in 0..<80 where !player.playing { try await Task.sleep(for: .milliseconds(25)) }
+        let audio = try XCTUnwrap(player.audio?.player)
+        try await Task.sleep(for: .milliseconds(250))
+        player.seek(2)
+        let before = try XCTUnwrap(events.values.first)
+        player.radio(seed)
+        for _ in 0..<80 where player.mix == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(player.queue.map(\.id), ["seed", "next"])
+        XCTAssertEqual(player.index, 0)
+        XCTAssertTrue(player.playing)
+        XCTAssertTrue(player.audio?.player === audio)
+        try await Task.sleep(for: .milliseconds(200))
+        player.pause()
+        XCTAssertGreaterThan(player.elapsed, 2)
+        XCTAssertEqual(events.count, 1)
+        let after = try XCTUnwrap(events[before.id])
+        XCTAssertGreaterThan(after.seconds, before.seconds)
+        XCTAssertFalse(after.skipped)
+    }
+
+    @MainActor
     func testRecommendationTransitions() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Mix-\(UUID()).wav")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -332,11 +365,25 @@ final class PlayerTests: XCTestCase {
         for _ in 0..<120 where player.current?.id == "b" { try await Task.sleep(for: .milliseconds(25)) }
         XCTAssertEqual(player.current?.id, "generated-1")
         XCTAssertEqual(modes, [.continuation])
+        player.radioTracks = { seed, recent in
+            XCTAssertEqual(recent.last?.id, seed.id)
+            return (1...24).map { self.track("radio-\($0)") }
+        }
         player.radio(track("seed"))
+        for _ in 0..<40 where player.queue.count != 25 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(player.queue.map(\.id), ["seed"] + (1...24).map { "radio-\($0)" })
+        XCTAssertEqual(player.mix, .radio("seed"))
+        player.autoContinue = false
+        player.play(at: 24)
+        XCTAssertNil(player.nextTarget(automatic: true))
         player.next()
-        for _ in 0..<40 where player.current?.id == "seed" { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(modes.last, .radio("seed"))
-        XCTAssertEqual(player.queue.map(\.id), ["seed","generated-2"])
+        XCTAssertFalse(player.willResume)
+        player.autoContinue = true
+        player.play(at: 24)
+        player.next()
+        for _ in 0..<40 where player.queue.count == 25 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(player.current?.id, "generated-2")
+        XCTAssertEqual(player.mix, .continuation)
         player.wave()
         for _ in 0..<40 where player.mix != .wave { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(modes.last, .wave)
@@ -438,14 +485,13 @@ extension PlayerTests {
     func testManualSelectionCancelsPendingRecommendation() async throws {
         let player = Player(systemIntegration: false)
         defer { player.shutdown() }
-        var pending: CheckedContinuation<Track?, Never>?
-        player.suggest = { _, _ in await withCheckedContinuation { pending = $0 } }
+        var pending: CheckedContinuation<[Track], Never>?
+        player.radioTracks = { _, _ in await withCheckedContinuation { pending = $0 } }
         player.radio(track("seed"))
-        player.next()
         for _ in 0..<100 where pending == nil { await Task.yield() }
         let request = try XCTUnwrap(pending)
         player.play([track("manual")], at: 0)
-        request.resume(returning: track("stale"))
+        request.resume(returning: [track("stale")])
         await Task.yield()
         XCTAssertNil(player.mix)
         XCTAssertEqual(player.queue.map(\.id), ["manual"])

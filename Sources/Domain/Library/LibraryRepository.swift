@@ -37,6 +37,6 @@ package protocol AudioIndexRepository: Actor {
 }
 
 package protocol TrackRanking: Actor {
-    func next(_ mode: Mix, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
-              history: [Listen], recent: [Track], discover: Bool) throws -> Track?
+    func ranked(_ mode: Mix, limit: Int, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
+              history: [Listen], recent: [Track], discover: Bool) throws -> [Track]
 }
