@@ -21,8 +21,29 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(matches("РАДИО"), [.recommendations])
         XCTAssertEqual(matches("музыка  очередь"), [.recommendations])
         XCTAssertEqual(matches("индекс"), [.recommendations])
+        XCTAssertEqual(matches("место на диске"), [.storage])
         XCTAssertEqual(matches("плавный переход"), [.playback])
         XCTAssertEqual(matches("концерты usb"), [.library])
         XCTAssertTrue(matches("несуществующий параметр").isEmpty)
+    }
+
+    func testStorageUsage() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("RiffStorage-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data(repeating: 1, count: 1024).write(to: directory.appendingPathComponent("Library.sqlite"))
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("Artwork"), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 2048).write(to: directory.appendingPathComponent("Artwork/cover.jpg"))
+
+        let usage = try StorageUsage.measure(in: directory)
+        XCTAssertGreaterThan(usage.database, 0)
+        XCTAssertGreaterThan(usage.artwork, 0)
+        try Data(count: 4096).write(to: directory.appendingPathComponent("song.wav"))
+        XCTAssertEqual(try StorageUsage.measure(in: directory).total, usage.total)
+        try Data(count: 4096).write(to: directory.appendingPathComponent("Library.sqlite-wal"))
+        XCTAssertGreaterThan(try StorageUsage.measure(in: directory).database, usage.database)
+        try Data(count: 4096).write(to: directory.appendingPathComponent("Library.sqlite-shm"))
+        try Data(count: 4096).write(to: directory.appendingPathComponent(".DS_Store"))
+        XCTAssertEqual(try StorageUsage.measure(in: directory).artwork, usage.artwork)
     }
 }

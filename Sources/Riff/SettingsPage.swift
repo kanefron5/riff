@@ -4,10 +4,13 @@ enum SettingsSection: String, CaseIterable {
     case library = "Медиатека"
     case playback = "Воспроизведение"
     case recommendations = "Рекомендации"
+    case storage = "Хранилище"
 
     func matches(_ query: String, sources: [Source]) -> Bool {
         let terms: String
         switch self {
+        case .storage:
+            terms = "служебные файлы место на диске размер база медиатеки рекомендации кэш кеш обложек папка Finder"
         case .library:
             terms = "исполнители исполнителей альбомов группировка теги album artist приглашённые фиты папки с музыкой добавить диск обновить сканирование автообновление все треки " +
                 sources.map { $0.name + " " + $0.path }.joined(separator: " ")
@@ -64,6 +67,7 @@ struct SettingsPage: View {
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
+                            case .storage: StorageSettings(directory: store.directory)
                             }
                         }.padding(.vertical, section == sections.first ? 36 : 28)
                     }
@@ -134,6 +138,51 @@ private struct LibrarySettings: View {
                     HStack { Text("Все треки").bold(); Image(systemName: "chevron.right") }
                 }
             }
+        }
+    }
+}
+
+private struct StorageSettings: View {
+    let directory: URL
+    @State private var usage: StorageUsage?
+    @State private var loading = true
+    @State private var revision = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Занято на диске")
+                Text(usage.map { StorageUsage.formatted($0.total) } ??
+                     (loading ? "Подсчёт…" : "Размер недоступен")).foregroundStyle(Color.muted)
+                Spacer()
+                Glyph("arrow.clockwise", "Обновить размер") { revision += 1 }.disabled(loading)
+            }
+            if let usage {
+                SettingRow(title: "База медиатеки", detail: "Треки, плейлисты, история и индекс рекомендаций.") {
+                    Text(StorageUsage.formatted(usage.database)).monospacedDigit()
+                }
+                HStack {
+                    Text("Кеш обложек")
+                    Spacer()
+                    Text(StorageUsage.formatted(usage.artwork)).monospacedDigit()
+                }
+            }
+            SettingRow(title: "Папка хранилища", detail: directory.path) {
+                Button("Открыть в Finder") { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
+            }
+        }
+        .font(.system(size: 14))
+        .task(id: revision, priority: .utility) {
+            loading = true
+            let worker = Task.detached(priority: .utility) { [directory] in
+                try StorageUsage.measure(in: directory)
+            }
+            let result = await withTaskCancellationHandler {
+                try? await worker.value
+            } onCancel: { worker.cancel() }
+            guard !Task.isCancelled else { return }
+            usage = result
+            loading = false
         }
     }
 }
