@@ -410,9 +410,13 @@ struct TrackActions: View {
             Button("Переместить вниз") { store.change(track, in: playlist, move: 1) }
                 .disabled(playlist.trackIDs.last == track.id)
         }
-        Button("Добавить в очередь") {
-            store.player.enqueue(track)
+        Button("Играть следующей") {
+            store.player.enqueue(track, next: true)
             store.message("Добавлено в очередь")
+        }
+        Button("Добавить в конец очереди") {
+            store.player.enqueue(track)
+            store.message("Добавлено в конец очереди")
         }
         Divider()
         ForEach(track.artists, id: \.self) { name in

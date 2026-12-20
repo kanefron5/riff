@@ -10,7 +10,7 @@ struct PlayerQueue {
     private(set) var tracks: [Track] = []
     private(set) var index = -1
     private(set) var shuffled = false
-    private var offsets: [Int] = []
+    private var offsets: [(order: Int, manual: Bool)] = []
     private var nextOffset = 0
 
     var current: Track? { tracks.indices.contains(index) ? tracks[index] : nil }
@@ -19,7 +19,7 @@ struct PlayerQueue {
         guard collection.indices.contains(position) else { return }
         tracks = collection
         index = position
-        offsets = Array(tracks.indices)
+        offsets = tracks.indices.map { ($0, false) }
         nextOffset = tracks.count
         if shuffled { mix() }
     }
@@ -29,11 +29,27 @@ struct PlayerQueue {
         index = position
     }
 
-    mutating func append(_ track: Track) {
+    mutating func append(_ track: Track, manual: Bool = false) {
         tracks.append(track)
-        offsets.append(nextOffset)
+        offsets.append((nextOffset, manual))
         nextOffset += 1
         if index < 0 { index = 0 }
+    }
+
+    mutating func insertNext(_ track: Track) {
+        guard current != nil else { return append(track, manual: true) }
+        // Keep the insertion next to the current occurrence after shuffle is disabled.
+        let offset = offsets[index].order + 1
+        for i in offsets.indices where offsets[i].order >= offset { offsets[i].order += 1 }
+        tracks.insert(track, at: index + 1)
+        offsets.insert((offset, true), at: index + 1)
+        nextOffset += 1
+    }
+
+    mutating func consumeManualRequest() -> Bool {
+        guard offsets.indices.contains(index), offsets[index].manual else { return false }
+        offsets[index].manual = false
+        return true
     }
 
     mutating func remove(at position: Int) {
@@ -49,11 +65,11 @@ struct PlayerQueue {
         if shuffled {
             mix()
         } else {
-            let selectedOffset = offsets[index]
-            let positions = offsets.indices.sorted { offsets[$0] < offsets[$1] }
+            let selectedIndex = index
+            let positions = offsets.indices.sorted { offsets[$0].order < offsets[$1].order }
             tracks = positions.map { tracks[$0] }
             offsets = positions.map { offsets[$0] }
-            index = offsets.firstIndex(of: selectedOffset) ?? 0
+            index = positions.firstIndex(of: selectedIndex) ?? 0
         }
     }
 

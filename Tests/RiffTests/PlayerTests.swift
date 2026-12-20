@@ -29,7 +29,10 @@ final class PlayerTests: XCTestCase {
         player.volume = 0
         player.resolve = { _ in url }
         player.onError = { XCTFail($0) }
-        player.play([track("a"), track("b")], at: 0)
+        var second: Listen?
+        player.onListen = { if $0.trackID == "b" { second = $0 } }
+        player.play([track("a")], at: 0)
+        player.enqueue(track("b"), next: true)
         for _ in 0..<100 where player.overlap == 0 { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertGreaterThan(player.overlap, 0)
         XCTAssertLessThanOrEqual(player.overlap, 0.5)
@@ -40,6 +43,48 @@ final class PlayerTests: XCTestCase {
         XCTAssertEqual(player.index, 1)
         XCTAssertGreaterThan(player.elapsed, 0.2)
         XCTAssertEqual(player.overlap, 0)
+        player.pause()
+        XCTAssertEqual(second?.manual, true)
+    }
+
+    func testManualRequestBelongsToOneOccurrence() {
+        var queue = PlayerQueue()
+        queue.replace(with: [track("a"), track("b")], at: 0)
+        queue.append(track("b"), manual: true)
+        queue.insertNext(track("b"))
+        XCTAssertFalse(queue.consumeManualRequest())
+        queue.toggleShuffle()
+        queue.toggleShuffle()
+        queue.select(1)
+        XCTAssertTrue(queue.consumeManualRequest())
+        XCTAssertFalse(queue.consumeManualRequest())
+        queue.remove(at: 1)
+        XCTAssertFalse(queue.consumeManualRequest())
+        queue.select(2)
+        XCTAssertTrue(queue.consumeManualRequest())
+        queue.insertNext(track("c"))
+        queue.remove(at: 3)
+        queue.append(track("c"))
+        queue.select(3)
+        XCTAssertFalse(queue.consumeManualRequest())
+    }
+
+    func testInsertNextAndAppend() {
+        var queue = PlayerQueue()
+        queue.insertNext(track("a"))
+        XCTAssertEqual(queue.current?.id, "a")
+        queue.append(track("b"))
+        queue.insertNext(track("c"))
+        queue.append(track("d"))
+        XCTAssertEqual(queue.tracks.map(\.id), ["a", "c", "b", "d"])
+        queue.select(1)
+        queue.toggleShuffle()
+        queue.insertNext(track("b"))
+        queue.insertNext(track("e"))
+        XCTAssertEqual(queue.tracks.prefix(3).map(\.id), ["c", "e", "b"])
+        queue.toggleShuffle()
+        XCTAssertEqual(queue.index, 1)
+        XCTAssertEqual(queue.tracks.map(\.id), ["a", "c", "e", "b", "b", "d"])
     }
 
     func testShuffleWithDuplicatesAndQueueEdits() {

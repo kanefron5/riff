@@ -361,7 +361,9 @@ struct SongRow: View {
                 .minimumScaleFactor(0.7).frame(width: 54, alignment: .trailing)
             Menu { TrackActions(track: track, playlist: playlist) } label: {
                 Image(systemName: "ellipsis").icon(15, weight: .bold)
-            }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().frame(width: 39)
+                    .frame(width: 39, height: 40).contentShape(Rectangle())
+            }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+                .frame(width: 39, height: 40).contentShape(Rectangle()).handCursor()
                 .opacity(hovered ? 1 : 0).help("Меню трека")
         }
         .frame(height: 56).contentShape(Rectangle())

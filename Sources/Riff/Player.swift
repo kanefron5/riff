@@ -138,14 +138,15 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         startSelection(automatically: true)
     }
 
-    func enqueue(_ track: Track) {
+    func enqueue(_ track: Track, next: Bool = false) {
         cancelFade()
         let pending = selection != nil && mix != nil
         selection?.cancel()
         selection = nil
         let wasEmpty = queue.isEmpty
-        lineup.append(track)
-        if pending && !wasEmpty { play(at: queue.count - 1) }
+        if next { lineup.insertNext(track) }
+        else { lineup.append(track, manual: true) }
+        if pending && !wasEmpty { play(at: next ? index + 1 : queue.count - 1) }
         else if wasEmpty { startSelection(automatically: false) }
         else { remote?.publish(self) }
     }
@@ -155,7 +156,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         cancelFade()
         let replacing = index == position
         let resume = willResume
-        if replacing { endSession() }
+        if replacing { endSession(); manual = false }
         lineup.remove(at: position)
         if queue.isEmpty { stopMix(); heardInQueue.removeAll() }
         if replacing { startSelection(automatically: resume) }
@@ -329,7 +330,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if overlap > 0, incoming?.file.player.play() != true { cancelFade() }
         if session == nil {
             let repeated = lastPlayedID == track.id || (repeatMode == .all && heardInQueue.contains(track.id))
-            session = PlayerSession(trackID: track.id, position: continuing ? 0 : elapsed, repeated: repeated, manual: manual)
+            let requested = lineup.consumeManualRequest()
+            session = PlayerSession(trackID: track.id, position: continuing ? 0 : elapsed, repeated: repeated, manual: manual || requested)
             recent.append(track)
             if recent.count > 64 { recent.removeFirst() }
         } else {
