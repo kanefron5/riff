@@ -7,10 +7,10 @@ extension Store {
             showingLyrics = false
             return
         }
-        var text = await Metadata.lyrics(url)
+        var text = await Metadata.lyrics(url).map { SongLyrics($0) }
         guard !Task.isCancelled, player.current?.id == track.id else { return }
         if text == nil {
-            text = try? await library.downloadedLyrics(for: track)?.displayText
+            text = try? await library.downloadedLyrics(for: track)?.lyrics
         }
         guard !Task.isCancelled, player.current?.id == track.id else { return }
         lyrics = text

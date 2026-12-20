@@ -5,12 +5,7 @@ struct DownloadedLyrics: Sendable {
     let source: String
     let url: String?
 
-    var displayText: String {
-        let body = text.replacingOccurrences(
-            of: #"(?m)^(?:\[\d+:\d{2}(?:[.:]\d+)?\][ \t]*)+"#, with: "", options: .regularExpression
-        ).trimmingCharacters(in: .whitespacesAndNewlines)
-        return body + "\n\n────────\n" + source + (url.map { "\n" + $0 } ?? "")
-    }
+    var lyrics: SongLyrics { SongLyrics(text, source: source, url: url) }
 }
 
 enum LyricsProvider {

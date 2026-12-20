@@ -34,7 +34,7 @@ final class Store {
     var panel: Panel?
     var collapsed = false
     var wide = false
-    var lyrics: String?
+    var lyrics: SongLyrics?
     var showingLyrics = false
     var currentID: String?
     var isPlaying = false

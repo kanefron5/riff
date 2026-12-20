@@ -4,23 +4,32 @@ import SwiftUI
 struct LyricsView: View {
     @Environment(Store.self) private var store
     @AppStorage("lyrics.zoom") private var zoom = 0
-    let text: String
+    let lyrics: SongLyrics
     let title: String
 
     var body: some View {
         GeometryReader { geo in
             let size = min(48, geo.size.width * 0.048) * (1 + CGFloat(zoom) * 0.1)
-            ScrollView {
-                Text(verbatim: text)
-                    .font(.system(size: size, weight: .bold))
-                    .lineSpacing(size * 0.55)
-                    .foregroundStyle(Color(red: 0.65, green: 0.82, blue: 0.96))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, geo.size.width * 0.07)
-                    .padding(.vertical, geo.size.height * 0.35)
+            Group {
+                if lyrics.lines.isEmpty {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: lyrics.text)
+                                .font(.system(size: size, weight: .bold))
+                                .lineSpacing(size * 0.55)
+                                .foregroundStyle(Color.lyricUpcoming)
+                                .textSelection(.enabled)
+                            LyricsCredit(lyrics: lyrics)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, geo.size.width * 0.07)
+                        .padding(.vertical, geo.size.height * 0.35)
+                    }
+                } else {
+                    SyncedLyrics(lyrics: lyrics, player: store.player, size: size, viewport: geo.size)
+                }
             }
-            .background(Color(red: 0.06, green: 0.21, blue: 0.31))
+            .background(Color(red: 0.12, green: 0.16, blue: 0.22))
             .overlay(alignment: .top) {
                 LinearGradient(colors: [.black.opacity(0.9), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 100)
@@ -44,6 +53,31 @@ struct LyricsView: View {
                 .padding(.horizontal, 24)
                 .frame(height: 64)
             }
+        }
+    }
+}
+
+extension Color {
+    static let lyricUpcoming = Color(red: 0.76, green: 0.81, blue: 0.89)
+}
+
+struct LyricsCredit: View {
+    let lyrics: SongLyrics
+
+    var body: some View {
+        if let source = lyrics.source {
+            HStack(spacing: 4) {
+                Text("Источник:")
+                if let url = lyrics.url {
+                    Link(source, destination: url).handCursor()
+                } else {
+                    Text(source)
+                }
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Color.lyricUpcoming)
+            .tint(Color.lyricUpcoming)
+            .padding(.top, 76)
         }
     }
 }

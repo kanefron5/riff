@@ -377,7 +377,9 @@ final class LibraryTests: XCTestCase {
             try LyricsProvider.decode(json, status: 200)
         }
         XCTAssertEqual(hit?.text, "[00:02.30] Hello")
-        XCTAssertEqual(hit?.displayText, "Hello\n\n────────\nLRCLIB\nhttps://lrclib.net/api/get/42")
+        XCTAssertEqual(hit?.lyrics.lines.first?.text, "Hello")
+        XCTAssertEqual(hit?.lyrics.source, "LRCLIB")
+        XCTAssertEqual(hit?.lyrics.url?.absoluteString, "https://lrclib.net/api/get/42")
         let reopened = try library()
         let cached = try await reopened.downloadedLyrics(for: track) { _ in XCTFail(); return nil }
         XCTAssertEqual(cached?.text, hit?.text)
