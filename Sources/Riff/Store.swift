@@ -133,7 +133,7 @@ final class Store {
         guard recommendations, !resetting else { return nil }
         do {
             let result = try await ranker.next(mode, directory: directory, revision: audioRevision,
-                catalog: catalog, sources: sources, history: listens, recent: recent)
+                catalog: catalog, sources: sources, history: listens, recent: recent, discover: player.discoveryDue)
             if let result, !offline(result), catalog.byID[result.id] != nil { return result }
             if !Task.isCancelled {
                 message("Нет доступных треков для подбора. Проверьте индекс рекомендаций в настройках.")

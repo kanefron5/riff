@@ -44,7 +44,7 @@ enum Taste {
     }
 
     static func rank(_ mode: Mix, catalog: Catalog, vectors: [String:[Float]], online: Set<String>,
-                     history: [Listen], recent: [Track], jitter: () -> Float = { .random(in: 0...1) }) -> [Track] {
+                     history: [Listen], recent: [Track], discover: Bool = false, jitter: () -> Float = { .random(in: 0...1) }) -> [Track] {
         var weights = [String:Float](), agePenalty = [String:Float]()
         let now = Date()
         for track in catalog.tracks where track.liked != nil { weights[track.id] = 4 }
@@ -87,6 +87,7 @@ enum Taste {
         let candidates = catalog.tracks.filter { online.contains($0.sourceID) && vectors[$0.id] != nil }
         let cooldown = min(60, max(1, candidates.count * 2 / 3))
         var scores = [(Track,Float)]()
+        var alternatives = [(track: Track, similarity: Float)]()
         for t in candidates {
             guard let v = vectors[t.id], last[t.id] != 0 else { continue }
             var score: Float
@@ -95,6 +96,12 @@ enum Taste {
             } else {
                 let affinity = groups.reduce(Float.zero) { max($0,vDSP.dot($1.center,v)) }
                 let context = session.reduce(Float.zero) { $0 + vDSP.dot($1.0,v) * $1.1 }
+                if discover, (last[t.id] ?? cooldown) >= cooldown,
+                   weights[t.id, default: 0] >= 0, t.liked == nil,
+                   !artists.contains(t.artist.lowercased()) {
+                    let similarity = groups.isEmpty ? context : affinity
+                    alternatives.append((t, similarity))
+                }
                 let profile = affinity * 0.4 + (focus.map { vDSP.dot($0.center,v) } ?? 0) * 0.6
                 score = mode == .wave ? profile + context * 0.35 : context * 1.6 + profile * 0.35
                 score += 0.18 * jitter() + min(0.15, max(-0.5, weights[t.id, default: 0] * 0.05))
@@ -104,7 +111,15 @@ enum Taste {
             if let distance = last[t.id], distance < cooldown { score -= 5 + Float(cooldown-distance) }
             scores.append((t,score))
         }
-        return scores.sorted { $0.1 > $1.1 }.map { $0.0 }
+        let ranked = scores.sorted { $0.1 > $1.1 }.map { $0.0 }
+        guard !alternatives.isEmpty else { return ranked }
+        alternatives.sort { $0.similarity < $1.similarity }
+        let pool = alternatives.prefix((alternatives.count + 1) / 2)
+        let discoveries = pool.map { item in
+            (item.track, jitter() - (agePenalty[item.track.id] ?? 0))
+        }.sorted { $0.1 > $1.1 }.map { $0.0 }
+        let ids = Set(discoveries.map { $0.id })
+        return discoveries + ranked.filter { !ids.contains($0.id) }
     }
 }
 
@@ -113,7 +128,7 @@ actor Ranker {
     private var revision = -1
 
     func next(_ mode: Mix, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
-              history: [Listen], recent: [Track]) throws -> Track? {
+              history: [Listen], recent: [Track], discover: Bool) throws -> Track? {
         try Task.checkCancellation()
         if self.revision != revision {
             vectors = try LibrarySQLite(url: directory.appendingPathComponent("Library.sqlite")).audioVectors()
@@ -123,7 +138,7 @@ actor Ranker {
             LibraryVolumes.resolve(source).map { (source.id,$0) }
         })
         let ranked = Taste.rank(mode, catalog: catalog, vectors: vectors, online: Set(roots.keys),
-                                history: history, recent: recent)
+                                history: history, recent: recent, discover: discover)
         return ranked.first { track in
             guard let url = roots[track.sourceID]?.appendingPathComponent(track.path) else { return false }
             return FileManager.default.isReadableFile(atPath: url.path)

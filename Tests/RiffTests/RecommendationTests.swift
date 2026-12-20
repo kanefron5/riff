@@ -38,6 +38,25 @@ final class RecommendationTests: XCTestCase {
         XCTAssertEqual(next.first?.id, "b")
     }
 
+    func testDiscoveryRespectsCooldownSkipsAndRadio() {
+        var tracks = ["a","b","c","d","skip","recent"].map(song)
+        tracks[0].liked = .now
+        var audio = vectors
+        audio["skip"] = [0,-1]
+        audio["recent"] = [0,-1]
+        let skip = Listen(id: "1", trackID: "skip", started: .now, seconds: 5, repeated: false, skipped: true)
+        func first(_ mode: Mix, _ discover: Bool) -> String? {
+            Taste.rank(mode, catalog: Catalog(tracks), vectors: audio, online: ["local"],
+                       history: [skip], recent: [song("recent"),song("a")],
+                       discover: discover, jitter: { 0 }).first?.id
+        }
+        for mode in [Mix.wave, .continuation] {
+            XCTAssertEqual(first(mode, false), "d")
+            XCTAssertEqual(first(mode, true), "c")
+        }
+        XCTAssertEqual(first(.radio("a"), true), "d")
+    }
+
     func testManualRepeatAndSkip() {
         let events = [
             Listen(id: "1", trackID: "a", started: .now, seconds: 5, repeated: false, skipped: true),
