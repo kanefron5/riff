@@ -4,3 +4,5 @@ dist/
 .swiftpm/
 *.xcuserstate
 xcuserdata/
+
+/AGENTS.md
