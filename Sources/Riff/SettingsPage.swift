@@ -4,11 +4,14 @@ enum SettingsSection: String, CaseIterable {
     case library = "Медиатека"
     case playback = "Воспроизведение"
     case recommendations = "Рекомендации"
+    case developer = "Для разработчиков"
     case storage = "Хранилище"
 
     func matches(_ query: String, sources: [Source]) -> Bool {
         let terms: String
         switch self {
+        case .developer:
+            terms = "debug отладка история изменения весов в рекомендациях журнал"
         case .storage:
             terms = "служебные файлы место на диске размер база медиатеки рекомендации кэш кеш обложек папка Finder"
         case .library:
@@ -64,6 +67,7 @@ struct SettingsPage: View {
                         VStack(alignment: .leading, spacing: 18) {
                             Text(section.rawValue).font(.system(size: 16, weight: .bold))
                             switch section {
+                            case .developer: DeveloperSettings()
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
@@ -274,5 +278,97 @@ private struct CrossfadeSettings: View {
                 Text("12 сек.")
             }.foregroundStyle(Color.muted).padding(.top, 6)
         }.font(.system(size: 14))
+    }
+}
+
+private struct DeveloperSettings: View {
+    @Environment(Store.self) private var store
+    @State private var showing = false
+
+    var body: some View {
+        @Bindable var log = store.weightLog
+        SettingRow(title: "История весов рекомендаций",
+                   detail: "Хранить последние 1 000 изменений в памяти до выхода из Riff или отключения записи.") {
+            HStack {
+                Button("Открыть журнал") { showing = true }
+                    .buttonStyle(SettingsButton()).disabled(!log.enabled)
+                Toggle("Запись", isOn: $log.enabled).labelsHidden()
+                    .onChange(of: log.enabled) {
+                        if log.enabled { log.update(store.catalog, store.listens) }
+                    }
+            }
+        }
+        .sheet(isPresented: $showing) { WeightPanel() }
+    }
+}
+
+private struct WeightPanel: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    @State private var current = false
+
+    var body: some View {
+        let entries = current ? WeightLog.contributions(store.catalog, store.listens) : store.weightLog.changes
+        let rows = entries.filter {
+            query.isEmpty || $0.title.localizedStandardContains(query) || $0.reason.localizedStandardContains(query)
+        }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("История весов").font(.title.bold())
+                Spacer()
+                Glyph("xmark", "Закрыть") { dismiss() }
+            }
+            Picker("Режим", selection: $current) {
+                Text("Изменения за сеанс").tag(false)
+                Text("Текущие веса").tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
+            Text(current
+                 ? "Вклад каждого события в текущий вес трека. Учитываются избранное, плейлисты и последние 5 000 прослушиваний. Для плейлистов дата добавления неизвестна."
+                 : "Изменение и вес трека после действия. Влияние прослушиваний со временем снижается. Это снижение отдельно не записывается.")
+                .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            TextField("Трек, исполнитель или причина", text: $query)
+                .textFieldStyle(.plain).padding(10)
+                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            HStack {
+                Text("Время").frame(width: 76, alignment: .leading)
+                Text("Трек и причина")
+                Spacer()
+                Text(current ? "Вклад" : "Изменение").frame(width: 90, alignment: .trailing)
+                Text("Вес").frame(width: 80, alignment: .trailing)
+            }.font(.caption).foregroundStyle(Color.muted)
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(rows) { row in
+                        Divider()
+                        HStack {
+                            if let date = row.date {
+                                Text(date.formatted(date: current ? .numeric : .omitted, time: current ? .omitted : .standard)).font(.caption).frame(width: 76, alignment: .leading)
+                                    .help(date.formatted(date: .numeric, time: .standard))
+                            } else {
+                                Text("-").frame(width: 76, alignment: .leading)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(row.title).lineLimit(1).help(row.title)
+                                Text(row.reason).foregroundStyle(Color.muted).font(.callout)
+                            }
+                            Spacer()
+                            Text(String(format: "%+.3f", row.delta))
+                                .foregroundStyle(row.delta > 0 ? Color.greenRI : Color.orange)
+                                .frame(width: 90, alignment: .trailing)
+                            Text(String(format: "%.3f", row.total)).frame(width: 80, alignment: .trailing)
+                        }.monospacedDigit()
+                    }
+                }
+            }.overlay {
+                if rows.isEmpty {
+                    Text(query.isEmpty ? "Пока нет изменений. Включите трек или добавьте его в избранное." : "Ничего не найдено")
+                        .foregroundStyle(Color.muted)
+                }
+            }
+        }
+        .padding(24).frame(width: 720, height: 520).background(Color.paneRI)
+        .onExitCommand { dismiss() }
     }
 }

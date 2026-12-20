@@ -12,6 +12,32 @@ final class RecommendationTests: XCTestCase {
 
     private let vectors: [String:[Float]] = ["a":[1,0], "b":[0.8,0.6], "c":[0,1], "d":[1,0]]
 
+    func testWeightChanges() {
+        let log = WeightLog()
+        let now = Date()
+        var track = song("a")
+        let catalog = Catalog([track])
+        log.update(catalog, [], now: now)
+        var event = Listen(id: "1", trackID: "a", started: now, seconds: 5, repeated: false)
+        log.update(catalog, [event], now: now)
+        XCTAssertEqual(log.changes.first?.delta, -2)
+        event.seconds = 90
+        log.update(catalog, [event], now: now)
+        XCTAssertEqual(log.changes.first?.delta, 2.75)
+        XCTAssertEqual(log.changes.first?.total, 0.75)
+        log.update(catalog, [event], now: now.addingTimeInterval(86400))
+        XCTAssertEqual(log.changes.count, 2)
+        log.update(catalog, [], now: now)
+        XCTAssertEqual(log.changes.first?.delta, -0.75)
+        track.liked = now
+        let liked = Catalog([track], [Playlist(id: "p", name: "Mix", trackIDs: ["a"])])
+        log.update(liked, [], now: now)
+        XCTAssertEqual(log.changes.first?.total, 5)
+        XCTAssertEqual(WeightLog.contributions(liked, []).map(\.delta), [4, 1])
+        log.update(catalog, [], now: now)
+        XCTAssertEqual(log.changes.prefix(2).map(\.delta).sorted(), [-4, -1])
+    }
+
     func testRadioOfflineAndCooldown() {
         var tracks = ["a","b","c","d"].map(song)
         tracks[3].sourceID = "usb"

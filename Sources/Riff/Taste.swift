@@ -43,13 +43,19 @@ enum Taste {
         return groups
     }
 
-    static func rank(_ mode: Mix, catalog: Catalog, vectors: [String:[Float]], online: Set<String>,
-                     history: [Listen], recent: [Track], discover: Bool = false, jitter: () -> Float = { .random(in: 0...1) }) -> [Track] {
+    static func profile(catalog: Catalog, history: [Listen], now: Date = Date(),
+                        report: ((WeightSource, Float, Date?, String) -> Void)? = nil)
+        -> (weights: [String:Float], agePenalty: [String:Float]) {
         var weights = [String:Float](), agePenalty = [String:Float]()
-        let now = Date()
-        for track in catalog.tracks where track.liked != nil { weights[track.id] = 4 }
+        for track in catalog.tracks where track.liked != nil {
+            weights[track.id] = 4
+            report?(.like(track.id), 4, track.liked, "Добавлено в избранное")
+        }
         for list in catalog.playlists {
-            for id in list.trackIDs { weights[id, default: 0] += 1 }
+            for id in list.trackIDs {
+                weights[id, default: 0] += 1
+                report?(.playlist(list.id, id), 1, nil, "Плейлист «\(list.name)»")
+            }
         }
         for event in history.prefix(5000) {
             let id = event.trackID
@@ -57,9 +63,23 @@ enum Taste {
             let fraction = Float(min(1,event.seconds / max(1,catalog.byID[id]?.duration ?? 180)))
             let skip = event.skipped || (event.seconds < 15 && fraction < 0.2)
             let signal: Float = skip ? -2 : fraction * (event.repeated ? 3 : 1.5) + (event.manual ? 0.6 : 0)
-            weights[id, default: 0] += signal * exp(-age/90)
+            let value = signal * exp(-age/90)
+            weights[id, default: 0] += value
+            if let report {
+                var reason = event.skipped ? "Пропуск" : skip ? "Короткое прослушивание" :
+                    event.repeated ? "Повтор" : "Прослушивание"
+                if event.manual && !skip { reason += " вручную" }
+                reason += " · \(Int(event.seconds)) с · \(Int(fraction * 100))%"
+                report(.listen(event.id, id), value, event.started, reason)
+            }
             if agePenalty[id] == nil { agePenalty[id] = 0.22 * exp(-age/2) }
         }
+        return (weights, agePenalty)
+    }
+
+    static func rank(_ mode: Mix, catalog: Catalog, vectors: [String:[Float]], online: Set<String>,
+                     history: [Listen], recent: [Track], discover: Bool = false, jitter: () -> Float = { .random(in: 0...1) }) -> [Track] {
+        let (weights, agePenalty) = profile(catalog: catalog, history: history)
         let examples = weights.sorted { $0.value > $1.value }.prefix(512).compactMap { id, weight -> ([Float],Float)? in
             guard weight > 0, let vector = vectors[id] else { return nil }
             return (vector, min(10, weight))

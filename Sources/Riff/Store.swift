@@ -21,6 +21,7 @@ final class Store {
     let directory: URL
     let account = NSUserName()
     private let library: Library
+    let weightLog = WeightLog()
     var catalog = Catalog()
     var albumArtistsOnly = UserDefaults.standard.bool(forKey: "library.albumArtistsOnly") {
         didSet {
@@ -250,6 +251,7 @@ final class Store {
                 try await library.deleteListens(ids)
                 deletedListens.formUnion(ids)
                 listens.removeAll { ids.contains($0.id) }
+                updateWeights()
             } catch { alert = error.localizedDescription }
         }
     }
@@ -261,6 +263,7 @@ final class Store {
         } else {
             listens.insert(event, at: 0)
         }
+        updateWeights()
         let previous = lastSave
         lastSave = Task {
             await previous?.value
@@ -288,7 +291,13 @@ final class Store {
             loadedHistory = true
             player.restore(catalog: catalog.byID, history: listens, recommendations: recommendations)
         }
+        updateWeights()
         player.refreshAvailability()
+    }
+
+    private func updateWeights() {
+        guard loadedHistory, weightLog.enabled else { return }
+        weightLog.update(catalog, listens)
     }
 
     private func checkVolumes() async {
