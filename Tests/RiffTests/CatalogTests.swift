@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 import XCTest
 @testable import Riff
@@ -8,6 +9,44 @@ final class CatalogTests: XCTestCase {
               artist: artist, album: "В пути", albumArtist: "Полюс", genre: "Рок", year: 2025,
               disc: i > 5 ? 2 : 1, number: i > 5 ? i-5 : i, duration: 190, artwork: nil,
               added: Date(timeIntervalSince1970: Double(i)), liked: nil)
+    }
+
+    @MainActor
+    func testHomeScrollKeepsContentHeightAndOffset() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(directory: directory, systemIntegration: false)
+        store.catalog = Catalog((1...12).map { index in
+            var track = song(index, by: "Artist \(index)")
+            track.album = "Album \(index)"
+            return track
+        })
+        func verticalScroll(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, scroll.documentView?.frame.height ?? 0 > 500 { return scroll }
+            for child in view.subviews {
+                if let scroll = verticalScroll(child) { return scroll }
+            }
+            return nil
+        }
+        for width: CGFloat in [649, 940] {
+            let root = Discover().environment(store).frame(width: width, height: 500)
+            let host = NSHostingView(rootView: root)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 500),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(verticalScroll(host))
+            let document = try XCTUnwrap(scroll.documentView)
+            let height = document.frame.height
+            let end = height - scroll.contentView.bounds.height
+            XCTAssertGreaterThan(end, 100)
+            for fraction: CGFloat in [0.1, 0.6, 1, 0.8, 0.3, 0] {
+                document.scroll(NSPoint(x: 0, y: end * fraction))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(document.frame.height, height, accuracy: 1)
+                XCTAssertEqual(scroll.contentView.bounds.minY, end * fraction, accuracy: 1)
+            }
+        }
     }
 
     func testCollectionArtworkAndPlaybackOrder() {

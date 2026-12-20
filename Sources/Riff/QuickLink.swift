@@ -12,7 +12,9 @@ struct QuickLink: View {
     @Environment(Store.self) var store
     let page: Page
     var home = false
-    @State private var hovered = false
+    @Environment(HomeScroll.self) private var scrolling: HomeScroll?
+    @State private var pointerInside = false
+    private var hovered: Bool { pointerInside && scrolling?.active != true }
     @State private var artworkTint: Color?
 
     private var tint: Color {
@@ -48,8 +50,8 @@ struct QuickLink: View {
                 CollectionPlayback(page: page, shortcut: true).padding(.trailing, 8)
             }
         }
-        .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.16), value: hovered)
+        .onHover { pointerInside = $0 }
+        .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.16), value: hovered)
         .preference(key: ShortcutTintKey.self, value: home && hovered ? tint : nil)
         .task(id: key) {
             artworkTint = nil

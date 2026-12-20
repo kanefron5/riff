@@ -1,7 +1,12 @@
 import RiffUI
 import SwiftUI
 
+@Observable final class HomeScroll {
+    var active = false
+}
+
 struct Discover: View {
+    @State private var scrolling = HomeScroll()
     @Environment(Store.self) var store
     @State private var tint: Color?
     private var catalog: Catalog { store.catalog }
@@ -24,13 +29,7 @@ struct Discover: View {
                             GreenButton(title: "Моя волна", icon: "waveform") { store.player.wave() }
                                 .padding(.bottom, 16)
                         }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: cols), spacing: 8) {
-                            ForEach(catalog.homeShortcuts(recentTrackID: store.listens.first?.trackID)) { page in
-                                QuickLink(page: page, home: true)
-                            }
-                        }.onPreferenceChange(ShortcutTintKey.self) { color in
-                            tint = color
-                        }
+                        shortcuts(columns: cols, width: geo.size.width - 2 * inset)
                         if let first = catalog.tracks.first {
                             FeaturedAlbum(track: first, width: geo.size.width - 2*inset).padding(.top, 32)
                             if !catalog.albums.isEmpty {
@@ -60,6 +59,10 @@ struct Discover: View {
                 .padding(.horizontal, inset).padding(.top, 20).padding(.bottom, 44)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .environment(store.page == .home ? scrolling : nil)
+            .onScrollPhaseChange { _, phase in
+                scrolling.active = phase.isScrolling
+            }
             .background(alignment: .top) {
                 (tint ?? Color.riffSurface)
                     .animation(.easeInOut(duration: 0.38), value: tint)
@@ -67,6 +70,27 @@ struct Discover: View {
                     .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
             }
         }
+    }
+
+    // Keep every shortcut mounted so scrolling never changes the grid's measured height.
+    private func shortcuts(columns: Int, width: CGFloat) -> some View {
+        let pages = catalog.homeShortcuts(recentTrackID: store.listens.first?.trackID)
+        let cellWidth = max(0, (width - 8 * CGFloat(columns - 1)) / CGFloat(columns))
+        let rows = (pages.count + columns - 1) / columns
+        return VStack(spacing: 8) {
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(0..<columns, id: \.self) { column in
+                        let index = row * columns + column
+                        if index < pages.count {
+                            QuickLink(page: pages[index], home: true).id(pages[index]).frame(width: cellWidth)
+                        } else {
+                            Color.clear.frame(width: cellWidth)
+                        }
+                    }
+                }.frame(height: 48)
+            }
+        }.onPreferenceChange(ShortcutTintKey.self) { tint = $0 }
     }
 
     private func section(_ title: String, page: Page) -> some View {

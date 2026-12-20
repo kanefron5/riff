@@ -6,7 +6,9 @@ struct CollectionHover: ViewModifier {
     let page: Page
     let inset: CGFloat
     var cardSize: CGFloat? = nil
-    @State private var hovered = false
+    @Environment(HomeScroll.self) private var scrolling: HomeScroll?
+    @State private var pointerInside = false
+    private var hovered: Bool { pointerInside && scrolling?.active != true }
 
     func body(content: Content) -> some View {
         let selected = cardSize == nil && store.page == page
@@ -29,8 +31,8 @@ struct CollectionHover: ViewModifier {
                 }
             }
             .contentShape(Rectangle())
-            .onHover { hovered = $0 }
-            .animation(.easeOut(duration: 0.13), value: hovered)
+            .onHover { pointerInside = $0 }
+            .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.13), value: hovered)
     }
 }
 
