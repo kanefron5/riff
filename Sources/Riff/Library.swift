@@ -207,6 +207,14 @@ actor Library {
         }
     }
 
+    func deleteListens(_ ids: Set<String>) throws {
+        try db.transaction {
+            for id in ids {
+                try db.execute("DELETE FROM listens WHERE id = ?", [.text(id)])
+            }
+        }
+    }
+
     func record(_ listen: Listen) throws {
         guard listen.seconds.isFinite, listen.seconds > 0 else { return }
         // Progress and final callbacks may arrive out of order.

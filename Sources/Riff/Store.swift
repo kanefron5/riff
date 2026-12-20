@@ -238,7 +238,23 @@ final class Store {
         await libraryWrite?.value
     }
 
+    @ObservationIgnored private var loadedHistory = false
+    @ObservationIgnored private var deletedListens = Set<String>()
+
+    func deleteListens(_ ids: Set<String>) {
+        let previous = lastSave
+        lastSave = Task {
+            await previous?.value
+            do {
+                try await library.deleteListens(ids)
+                deletedListens.formUnion(ids)
+                listens.removeAll { ids.contains($0.id) }
+            } catch { alert = error.localizedDescription }
+        }
+    }
+
     private func record(_ event: Listen) {
+        guard !deletedListens.contains(event.id) else { return }
         if let index = listens.firstIndex(where: { $0.id == event.id }) {
             listens[index] = event
         } else {
@@ -247,6 +263,8 @@ final class Store {
         let previous = lastSave
         lastSave = Task {
             await previous?.value
+            // Deletion may have completed while this checkpoint was queued.
+            guard !deletedListens.contains(event.id) else { return }
             do { try await library.record(event) }
             catch { alert = error.localizedDescription }
         }
@@ -263,7 +281,11 @@ final class Store {
         let changed = sources != state.sources
         sources = state.sources
         if index || changed { refreshAudio(priorityID: player.current?.id) }
-        if listens.isEmpty { listens = state.listens }
+        if !loadedHistory {
+            let current = Set(listens.map(\.id))
+            listens += state.listens.filter { !current.contains($0.id) }
+            loadedHistory = true
+        }
         player.refreshAvailability()
     }
 

@@ -22,6 +22,40 @@ final class LibraryTests: XCTestCase {
         }
     }
 
+    func testSessionGapExcludesPlaybackTime() {
+        let now = Date()
+        let events = [0, 7259, 14519].map {
+            Listen(id: String($0), trackID: "a", started: now.addingTimeInterval(-Double($0)),
+                   seconds: 60, repeated: false)
+        }
+        XCTAssertEqual(HistorySession.group(events).map { $0.events.map(\.id) }, [["0", "7259"], ["14519"]])
+    }
+
+    @MainActor
+    func testDeletionPreservesEarlierPlayAndIgnoresQueuedProgress() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        try write("song.mp3", "Песня")
+        _ = try await db.scan(source.id) { _ in }
+        let state = try await db.snapshot()
+        let track = try XCTUnwrap(state.tracks.first)
+        let store = try Store(directory: data, systemIntegration: false)
+        let old = Listen(id: "old", trackID: track.id, started: .distantPast, seconds: 20, repeated: false)
+        var current = Listen(id: "new", trackID: track.id, started: .now, seconds: 10, repeated: true)
+        store.player.onListen(old)
+        var other = current
+        other.id = "other"
+        store.player.onListen(other)
+        store.player.onListen(current)
+        store.deleteListens(["new", "other"])
+        current.seconds += 5
+        store.player.onListen(current)
+        await store.shutdown()
+        XCTAssertEqual(store.listens.map(\.id), ["old"])
+        let saved = try await library().snapshot()
+        XCTAssertEqual(saved.listens.map(\.id), ["old"])
+    }
+
     private let reader = Reader()
 
     private func library() throws -> Library {

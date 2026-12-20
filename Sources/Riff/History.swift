@@ -4,6 +4,12 @@ struct HistoryView: View {
     @Environment(Store.self) var store
     @State private var range = 0
 
+    private struct Removal {
+        let ids: Set<String>
+        let label: String
+    }
+    @State private var removal: Removal?
+
     var events: [Listen] {
         let calendar = Calendar.current
         guard range > 0, let start = calendar.date(byAdding: .day, value: 1 - range, to: calendar.startOfDay(for: Date())) else { return store.listens }
@@ -53,17 +59,16 @@ struct HistoryView: View {
                     }
                     Text("Последние прослушивания").font(.system(size: 22, weight: .bold)).padding(.top, 5)
                     LazyVStack(spacing: 1) {
-                        ForEach(history) { event in
-                            let date = event.started.formatted(date: .abbreviated, time: .shortened)
-                            if let track = store.catalog.byID[event.trackID] {
-                                eventRow(track, detail: date + (event.repeated ? " • Повтор" : ""),
-                                         time: clockText(event.seconds)) { store.player.play([track], at: 0) }
-                            } else {
-                                HStack {
-                                    Text("Трек вне медиатеки • " + date)
-                                    Spacer()
-                                    Text(clockText(event.seconds))
-                                }.foregroundStyle(Color.muted).padding(10)
+                        ForEach(HistorySession.group(history)) { session in
+                            HStack {
+                                Text(session.label).font(.headline)
+                                Spacer()
+                                if session.events.count > 1 {
+                                    trash(session.events, label: session.label)
+                                }
+                            }.padding(.top, 12).foregroundStyle(Color.muted)
+                            ForEach(session.events) { event in
+                                historyRow(event)
                             }
                         }
                     }
@@ -79,6 +84,38 @@ struct HistoryView: View {
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }.background(alignment: .top) {
             LinearGradient(colors: [Color(hex: 0x45223b), .paneRI], startPoint: .top, endPoint: .bottom).frame(height: 275)
+        }
+        .alert(removal?.ids.count == 1 ? "Удалить прослушивание?" : "Удалить сессию?",
+               isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+               presenting: removal) { selection in
+            Button("Удалить", role: .destructive) { store.deleteListens(selection.ids) }
+            Button("Отмена", role: .cancel) {}
+        } message: { selection in
+            Text("\(selection.label)\nИз истории и рекомендаций будут исключены выбранные записи (\(selection.ids.count)).")
+        }
+    }
+
+    private func trash(_ events: [Listen], label: String) -> some View {
+        Glyph("trash", events.count == 1 ? "Удалить прослушивание" : "Удалить сессию", side: 30) {
+            removal = Removal(ids: Set(events.map(\.id)), label: label)
+        }
+    }
+
+    private func historyRow(_ event: Listen) -> some View {
+        let date = event.started.formatted(date: .abbreviated, time: .shortened)
+        let track = store.catalog.byID[event.trackID]
+        return HStack {
+            if let track {
+                eventRow(track, detail: date + (event.repeated ? " • Повтор" : ""),
+                         time: clockText(event.seconds)) { store.player.play([track], at: 0) }
+            } else {
+                HStack {
+                    Text("Трек вне медиатеки • " + date)
+                    Spacer()
+                    Text(clockText(event.seconds))
+                }.foregroundStyle(Color.muted).padding(10)
+            }
+            trash([event], label: (track?.title ?? "Трек вне медиатеки") + " • " + date)
         }
     }
 
@@ -122,5 +159,30 @@ struct HistoryView: View {
                 Text(time).foregroundStyle(Color.muted).monospacedDigit().fixedSize()
             }.padding(7)
         }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }
+    }
+}
+
+struct HistorySession: Identifiable {
+    let id: String
+    private(set) var events: [Listen]
+
+    var label: String {
+        let start = events.last!.started.formatted(date: .abbreviated, time: .shortened)
+        return "\(start) • Запусков: \(events.count)"
+    }
+
+    // History is newest first. Only the time spent playing is persisted.
+    static func group(_ history: [Listen]) -> [HistorySession] {
+        var result: [HistorySession] = []
+        var nextStart: Date?
+        for event in history {
+            if let nextStart, nextStart.timeIntervalSince(event.started) - event.seconds < 7200 {
+                result[result.count - 1].events.append(event)
+            } else {
+                result.append(HistorySession(id: event.id, events: [event]))
+            }
+            nextStart = event.started
+        }
+        return result
     }
 }
