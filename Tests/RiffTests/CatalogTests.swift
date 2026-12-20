@@ -54,6 +54,37 @@ final class CatalogTests: XCTestCase {
         XCTAssertTrue(catalog.searchLinks("  ").isEmpty)
     }
 
+    func testSidebarFilteringAndDiscoveryOrder() {
+        let lists = [Playlist(id: "z", name: "Mix 12", trackIDs: []),
+                     Playlist(id: "a", name: "Mix 2", trackIDs: [])]
+        let catalog = Catalog([song(1, by: "Полюс")], lists)
+        let playlists = [Page.playlist("z"), .playlist("a")]
+        XCTAssertEqual(catalog.sidebarPages(filter: .playlists, query: "", sortByName: false, hasHistory: false),
+                       [.favorites, .tracks] + playlists)
+        XCTAssertEqual(catalog.sidebarPages(filter: .playlists, query: "", sortByName: false, hasHistory: true),
+                       [.favorites, .tracks] + playlists + [.replays])
+        XCTAssertEqual(catalog.sidebarPages(filter: nil, query: "MIX", sortByName: true, hasHistory: true),
+                       [.playlist("a"), .playlist("z")])
+        XCTAssertEqual(catalog.discoveryPages(for: .playlists), [.favorites, .replays] + playlists)
+        XCTAssertEqual(catalog.sidebarPages(filter: .albums, query: "", sortByName: false, hasHistory: true),
+                       catalog.discoveryPages(for: .albums))
+    }
+
+    func testHomeShortcuts() {
+        XCTAssertEqual(Catalog().homeShortcuts(recentTrackID: nil), [.favorites, .tracks, .history, .settings])
+        let track = song(1, by: "Полюс")
+        let small = Catalog([track])
+        XCTAssertEqual(small.homeShortcuts(recentTrackID: track.id),
+                       [.album(track.albumKey), .favorites, .artist("Полюс"), .tracks, .replays])
+        let lists = (1...5).map { Playlist(id: String($0), name: "Mix", trackIDs: []) }
+        var many = Catalog((1...8).map { song($0, by: "Группа \($0)") }, lists)
+        many.albumArtistsOnly = false
+        let links = many.homeShortcuts(recentTrackID: "1")
+        XCTAssertEqual(links.count, 8)
+        XCTAssertEqual(Set(links).count, 8)
+        XCTAssertEqual(links.compactMap(\.playlistID), ["1", "2", "3"])
+    }
+
     func testEveryArtistTrackAndCrossFieldSearch() {
         let tracks = (1...24).map { song($0, by: $0 % 2 == 0 ? "Полюс" : "Маяки feat. Полюс") }
         let catalog = Catalog(tracks)
@@ -97,11 +128,17 @@ final class CatalogTests: XCTestCase {
 
     func testStatsDistinguishTotalListensFromRepeatStarts() {
         let now = Date()
-        let stats = HistoryStats([
+        let events = [
             Listen(id: "3", trackID: "A", started: now, seconds: 4.5, repeated: true),
             Listen(id: "2", trackID: "A", started: now, seconds: 80, repeated: false),
             Listen(id: "1", trackID: "B", started: now, seconds: 3600, repeated: false)
-        ])
+        ]
+        let stats = HistoryStats(events)
+        let count = HistoryStats.count(for: "A", in: events)
+        XCTAssertEqual(count.times, 2)
+        XCTAssertEqual(count.seconds, 84.5)
+        XCTAssertEqual(count.loops, 1)
+        XCTAssertEqual(HistoryStats.count(for: "missing", in: events).times, 0)
         XCTAssertEqual(stats.topIDs, ["A"])
         XCTAssertEqual(stats.loops, 1)
         XCTAssertEqual(stats.totalSeconds, 3684.5)

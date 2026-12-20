@@ -170,6 +170,18 @@ struct HistoryStats {
     struct Count {
         var times = 0, loops = 0
         var seconds = 0.0
+
+        mutating func record(_ event: Listen) {
+            times += 1
+            if event.repeated { loops += 1 }
+            seconds += event.seconds
+        }
+    }
+
+    static func count(for id: String, in listens: [Listen]) -> Count {
+        var count = Count()
+        for event in listens where event.trackID == id { count.record(event) }
+        return count
     }
 
     var perTrack = [String:Count]()
@@ -183,12 +195,8 @@ struct HistoryStats {
         var order = [String:Int]()
         for (i, event) in listens.enumerated() {
             if order[event.trackID] == nil { order[event.trackID] = i }
-            perTrack[event.trackID, default: Count()].times += 1
-            if event.repeated {
-                perTrack[event.trackID, default: Count()].loops += 1
-                loops += 1
-            }
-            perTrack[event.trackID, default: Count()].seconds += event.seconds
+            perTrack[event.trackID, default: Count()].record(event)
+            if event.repeated { loops += 1 }
             totalSeconds += event.seconds
             days[calendar.startOfDay(for: event.started), default: 0] += event.seconds
         }
