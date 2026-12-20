@@ -17,10 +17,8 @@ import SwiftUI
         }
         SearchField("Поиск по настройкам", text: .constant(""))
         SearchField("Найти трек", text: .constant(""), style: .compact)
-        TrackLabel {
-            Text("Название трека")
-            Text("Исполнитель").font(.riffCaption).foregroundStyle(Color.muted)
-        }
+        TrackSummary("Название трека", detail: "Исполнитель", style: .queue, current: true)
+        TrackSummary("Название • Исполнитель", detail: "Альбом", style: .history)
     }
     .padding().pane().preferredColorScheme(.dark)
 }

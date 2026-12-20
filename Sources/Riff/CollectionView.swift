@@ -62,7 +62,7 @@ struct CollectionView: View {
     var body: some View {
         let c = store.catalog
         let stats = page == .replays || page.isArtist ? HistoryStats(store.listens) : HistoryStats([])
-        let items = page == .replays ? stats.topIDs.compactMap { c.byID[$0] } : page == .search ? searchResults : c.items(page)
+        let items = page == .search ? searchResults : c.playbackItems(page, stats: stats)
         let genres = Set(items.map(\.genre).filter { !$0.isEmpty }).sorted()
         let shown = sort.sort(items.filter { t in
             (genre == nil || t.genre == genre) && (filter.isEmpty ||
@@ -96,7 +96,7 @@ struct CollectionView: View {
                             }.scrollIndicators(.hidden).padding(.top, 7).padding(.bottom, 11)
                         }
                         if page.isArtist {
-                            Text("Треки").font(.system(size: 24, weight: .bold)).padding(.top, 8).padding(.bottom, 16)
+                            Text("Треки").font(.riffHeading).padding(.top, 8).padding(.bottom, 16)
                         } else if !shown.isEmpty {
                             TrackHeader(width: width, page: page)
                         }
@@ -123,7 +123,7 @@ struct CollectionView: View {
                             .padding(.horizontal, 16).padding(.vertical, 12)
                         }
                         if case .artist(let name) = page, !items.isEmpty {
-                            Text("Альбомы").font(.system(size: 24, weight: .bold))
+                            Text("Альбомы").font(.riffHeading)
                                 .padding(.top, 30).padding(.bottom, 16)
                             CatalogGrid(pages: c.albumsForArtist(name), width: width - 32, discography: true)
                         }
@@ -195,7 +195,7 @@ struct CollectionView: View {
                         .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.riffBold)
                     let heard = items.reduce(0.0) { $0 + (stats.perTrack[$1.id]?.seconds ?? 0) }
                     Text(heard > 0 ? "\(count) • прослушано \(durationText(heard))" : "\(count) • \(time)")
-                        .font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.75)
+                        .font(.riffLead).lineLimit(1).minimumScaleFactor(0.75)
                 } else {
                     HStack(spacing: 5) {
                         if page.isAlbum, let first = items.first {
@@ -209,10 +209,10 @@ struct CollectionView: View {
                             Text(store.account).bold()
                         }
                         Text("• \(count), \(time)").foregroundStyle(.white.opacity(0.68))
-                    }.font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 2)
+                    }.font(.riffBody).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 2)
                 }
             }.padding(.bottom, page.isArtist ? 6 : 0)
-        }.padding(16).padding(.top, 27).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(RiffLayout.panelInset).padding(.top, 27).frame(maxWidth: .infinity, alignment: .leading)
             .background(LinearGradient(colors: [scheme.0, scheme.1], startPoint: .top, endPoint: .bottom))
     }
 
@@ -220,8 +220,7 @@ struct CollectionView: View {
         let current = tracks.contains { $0.id == store.currentID }
         return HStack(spacing: width > 550 ? 14 : 6) {
             PlayButton(playing: current && store.isPlaying) {
-                if current { store.player.toggle() }
-                else { store.player.play(tracks, at: store.player.shuffled ? tracks.indices.randomElement() ?? 0 : 0) }
+                store.player.playOrToggle(tracks, current: current)
             }.disabled(tracks.isEmpty)
             ShuffleButton(player: store.player)
             if let playlist {
@@ -327,24 +326,24 @@ struct SongRow: View {
             Button { current ? store.player.toggle() : play() } label: {
                 Group {
                     if hovered { Image(systemName: running ? "pause.fill" : "play.fill") }
-                    else if offline { Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 14)) }
+                    else if offline { Image(systemName: "externaldrive.badge.exclamationmark").font(.riffBody) }
                     else if running { Image(systemName: "waveform") }
                     else { Text(String(position+1)).monospacedDigit() }
-                }.font(.system(size: 16)).frame(width: 48, height: 56).contentShape(Rectangle())
+                }.font(.riffLead).frame(width: 48, height: 56).contentShape(Rectangle())
                     .foregroundStyle(current ? Color.greenRI : hovered ? .white : .muted)
             }.help(offline ? "Ожидание подключения диска" : running ? "Пауза" : "Воспроизвести")
             HStack(spacing: 12) {
                 if !page.isAlbum {
                     Art(key: track.artwork, size: 40)
-                        .overlay(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(hovered ? 0.24 : 0)))
+                        .overlay(RoundedRectangle(cornerRadius: RiffLayout.artworkRadius).fill(.black.opacity(hovered ? 0.24 : 0)))
                         .handCursor().onTapGesture { play() }
                 }
                 TrackLabel(spacing: 2) {
                     Button(action: play) {
-                        Text(track.title).font(.system(size: 16)).lineLimit(1)
+                        Text(track.title).font(.riffLead).lineLimit(1)
                             .foregroundStyle(current ? Color.greenRI : .white)
                     }.help(track.title)
-                    ArtistLine(track: track, color: hovered ? .white : .muted).font(.system(size: 14))
+                    ArtistLine(track: track, color: hovered ? .white : .muted).font(.riffBody)
                 }
             }.padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading)
             if !page.isAlbum && width > 510 {

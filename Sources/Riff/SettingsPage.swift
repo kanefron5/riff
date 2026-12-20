@@ -104,7 +104,7 @@ private struct SettingRow<Control: View>: View {
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             control().fixedSize().labelsHidden()
-        }.font(.system(size: 14))
+        }.font(.riffBody)
     }
 }
 
@@ -174,7 +174,7 @@ private struct StorageSettings: View {
                 Button("Открыть в Finder") { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
             }
         }
-        .font(.system(size: 14))
+        .font(.riffBody)
         .task(id: revision, priority: .utility) {
             loading = true
             let worker = Task.detached(priority: .utility) { [directory] in
@@ -276,7 +276,7 @@ private struct CrossfadeSettings: View {
                     .accessibilityValue("\(player.crossfade) сек.")
                 Text("12 сек.")
             }.foregroundStyle(Color.muted).padding(.top, 6)
-        }.font(.system(size: 14))
+        }.font(.riffBody)
     }
 }
 

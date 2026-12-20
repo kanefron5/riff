@@ -125,7 +125,7 @@ struct HistoryView: View {
             Text(label).foregroundStyle(Color.muted).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
             Text(amount).font(.system(size: 23, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
     }
 
     func week(_ stats: HistoryStats) -> some View {
@@ -145,20 +145,17 @@ struct HistoryView: View {
                     }.frame(maxWidth: .infinity).help(durationText(value))
                 }
             }
-        }.padding(16).background(Color.raised, in: RoundedRectangle(cornerRadius: 8))
+        }.padding(RiffLayout.panelInset).background(Color.raised, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
     }
 
     func eventRow(_ t: Track, detail: String, time: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Art(key: t.artwork, size: 42)
-                TrackLabel {
-                    Text(t.title + " • " + t.artist).font(.system(size: 15, weight: .medium)).lineLimit(1)
-                    Text(detail).font(.system(size: 13)).foregroundStyle(Color.muted).lineLimit(1)
-                }
+                TrackSummary(t.title + " • " + t.artist, detail: detail, style: .history)
                 Spacer()
                 Text(time).foregroundStyle(Color.muted).monospacedDigit().fixedSize()
-            }.padding(7)
+            }.padding(RiffLayout.trackInset)
         }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }
     }
 }

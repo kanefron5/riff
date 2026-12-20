@@ -20,9 +20,16 @@ public struct RiffButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-extension View {
-    func hoverScale(_ hovered: Binding<Bool>, enabled: Bool = true) -> some View {
-        onHover { hovered.wrappedValue = $0 }
-            .scaleEffect(hovered.wrappedValue && enabled ? 1.055 : 1)
+struct ScalingButton<Label: View>: View {
+    let enabled: Bool
+    let action: () -> Void
+    @ViewBuilder let label: (Bool) -> Label
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) { label(hovered) }
+            .buttonStyle(.plain).handCursor()
+            .onHover { hovered = $0 }
+            .scaleEffect(hovered && enabled ? 1.055 : 1)
     }
 }

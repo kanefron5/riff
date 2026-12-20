@@ -137,6 +137,15 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if systemIntegration { remote = PlayerRemote() }
     }
 
+    func queueMatches(_ tracks: [Track]) -> Bool {
+        lineup.matches(tracks)
+    }
+
+    func playOrToggle(_ tracks: [Track], current: Bool) {
+        if current { toggle() }
+        else { play(tracks, at: shuffled ? tracks.indices.randomElement() ?? 0 : 0) }
+    }
+
     func play(_ tracks: [Track], at position: Int) {
         guard tracks.indices.contains(position) else { return }
         stopMix()

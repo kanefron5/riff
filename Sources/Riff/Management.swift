@@ -91,7 +91,7 @@ struct DialogView: View {
                 case .remove: Button("Убрать", role: .destructive) { submit() }.handCursor()
                 }
             }.controlSize(.large).buttonStyle(.bordered)
-        }.padding(24).frame(width: 412).background(Color(hex: 0x242424))
+        }.padding(24).frame(width: 412).background(Color.riffSurface)
     }
     func submit() {
         store.dialog = nil

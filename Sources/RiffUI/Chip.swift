@@ -14,7 +14,7 @@ public struct Chip: View {
 
     public var body: some View {
         Button(action: action) {
-            Text(title).lineLimit(1).font(.system(size: 14))
+            Text(title).lineLimit(1).font(.riffBody)
                 .foregroundStyle(active ? .black : .white)
                 .padding(.horizontal, 12).frame(height: 32)
                 .background(active ? Color.white : .white.opacity(hovered ? 0.2 : 0.1), in: Capsule())

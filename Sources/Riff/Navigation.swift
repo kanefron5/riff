@@ -44,13 +44,13 @@ struct TopBar: View {
                     Image(systemName: "magnifyingglass").icon(21).foregroundStyle(searching ? .white : Color.muted)
                         .allowsHitTesting(false)
                     TextField("", text: $store.query)
-                        .textFieldStyle(.plain).font(.system(size: 16)).focused($searching)
+                        .textFieldStyle(.plain).font(.riffLead).focused($searching)
                         .accessibilityLabel("Что хочешь включить?")
                         .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24)
                         .overlay(alignment: .leading) {
                             if store.query.isEmpty {
                                 Text("Что хочешь включить?")
-                                    .font(.system(size: 16))
+                                    .font(.riffLead)
                                     .foregroundStyle(Color(hex: 0x999999))
                                     .lineLimit(1)
                                     .allowsHitTesting(false)
@@ -229,8 +229,8 @@ struct Sidebar: View {
                                     .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
                                     .padding(.horizontal, 15).frame(height: 33).background(.white, in: Capsule())
                             }.padding(.top, 4)
-                        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(hex: 0x242424), in: RoundedRectangle(cornerRadius: 8)).padding(.top, 14)
+                        }.padding(RiffLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.riffSurface, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius)).padding(.top, 14)
                     } else if pages.isEmpty && !compact {
                         Text("Ничего не найдено").foregroundStyle(Color.muted).padding(.vertical, 16)
                     }
@@ -272,12 +272,12 @@ struct Entry: View {
                 Cover(page: page, size: 48)
                 if !compact {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(.system(size: 16))
+                        Text(title).font(.riffLead)
                             .foregroundStyle((page == .favorites) ? Color.greenRI : .white)
                         HStack(spacing: 4) {
                             if page == .favorites { Image(systemName: "pin.fill").font(.riffCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.greenRI) }
                             Text(subtitle).foregroundStyle(Color.muted)
-                        }.font(.system(size: 14))
+                        }.font(.riffBody)
                     }.lineLimit(1)
                     Spacer(minLength: 0)
                 }

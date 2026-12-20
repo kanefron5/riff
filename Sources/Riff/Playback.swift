@@ -160,7 +160,7 @@ struct Inspector: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(panel == .queue ? "Очередь" : "Сейчас играет").bold().font(.system(size: 16))
+                Text(panel == .queue ? "Очередь" : "Сейчас играет").bold().font(.riffLead)
                 Spacer()
                 Glyph("xmark", "Закрыть", size: 14) { store.show(panel) }
             }.padding(14)
@@ -186,7 +186,7 @@ struct InspectorContent: View {
                                 Spacer()
                                 FavoriteButton(track: t, size: 21)
                             }
-                            ArtistLine(track: t).font(.system(size: 16))
+                            ArtistLine(track: t).font(.riffLead)
                             Divider()
                             Button { store.go(.album(t.albumKey)) } label: {
                                 Text(t.album).font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.leading)
@@ -227,15 +227,12 @@ struct InspectorContent: View {
                         Button { player.play(at: i) } label: {
                             HStack(spacing: 8) {
                                 Art(key: t.artwork, size: 39)
-                                TrackLabel {
-                                    Text(t.title).foregroundStyle(i == player.index ? Color.greenRI : .white)
-                                    Text(t.artist).font(.riffCaption).foregroundStyle(Color.muted)
-                                }.lineLimit(1)
+                                TrackSummary(t.title, detail: t.artist, style: .queue, current: i == player.index)
                                 Spacer(minLength: 0)
                             }.contentShape(Rectangle())
                         }
                         Glyph("xmark", "Убрать из очереди", size: 12, side: 22) { player.remove(at: i) }
-                    }.padding(7).background(i == player.index ? .white.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    }.padding(RiffLayout.trackInset).background(i == player.index ? .white.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: RiffLayout.rowRadius))
                         .id(i).contextMenu { TrackActions(track: t) }
                 }
             }.padding(.horizontal, 7).onAppear { reader.scrollTo(player.index, anchor: .top) }

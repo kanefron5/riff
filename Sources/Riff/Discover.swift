@@ -74,7 +74,7 @@ struct Discover: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(alignment: .top) {
-                (tint ?? Color(hex: 0x242424))
+                (tint ?? Color.riffSurface)
                     .animation(.easeInOut(duration: 0.38), value: tint)
                     .frame(height: store.page == .home ? (cols == 4 ? 254 : 336) : 236)
                     .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
@@ -176,7 +176,7 @@ struct QuickLink: View {
         }
         .buttonStyle(.plain).handCursor()
         .background(.white.opacity(hovered ? 0.21 : 0.105))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .clipShape(RoundedRectangle(cornerRadius: RiffLayout.artworkRadius))
         .overlay(alignment: .trailing) {
             if home && hovered && page != .settings && page != .history {
                 CollectionPlayback(page: page, shortcut: true).padding(.trailing, 8)
@@ -208,7 +208,7 @@ struct Feature: View {
                     Art(key: track.artwork, size: 48, artist: true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Недавно добавлено").font(.riffCaption).foregroundStyle(Color.muted)
-                        Text(artist).font(.system(size: 24, weight: .bold)).lineLimit(1)
+                        Text(artist).font(.riffHeading).lineLimit(1)
                     }
                 }
             }
@@ -220,7 +220,7 @@ struct Feature: View {
                     Text((album.count > 1 ? "Альбом" : "Сингл") + " • " + track.artist)
                         .foregroundStyle(Color.muted).lineLimit(1)
                     Button { store.go(.album(track.albumKey)) } label: {
-                        Text(track.album).font(.system(size: 24, weight: .bold)).lineLimit(2)
+                        Text(track.album).font(.riffHeading).lineLimit(2)
                     }
                     HStack(spacing: 18) {
                         PlayButton(playing: now && store.isPlaying, side: 32, light: true) {

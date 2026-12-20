@@ -10,6 +10,18 @@ final class PlayerTests: XCTestCase {
               duration: 30, artwork: nil, added: .distantPast, liked: nil)
     }
 
+    func testCollectionMatchesQueue() {
+        var queue = PlayerQueue()
+        let a = track("a"), b = track("b")
+        queue.replace(with: [a, b, a], at: 0)
+        XCTAssertTrue(queue.matches([a, b, a]))
+        XCTAssertFalse(queue.matches([b, a, a]))
+        queue.toggleShuffle()
+        XCTAssertTrue(queue.matches([b, a, a]))
+        XCTAssertFalse(queue.matches([a, b, b]))
+        XCTAssertFalse(queue.matches([a, b]))
+    }
+
     @MainActor
     func testCrossfade() async throws {
         let suite = "RiffFade-\(UUID().uuidString)"

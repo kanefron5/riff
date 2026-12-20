@@ -15,6 +15,12 @@ struct PlayerQueue {
 
     var current: Track? { tracks.indices.contains(index) ? tracks[index] : nil }
 
+    func matches(_ collection: [Track]) -> Bool {
+        guard tracks.count == collection.count else { return false }
+        if shuffled { return tracks.map(\.id).sorted() == collection.map(\.id).sorted() }
+        return tracks.elementsEqual(collection) { $0.id == $1.id }
+    }
+
     mutating func replace(with collection: [Track], at position: Int) {
         guard collection.indices.contains(position) else { return }
         tracks = collection

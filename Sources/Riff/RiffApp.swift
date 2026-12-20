@@ -55,7 +55,7 @@ struct RiffApp: App {
                     .tint(.greenRI)
                     .buttonStyle(RiffButtonStyle())
                     .focusEffectDisabled()
-                    .font(.system(size: 14))
+                    .font(.riffBody)
                     .foregroundStyle(.white)
                     .frame(minWidth: 910, minHeight: 610)
                     .ignoresSafeArea(.container, edges: .top)
@@ -197,7 +197,7 @@ struct Shell: View {
                         .overlay(alignment: .bottom) {
                             if let text = store.toast {
                                 Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
-                                    .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                                    .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
                                     .shadow(radius: 18).padding(18).allowsHitTesting(false)
                             }
                         }
@@ -205,7 +205,7 @@ struct Shell: View {
                         Inspector(panel: panel).frame(width: min(320, geo.size.width * 0.26)).pane()
                     } else {
                         Button { store.show(.nowPlaying) } label: {
-                            Image(systemName: "chevron.left").font(.system(size: 16)).foregroundStyle(Color.muted)
+                            Image(systemName: "chevron.left").font(.riffLead).foregroundStyle(Color.muted)
                                 .frame(width: 32).frame(maxHeight: .infinity).contentShape(Rectangle())
                         }.pane().help("Сейчас играет")
                     }

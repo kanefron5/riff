@@ -10,6 +10,21 @@ final class CatalogTests: XCTestCase {
               added: Date(timeIntervalSince1970: Double(i)), liked: nil)
     }
 
+    func testCollectionArtworkAndPlaybackOrder() {
+        let tracks = [nil, "a", "a", "b", "c", "d", "e"].enumerated().map { index, key in
+            var track = song(index, by: "Полюс")
+            track.artwork = key
+            return track
+        }
+        let list = Playlist(id: "p", name: "Mix", trackIDs: tracks.map(\.id))
+        let catalog = Catalog(tracks, [list])
+        XCTAssertEqual(catalog.artworkKeys(for: .playlist(list.id)), ["a", "b", "c", "d"])
+        var stats = HistoryStats([])
+        stats.topIDs = ["3", "missing", "1"]
+        XCTAssertEqual(catalog.playbackItems(.replays, stats: stats).map(\.id), ["3", "1"])
+        XCTAssertEqual(catalog.playbackItems(.playlist(list.id), stats: stats).map(\.id), list.trackIDs)
+    }
+
     func testEveryArtistTrackAndCrossFieldSearch() {
         let tracks = (1...24).map { song($0, by: $0 % 2 == 0 ? "Полюс" : "Маяки feat. Полюс") }
         let catalog = Catalog(tracks)

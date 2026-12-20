@@ -5,7 +5,6 @@ public struct PlayButton: View {
     private let side: CGFloat
     private let light: Bool
     private let action: () -> Void
-    @State private var hovered = false
 
     public init(playing: Bool = false, side: CGFloat = 56, light: Bool = false, action: @escaping () -> Void) {
         self.playing = playing
@@ -15,14 +14,12 @@ public struct PlayButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        ScalingButton(enabled: true, action: action) { _ in
             Image(systemName: playing ? "pause.fill" : "play.fill")
                 .font(.system(size: side * 0.36, weight: .bold)).offset(x: playing ? 0 : side * 0.026)
                 .foregroundStyle(.black).frame(width: side, height: side)
                 .background(light ? Color.white : .greenRI, in: Circle()).contentShape(Circle())
         }
-        .buttonStyle(.plain).handCursor()
-        .hoverScale($hovered)
         .accessibilityLabel(playing ? "Пауза" : "Слушать").help(playing ? "Пауза" : "Слушать")
     }
 }

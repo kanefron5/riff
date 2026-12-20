@@ -1,14 +1,13 @@
 import SwiftUI
 
 public struct Glyph: View {
-    let symbol: String
-    let label: String
-    var size: CGFloat = 16
-    var side: CGFloat = 32
-    var active = false
-    var background: Color = .clear
-    let action: () -> Void
-    @State private var hovered = false
+    private let symbol: String
+    private let label: String
+    private let size: CGFloat
+    private let side: CGFloat
+    private let active: Bool
+    private let background: Color
+    private let action: () -> Void
     @Environment(\.isEnabled) private var enabled
     public init(_ symbol: String, _ label: String, size: CGFloat = 16, side: CGFloat = 32,
          active: Bool = false, background: Color = .clear, action: @escaping () -> Void) {
@@ -17,14 +16,12 @@ public struct Glyph: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        ScalingButton(enabled: enabled, action: action) { hovered in
             Image(systemName: symbol).icon(size)
                 .foregroundStyle(active ? Color.greenRI : hovered ? .white : .muted)
                 .frame(width: side, height: side)
                 .background(background, in: Circle()).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).handCursor()
-        .hoverScale($hovered, enabled: enabled)
         .opacity(enabled ? 1 : 0.42)
         .accessibilityLabel(label).help(label)
     }

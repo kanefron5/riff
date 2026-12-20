@@ -143,6 +143,19 @@ struct Catalog: Sendable {
         }
     }
 
+    func playbackItems(_ page: Page, stats: @autoclosure () -> HistoryStats) -> [Track] {
+        page == .replays ? stats().topIDs.compactMap { byID[$0] } : items(page)
+    }
+
+    func artworkKeys(for page: Page) -> [String] {
+        var images = [String]()
+        for track in items(page) {
+            if let key = track.artwork, !images.contains(key) { images.append(key) }
+            if images.count == 4 { break }
+        }
+        return images
+    }
+
     func matches(_ query: String) -> [Track] {
         let words = query.split(whereSeparator: { $0.isWhitespace })
         guard !words.isEmpty else { return tracks }
