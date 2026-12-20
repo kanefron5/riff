@@ -25,6 +25,35 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(catalog.playbackItems(.playlist(list.id), stats: stats).map(\.id), list.trackIDs)
     }
 
+    func testArtistPreviewAndFilters() {
+        var tracks = (1...7).map { song($0, by: "Полюс") }
+        tracks[0].genre = "Джаз"
+        func content(_ genre: String?, _ filter: String = "") -> CollectionContent {
+            CollectionContent(items: tracks, page: .artist("Полюс"), genre: genre, filter: filter, sort: .added)
+        }
+        let rock = content("Рок")
+        XCTAssertEqual(rock.genres, ["Джаз", "Рок"])
+        XCTAssertEqual(rock.previewCount, 5)
+        XCTAssertEqual(rock.shown.map(\.id), ["7", "6", "5", "4", "3", "2"])
+        XCTAssertEqual(rock.duration, 7 * 190)
+        XCTAssertFalse(content("Джаз").collapsible)
+        XCTAssertFalse(content(nil, "полюс").collapsible)
+        XCTAssertEqual(content("Рок", "2 Полюс").shown.map(\.id), ["2"])
+        XCTAssertTrue(content("Джаз", "2 Полюс").shown.isEmpty)
+        XCTAssertFalse(CollectionContent(items: tracks, page: .tracks, genre: nil, filter: "", sort: .original).collapsible)
+    }
+
+    func testSearchLinksKeepCategoryOrderAndLimit() {
+        let tracks = (1...7).map { song($0, by: "Маяк \($0)") }
+        let lists = (1...6).map { Playlist(id: String($0), name: "Маяк \($0)", trackIDs: []) }
+        var catalog = Catalog(tracks, lists)
+        catalog.albumArtistsOnly = false
+        let links = catalog.searchLinks("  маяк ")
+        XCTAssertEqual(links, catalog.artistNames.prefix(5).map(Page.artist) + lists.prefix(5).map { Page.playlist($0.id) })
+        XCTAssertEqual(catalog.searchLinks("пути"), catalog.albumKeys.map(Page.album))
+        XCTAssertTrue(catalog.searchLinks("  ").isEmpty)
+    }
+
     func testEveryArtistTrackAndCrossFieldSearch() {
         let tracks = (1...24).map { song($0, by: $0 % 2 == 0 ? "Полюс" : "Маяки feat. Полюс") }
         let catalog = Catalog(tracks)

@@ -2,6 +2,14 @@ import XCTest
 @testable import Riff
 
 final class SettingsTests: XCTestCase {
+    func testWeightEntrySearch() {
+        let entry = WeightLog.Entry(title: "В пути", date: nil, reason: "Любимые", delta: 1, total: 1)
+        XCTAssertTrue(entry.matches(""))
+        XCTAssertTrue(entry.matches("ПУТИ"))
+        XCTAssertTrue(entry.matches("любим"))
+        XCTAssertFalse(entry.matches("плейлист"))
+    }
+
     func testAnalysisTime() {
         let progress = AudioProgress(total: 4145, indexed: 958, failed: 7, offline: 180)
         XCTAssertEqual(progress.remaining, 3000)

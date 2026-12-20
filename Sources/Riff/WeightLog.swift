@@ -19,6 +19,10 @@ enum WeightSource: Hashable {
         let reason: String
         let delta: Float
         let total: Float
+
+        func matches(_ query: String) -> Bool {
+            query.isEmpty || title.localizedStandardContains(query) || reason.localizedStandardContains(query)
+        }
     }
 
     var enabled = UserDefaults.standard.bool(forKey: "developer.weights") {

@@ -1,0 +1,28 @@
+import Foundation
+
+enum SettingsSection: String, CaseIterable {
+    case library = "Медиатека"
+    case playback = "Воспроизведение"
+    case recommendations = "Рекомендации"
+    case developer = "Для разработчиков"
+    case storage = "Хранилище"
+
+    func matches(_ query: String, sources: [Source]) -> Bool {
+        let terms: String
+        switch self {
+        case .developer:
+            terms = "debug отладка история изменения весов в рекомендациях журнал"
+        case .storage:
+            terms = "служебные файлы место на диске размер база медиатеки рекомендации кэш кеш обложек папка Finder"
+        case .library:
+            terms = "исполнители исполнителей альбомов группировка теги album artist приглашённые фиты папки с музыкой добавить диск обновить сканирование автообновление все треки " +
+                sources.map { $0.name + " " + $0.path }.joined(separator: " ")
+        case .playback:
+            terms = "плавный переход между треками затухание затухания наложение наложения кроссфейд crossfade"
+        case .recommendations:
+            terms = "локальные рекомендации моя волна радио музыка без остановки автопродолжение очередь воспроизведение анализ музыки индекс индексация перестроить сбросить пауза продолжить Discogs-EffNet"
+        }
+        let text = rawValue + " " + terms
+        return query.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}

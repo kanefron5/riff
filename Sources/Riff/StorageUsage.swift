@@ -5,6 +5,13 @@ struct StorageUsage: Sendable {
     var artwork: Int64 = 0
     var total: Int64 { database + artwork }
 
+    static func load(in directory: URL) async -> StorageUsage? {
+        let worker = Task.detached(priority: .utility) { try measure(in: directory) }
+        return await withTaskCancellationHandler {
+            try? await worker.value
+        } onCancel: { worker.cancel() }
+    }
+
     static func measure(in directory: URL) throws -> StorageUsage {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey]
         var failure: Error?

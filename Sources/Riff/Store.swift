@@ -296,8 +296,8 @@ final class Store {
     }
 
     private func updateWeights() {
-        guard loadedHistory, weightLog.enabled else { return }
-        weightLog.update(catalog, listens)
+        guard loadedHistory else { return }
+        refreshWeightLog()
     }
 
     private func checkVolumes() async {
@@ -445,5 +445,20 @@ final class Store {
         if player.current != nil || !player.queue.isEmpty { player.toggle() }
         else if !catalog.tracks.isEmpty { player.play(catalog.tracks, at: 0) }
         else { pickFolder() }
+    }
+}
+
+extension Store {
+    var canScanSources: Bool {
+        sources.contains { $0.online && scans[$0.id] == nil }
+    }
+
+    func refreshWeightLog() {
+        if weightLog.enabled { weightLog.update(catalog, listens) }
+    }
+
+    func weightEntries(current: Bool, query: String) -> [WeightLog.Entry] {
+        let entries = current ? WeightLog.contributions(catalog, listens) : weightLog.changes
+        return entries.filter { $0.matches(query) }
     }
 }
