@@ -18,6 +18,15 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var suppressContinuation = false
     private var manual = false
     private var recent = [Track]()
+    private var mixProgress = 0
+    var discoveryDue: Bool { mixProgress == 4 }
+
+    // Count accepted recommendations only. Crossfade preparation can be cancelled.
+    private func acceptedRecommendation(_ mode: Mix) {
+        if mode == .wave || mode == .continuation {
+            mixProgress = (mixProgress + 1) % 5
+        }
+    }
 
 
     func stopForQueue() {
@@ -52,6 +61,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func startMix(_ mode: Mix, _ track: Track) {
         defer { savePlayback() }
         play([track], at: 0)
+        acceptedRecommendation(mode)
         manual = mode != .wave
         mix = mode
         repeatMode = .off
@@ -289,6 +299,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     return
                 }
                 if queue.count >= 200 { lineup.remove(at: 0) }
+                acceptedRecommendation(mode)
                 lineup.append(track)
                 lineup.select(queue.count - 1)
                 startSelection(automatically: true)
@@ -464,6 +475,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             if let mode = next.mode {
                 mix = mode
                 if queue.count >= 200 { lineup.remove(at: 0) }
+                acceptedRecommendation(mode)
                 lineup.append(next.track)
                 lineup.select(queue.count - 1)
             } else if let position = lineup.nextIndex(repeating: repeatMode, automatic: true) {
@@ -555,6 +567,7 @@ extension Player {
         let revision: UUID
         let queue: PlayerQueue.Snapshot
         let mix: Mix?
+        let mixProgress: Int?
         let recent: [String]
         let manual: Bool
         let suppressContinuation: Bool
@@ -590,7 +603,7 @@ extension Player {
         let id = UUID()
         revision = id
         savedPosition = elapsed
-        let state = Playback(revision: id, queue: lineup.snapshot, mix: mix, recent: recent.map(\.id),
+        let state = Playback(revision: id, queue: lineup.snapshot, mix: mix, mixProgress: mixProgress, recent: recent.map(\.id),
                              manual: manual, suppressContinuation: suppressContinuation,
                              repeatMode: repeatMode, elapsed: elapsed, listenID: session?.listen.id)
         writer.async {
@@ -615,6 +628,7 @@ extension Player {
         savedPosition = elapsed
         manual = state.manual
         suppressContinuation = state.suppressContinuation
+        mixProgress = state.mixProgress ?? 0
         recent = state.recent.compactMap { catalog[$0] }
         if recommendations && (state.mix != .continuation || autoContinue) {
             mix = state.mix
