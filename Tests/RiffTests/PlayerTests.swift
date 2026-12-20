@@ -430,3 +430,73 @@ extension PlayerTests {
         XCTAssertEqual(second.queue.map(\.id), ["a", "b"])
     }
 }
+
+extension PlayerTests {
+    @MainActor
+    func testManualSelectionCancelsPendingRecommendation() async throws {
+        let player = Player(systemIntegration: false)
+        defer { player.shutdown() }
+        var pending: CheckedContinuation<Track?, Never>?
+        player.suggest = { _, _ in await withCheckedContinuation { pending = $0 } }
+        player.radio(track("seed"))
+        player.next()
+        for _ in 0..<100 where pending == nil { await Task.yield() }
+        let request = try XCTUnwrap(pending)
+        player.play([track("manual")], at: 0)
+        request.resume(returning: track("stale"))
+        await Task.yield()
+        XCTAssertNil(player.mix)
+        XCTAssertEqual(player.queue.map(\.id), ["manual"])
+        XCTAssertTrue(player.willResume)
+    }
+
+    @MainActor
+    func testRepeatAndContinuationTargets() throws {
+        let suite = "Targets-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        player.autoContinue = true
+        player.play([track("a"), track("b")], at: 0)
+        XCTAssertEqual(player.nextTarget(automatic: true), .queued(1))
+        player.next()
+        XCTAssertEqual(player.nextTarget(automatic: true), .recommendation(.continuation))
+        player.cycleRepeat()
+        XCTAssertEqual(player.nextTarget(automatic: true), .queued(0))
+        player.cycleRepeat()
+        XCTAssertEqual(player.nextTarget(automatic: true), .queued(1))
+        XCTAssertNil(player.nextTarget(automatic: false))
+        player.next()
+        XCTAssertEqual(player.index, 0)
+        XCTAssertFalse(player.willResume)
+    }
+
+    @MainActor
+    func testCrossfadeCommitsRecommendationOnce() async throws {
+        let suite = "FadeMix-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try writeSilence(at: url)
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer { player.shutdown() }
+        player.volume = 0
+        player.crossfade = 1
+        player.autoContinue = true
+        player.resolve = { _ in url }
+        player.suggest = { _, _ in self.track("generated") }
+        player.play([track("seed")], at: 0)
+        for _ in 0..<100 where player.overlap == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertGreaterThan(player.overlap, 0)
+        XCTAssertEqual(player.queue.count, 1)
+        XCTAssertEqual(player.recommendations.mixProgress, 0)
+        for _ in 0..<100 where player.index == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        player.pause()
+        XCTAssertEqual(player.queue.map(\.id), ["seed", "generated"])
+        XCTAssertEqual(player.mix, .continuation)
+        XCTAssertEqual(player.recommendations.mixProgress, 1)
+        XCTAssertGreaterThan(player.elapsed, 0.2)
+    }
+}

@@ -14,31 +14,19 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
     @Published private(set) var mix: Mix?
-    private var selection: Task<Void,Never>?
-    private var suppressContinuation = false
+    let recommendations = Recommendations()
     private var manual = false
-    private var recent = [Track]()
-    private var mixProgress = 0
-    var discoveryDue: Bool { mixProgress == 4 }
-
-    // Count accepted recommendations only. Crossfade preparation can be cancelled.
-    private func acceptedRecommendation(_ mode: Mix) {
-        if mode == .wave || mode == .continuation {
-            mixProgress = (mixProgress + 1) % 5
-        }
-    }
-
+    var discoveryDue: Bool { recommendations.mixProgress == 4 }
 
     func stopForQueue() {
         defer { savePlayback() }
-        suppressContinuation = true
+        recommendations.suppressContinuation = true
         stopMix()
     }
 
     func stopMix() {
         cancelFade()
-        selection?.cancel()
-        selection = nil
+        recommendations.cancel()
         if let mix, mix != .continuation {
             repeatMode = RepeatMode(rawValue: defaults.string(forKey: "player.repeat") ?? "") ?? .off
         }
@@ -48,9 +36,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func wave() {
         stopMix()
-        selection = Task {
-            guard let track = await suggest(.wave, recent), !Task.isCancelled else { return }
-            startMix(.wave, track)
+        recommendations.request(.wave, suggest: suggest) { [weak self] track in
+            if let track { self?.startMix(.wave, track) }
         }
     }
 
@@ -61,7 +48,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func startMix(_ mode: Mix, _ track: Track) {
         defer { savePlayback() }
         play([track], at: 0)
-        acceptedRecommendation(mode)
+        recommendations.accept(mode)
         manual = mode != .wave
         mix = mode
         repeatMode = .off
@@ -70,7 +57,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var onListen: (Listen) -> Void = { _ in }
     var onError: (String) -> Void = { _ in }
 
-    @Published private var lineup = PlayerQueue()
+    @Published private(set) var lineup = PlayerQueue()
     var current: Track? { lineup.current }
     var queueRevision: UUID { lineup.revision }
     var queue: [Track] { lineup.tracks }
@@ -105,21 +92,18 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    private var preparation: Task<Void, Never>?
-    private var preloader: PlayerDecoder?
-    private var incoming: (track: Track, url: URL, file: PlayerAudio, mode: Mix?)?
-    private(set) var overlap: Double = 0
-
-    var resumeDirectory: URL?
-    private let writer = DispatchQueue(label: "Riff.playback", qos: .utility)
-    private var revision: UUID?
-    private var savedPosition = 0.0
+    let fade = Fade()
+    private let persistence = PlayerPersistence()
+    var resumeDirectory: URL? {
+        get { persistence.directory }
+        set { persistence.directory = newValue }
+    }
 
     private let defaults: UserDefaults
     private var audibleLevel = 0.75
-    private var audio: PlayerAudio?
-    private var decoder: PlayerDecoder?
-    private var sourceURL: URL?
+    private let output = PlayerAudioSession()
+    var audio: PlayerAudio? { output.audio }
+    private var sourceURL: URL? { output.sourceURL }
     private var ticker: Task<Void, Never>?
     private var session: PlayerSession?
     private var lastPlayedID: String?
@@ -150,7 +134,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func play(_ tracks: [Track], at position: Int) {
         guard tracks.indices.contains(position) else { return }
         stopMix()
-        suppressContinuation = false
+        recommendations.suppressContinuation = false
         endSession(skipped: true)
         manual = true
         heardInQueue.removeAll()
@@ -169,9 +153,8 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func enqueue(_ track: Track, next: Bool = false) {
         defer { savePlayback() }
         cancelFade()
-        let pending = selection != nil && mix != nil
-        selection?.cancel()
-        selection = nil
+        let pending = recommendations.pending && mix != nil
+        recommendations.cancel()
         let wasEmpty = queue.isEmpty
         if next { lineup.insertNext(track) }
         else { lineup.append(track, manual: true) }
@@ -198,8 +181,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func resume() {
-        selection?.cancel()
-        selection = nil
+        recommendations.cancel()
         guard let track = current, !playing else { return }
         willResume = true
         guard let url = resolve(track) else { waitForSource(); return }
@@ -211,8 +193,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func pause() {
         defer { savePosition() }
-        selection?.cancel()
-        selection = nil
+        recommendations.cancel()
         willResume = false
         pauseAudio()
         remote?.publish(self)
@@ -280,8 +261,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func shutdown() {
         pauseAudio()
         savePlayback()
-        writer.sync {}
-        resumeDirectory = nil
+        persistence.close()
         stopMix()
         endSession()
         remote?.clear()
@@ -290,35 +270,56 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private func advance(automatic: Bool) {
         guard current != nil else { return }
-        let next = lineup.nextIndex(repeating: repeatMode, automatic: automatic)
+        let next = automatic ? takeIncoming() : nil
+        let target = next?.target ?? nextTarget(automatic: automatic)
         endSession(skipped: !automatic)
         manual = false
-        if next == nil, repeatMode == .off, let mode = mix ?? (autoContinue && !suppressContinuation ? Mix.continuation : nil) {
-            mix = mode
-            elapsed = 0
-            var context = recent
-            if let current, context.last?.id != current.id { context.append(current) }
-            selection = Task {
-                let recommendation = await suggest(mode, context)
-                guard !Task.isCancelled else { return }
-                selection = nil
-                guard let track = recommendation, resolve(track) != nil else {
-                    stopMix()
-                    lineup.select(0)
-                    startSelection(automatically: false)
-                    return
-                }
-                if queue.count >= 200 { lineup.remove(at: 0) }
-                acceptedRecommendation(mode)
-                lineup.append(track)
-                lineup.select(queue.count - 1)
-                startSelection(automatically: true)
-            }
+        switch target {
+        case .queued(let position):
+            lineup.select(position)
+        case .recommendation(let mode):
+            guard let next else { requestRecommendation(mode); return }
+            appendRecommendation(next.track, mode: mode)
+        case nil:
+            heardInQueue.removeAll()
+            rewindQueue()
             return
         }
-        if next == nil { heardInQueue.removeAll() }
-        lineup.select(next ?? 0)
-        startSelection(automatically: next != nil)
+
+        guard let next else { startSelection(automatically: true); return }
+        output.attach(next.file, url: next.url, delegate: self)
+        duration = next.file.player.duration
+        elapsed = next.file.player.currentTime
+        willResume = true
+        start(next.file, continuing: true)
+    }
+
+    private func requestRecommendation(_ mode: Mix) {
+        mix = mode
+        elapsed = 0
+        recommendations.request(mode, current: current, suggest: suggest) { [weak self] track in
+            guard let self else { return }
+            guard let track, resolve(track) != nil else {
+                stopMix()
+                rewindQueue()
+                return
+            }
+            appendRecommendation(track, mode: mode)
+            startSelection(automatically: true)
+        }
+    }
+
+    private func rewindQueue() {
+        lineup.select(0)
+        startSelection(automatically: false)
+    }
+
+    private func appendRecommendation(_ track: Track, mode: Mix) {
+        if mix != mode { mix = mode }
+        if queue.count >= 200 { lineup.remove(at: 0) }
+        recommendations.accept(mode)
+        lineup.append(track)
+        lineup.select(queue.count - 1)
     }
 
     private func startSelection(automatically: Bool) {
@@ -330,35 +331,26 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func load(_ url: URL, convert: Bool = false) {
-        let worker = PlayerDecoder()
-        decoder = worker
-        sourceURL = url
         loading = true
-        // Process.waitUntilExit and potentially slow reads on USB never block UI.
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try worker.open(url, convert: convert) }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.decoder === worker else { return }
-                self.decoder = nil
-                self.loading = false
-                guard let track = self.current, let resolved = self.resolve(track) else {
-                    self.waitForSource()
-                    return
-                }
-                guard resolved == url else { self.refreshAvailability(); return }
-                switch result {
-                case let .success(file):
-                    self.audio = file
-                    file.player.delegate = self
-                    self.duration = file.player.duration
-                    self.elapsed = min(self.elapsed, max(0, self.duration - 0.01))
-                    file.player.currentTime = self.elapsed
-                    if self.willResume { self.start(file) }
-                    else { self.remote?.publish(self) }
-                case let .failure(error):
-                    if !FileManager.default.fileExists(atPath: url.path) { self.waitForSource() }
-                    else { self.fail(error.localizedDescription) }
-                }
+        output.load(url, convert: convert) { [weak self] result in
+            guard let self else { return }
+            self.loading = false
+            guard let track = self.current, let resolved = self.resolve(track) else {
+                self.waitForSource()
+                return
+            }
+            guard resolved == url else { self.refreshAvailability(); return }
+            switch result {
+            case let .success(file):
+                self.output.attach(file, url: url, delegate: self)
+                self.duration = file.player.duration
+                self.elapsed = min(self.elapsed, max(0, self.duration - 0.01))
+                file.player.currentTime = self.elapsed
+                if self.willResume { self.start(file) }
+                else { self.remote?.publish(self) }
+            case let .failure(error):
+                if !FileManager.default.fileExists(atPath: url.path) { self.waitForSource() }
+                else { self.fail(error.localizedDescription) }
             }
         }
     }
@@ -368,13 +360,12 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let track = current else { return }
         updateVolumes()
         if !file.player.isPlaying && !file.player.play() { decodingFailed(); return }
-        if overlap > 0, incoming?.file.player.play() != true { cancelFade() }
+        resumeIncoming()
         if session == nil {
             let repeated = lastPlayedID == track.id || (repeatMode == .all && heardInQueue.contains(track.id))
             let requested = lineup.consumeManualRequest()
             session = PlayerSession(trackID: track.id, position: continuing ? 0 : elapsed, repeated: repeated, manual: manual || requested)
-            recent.append(track)
-            if recent.count > 64 { recent.removeFirst() }
+            recommendations.remember(track)
         } else {
             session?.rebase(to: elapsed)
         }
@@ -385,7 +376,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 do { try await Task.sleep(nanoseconds: self?.tickInterval ?? 250_000_000) } catch { return }
                 guard let self, self.playing else { return }
                 self.checkpoint(force: false)
-                if self.elapsed - self.savedPosition >= 1 { self.savePosition() }
+                if self.elapsed - self.persistence.savedPosition >= 1 { self.savePosition() }
                 self.tickFade()
             }
         }
@@ -411,7 +402,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         ticker?.cancel()
         ticker = nil
         guard playing else { return }
-        incoming?.file.player.pause()
+        pauseIncoming()
         audio?.player.pause()
         checkpoint()
         playing = false
@@ -420,18 +411,12 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func releaseFile() {
         cancelFade()
         pauseAudio()
-        decoder?.cancel()
-        decoder = nil
+        output.releaseFile()
         loading = false
-        sourceURL = nil
-        audio?.player.delegate = nil
-        audio?.player.stop()
-        audio = nil
     }
 
     private func endSession(skipped: Bool = false) {
-        selection?.cancel()
-        selection = nil
+        recommendations.cancel()
         releaseFile()
         if skipped, var event = session?.listen, event.seconds > 0, event.seconds < duration * 0.6 {
             event.skipped = true
@@ -478,29 +463,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
         guard flag else { decodingFailed(); return }
         checkpoint(completed: true)
-        if overlap > 0, let next = incoming, next.file.player.isPlaying, resolve(next.track) == next.url {
-            incoming = nil
-            endSession()
-            manual = false
-            if let mode = next.mode {
-                mix = mode
-                if queue.count >= 200 { lineup.remove(at: 0) }
-                acceptedRecommendation(mode)
-                lineup.append(next.track)
-                lineup.select(queue.count - 1)
-            } else if let position = lineup.nextIndex(repeating: repeatMode, automatic: true) {
-                lineup.select(position)
-            }
-            audio = next.file
-            sourceURL = next.url
-            next.file.player.delegate = self
-            duration = next.file.player.duration
-            elapsed = next.file.player.currentTime
-            willResume = true
-            start(next.file, continuing: true)
-        } else {
-            advance(automatic: true)
-        }
+        advance(automatic: true)
     }
 
     func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
@@ -510,137 +473,32 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 }
 
 extension Player {
-    private func cancelFade() {
-        preparation?.cancel()
-        preparation = nil
-        preloader?.cancel()
-        preloader = nil
-        incoming?.file.player.stop()
-        incoming = nil
-        overlap = 0
-        updateVolumes()
-    }
-
-    private func updateVolumes() {
-        let fraction = overlap > 0 ? min(1, max(0, 1 - (duration - elapsed) / overlap)) : 0
-        audio?.player.volume = Float(volume * (1 - fraction))
-        incoming?.file.player.volume = Float(volume * fraction)
-    }
-
-    private var tickInterval: UInt64 {
-        if overlap > 0 { return 20_000_000 }
-        if crossfade > 0 && duration - elapsed <= Double(crossfade) + 1 { return 50_000_000 }
-        return 250_000_000
-    }
-
-    private func tickFade() {
-        if overlap > 0 {
-            if incoming?.file.player.isPlaying == true { updateVolumes() }
-            else { cancelFade() }
-            return
-        }
-        let remaining = duration - elapsed
-        guard crossfade > 0, remaining > 0, remaining <= Double(crossfade) + 5 else { return }
-        if preparation == nil {
-            let position = lineup.nextIndex(repeating: repeatMode, automatic: true)
-            guard position != index else { return }
-            let queued = position.map { queue[$0] }
-            let mode = queued == nil ? mix ?? (autoContinue && !suppressContinuation ? Mix.continuation : nil) : nil
-            guard queued != nil || mode != nil else { return }
-            let worker = PlayerDecoder()
-            preloader = worker
-            preparation = Task {
-                let candidate: Track?
-                if let mode { candidate = await suggest(mode, recent) }
-                else { candidate = queued }
-                guard !Task.isCancelled, let track = candidate, let url = resolve(track) else { return }
-                let file = await Task.detached(priority: .userInitiated) {
-                    try? worker.open(url)
-                }.value
-                guard !Task.isCancelled, let file else { return }
-                incoming = (track, url, file, mode)
-            }
-        }
-        guard let incoming else { return }
-        let player = incoming.file.player
-        guard remaining <= min(Double(crossfade), duration / 2, player.duration / 2),
-              resolve(incoming.track) == incoming.url else { return }
-        player.volume = 0
-        guard player.play() else { self.incoming = nil; return }
-        overlap = remaining
-        updateVolumes()
-    }
-}
-
-extension Player {
-    private struct Playback: Codable {
-        let revision: UUID
-        let queue: PlayerQueue.Snapshot
-        let mix: Mix?
-        let mixProgress: Int?
-        let recent: [String]
-        let manual: Bool
-        let suppressContinuation: Bool
-        let repeatMode: RepeatMode
-        let elapsed: Double
-        let listenID: String?
-    }
-
-    private struct Position: Codable {
-        let revision: UUID
-        let elapsed: Double
-    }
-
-    // Only the small cursor changes during playback. A stale cursor must
-    // never apply to a different occurrence, even for duplicate tracks.
     private func savePosition() {
-        guard let directory = resumeDirectory, let revision else { return }
-        savedPosition = elapsed
-        let position = Position(revision: revision, elapsed: elapsed)
-        writer.async {
-            try? JSONEncoder().encode(position).write(to: directory.appendingPathComponent("Position.json"), options: .atomic)
-        }
+        persistence.savePosition(elapsed)
     }
 
     private func savePlayback() {
-        guard let directory = resumeDirectory else { return }
-        let url = directory.appendingPathComponent("Playback.json")
-        guard current != nil else {
-            if revision != nil { writer.async { try? FileManager.default.removeItem(at: url) } }
-            revision = nil
-            return
-        }
-        let id = UUID()
-        revision = id
-        savedPosition = elapsed
-        let state = Playback(revision: id, queue: lineup.snapshot, mix: mix, mixProgress: mixProgress, recent: recent.map(\.id),
-                             manual: manual, suppressContinuation: suppressContinuation,
-                             repeatMode: repeatMode, elapsed: elapsed, listenID: session?.listen.id)
-        writer.async {
-            try? JSONEncoder().encode(state).write(to: url, options: .atomic)
-        }
+        guard resumeDirectory != nil else { return }
+        guard current != nil else { persistence.save(nil); return }
+        persistence.save(.init(
+            revision: UUID(), queue: lineup.snapshot, mix: mix,
+            mixProgress: recommendations.mixProgress, recent: recommendations.recent.map(\.id),
+            manual: manual, suppressContinuation: recommendations.suppressContinuation,
+            repeatMode: repeatMode, elapsed: elapsed, listenID: session?.listen.id
+        ))
     }
 
-    func restore(catalog: [String: Track], history: [Listen], recommendations: Bool) {
-        guard current == nil, let directory = resumeDirectory else { return }
-        func read<T: Decodable>(_ name: String) -> T? {
-            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)) else { return nil }
-            return try? JSONDecoder().decode(T.self, from: data)
-        }
-        guard let state: Playback = read("Playback.json"),
-              let restored = PlayerQueue(state.queue, catalog: catalog), let track = restored.current else { return }
-        let position: Position? = read("Position.json")
-        let time = position.flatMap { $0.revision == state.revision ? $0.elapsed : nil } ?? state.elapsed
-        revision = state.revision
+    func restore(catalog: [String: Track], history: [Listen], recommendations enabled: Bool) {
+        guard current == nil, let (state, restored, time) = persistence.load(catalog: catalog),
+              let track = restored.current else { return }
         lineup = restored
         duration = track.duration
-        elapsed = max(0, duration > 0 ? min(time, max(0, duration - 0.01)) : time)
-        savedPosition = elapsed
+        elapsed = time
         manual = state.manual
-        suppressContinuation = state.suppressContinuation
-        mixProgress = state.mixProgress ?? 0
-        recent = state.recent.compactMap { catalog[$0] }
-        if recommendations && (state.mix != .continuation || autoContinue) {
+        recommendations.suppressContinuation = state.suppressContinuation
+        recommendations.mixProgress = state.mixProgress ?? 0
+        recommendations.recent = state.recent.compactMap { catalog[$0] }
+        if enabled && (state.mix != .continuation || autoContinue) {
             mix = state.mix
             repeatMode = state.repeatMode
         }
