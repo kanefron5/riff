@@ -2,9 +2,12 @@ import RiffUI
 import SwiftUI
 
 struct StorageSettings: View {
-    let directory: URL
+    @Environment(Store.self) private var store
+
+    private var directory: URL { store.directory }
     @State private var usage: StorageUsage?
     @State private var loading = true
+    @State private var clearing = false
     @State private var revision = 0
 
     var body: some View {
@@ -26,6 +29,9 @@ struct StorageSettings: View {
                     Text(StorageUsage.formatted(usage.artwork)).monospacedDigit()
                 }
             }
+            SettingRow(title: "Кеш текстов песен", detail: "Удалить тексты из LRCLIB и историю неудачных поисков.") {
+                Button(clearing ? "Очистка…" : "Очистить") { clear() }.buttonStyle(SettingsButton()).disabled(clearing)
+            }
             SettingRow(title: "Папка хранилища", detail: directory.path) {
                 Button("Открыть в Finder") { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
             }
@@ -37,6 +43,15 @@ struct StorageSettings: View {
             guard !Task.isCancelled else { return }
             usage = result
             loading = false
+        }
+    }
+
+    private func clear() {
+        clearing = true
+        Task {
+            await store.clearLyricsCache()
+            revision += 1
+            clearing = false
         }
     }
 }

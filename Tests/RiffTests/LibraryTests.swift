@@ -352,4 +352,46 @@ final class LibraryTests: XCTestCase {
         let outdated = try await second.indexItems()
         XCTAssertFalse(outdated.contains(where: \.ready))
     }
+
+    func testLyricsFallbackAndInvalidResponse() throws {
+        let plain = Data(#"{"id":7,"instrumental":false,"syncedLyrics":" ","plainLyrics":"Hello"}"#.utf8)
+        XCTAssertEqual(try LyricsProvider.decode(plain, status: 200)?.text, "Hello")
+        let instrumental = Data(#"{"id":8,"instrumental":true}"#.utf8)
+        XCTAssertNil(try LyricsProvider.decode(instrumental, status: 200))
+        XCTAssertThrowsError(try LyricsProvider.decode(Data("{}".utf8), status: 200))
+    }
+
+    func testLyricsMigrationAndCache() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: false)
+        try write("song.mp3", "Track")
+        _ = try await db.scan(source.id) { _ in }
+        let snapshot = try await db.snapshot()
+        let track = try XCTUnwrap(snapshot.tracks.first)
+        let sql = try LibrarySQLite(url: data.appendingPathComponent("Library.sqlite"))
+        try sql.execute("DROP TABLE lyrics")
+        try sql.execute("DROP TABLE lyrics_miss")
+        let upgraded = try library()
+        let json = Data(#"{"id":42,"syncedLyrics":"[00:02.30] Hello","plainLyrics":"Plain","instrumental":false}"#.utf8)
+        let hit = try await upgraded.downloadedLyrics(for: track) { _ in
+            try LyricsProvider.decode(json, status: 200)
+        }
+        XCTAssertEqual(hit?.text, "[00:02.30] Hello")
+        XCTAssertEqual(hit?.displayText, "Hello\n\n────────\nLRCLIB\nhttps://lrclib.net/api/get/42")
+        let reopened = try library()
+        let cached = try await reopened.downloadedLyrics(for: track) { _ in XCTFail(); return nil }
+        XCTAssertEqual(cached?.text, hit?.text)
+        try await reopened.clearLyricsCache()
+        do {
+            _ = try await reopened.downloadedLyrics(for: track) { _ in try LyricsProvider.decode(Data(), status: 429) }
+            XCTFail()
+        } catch is URLError {}
+        _ = try await reopened.downloadedLyrics(for: track) { _ in try LyricsProvider.decode(Data(), status: 404) }
+        _ = try await reopened.downloadedLyrics(for: track) { _ in XCTFail(); return nil }
+        try sql.execute("UPDATE lyrics_miss SET tried_at=tried_at-86300")
+        _ = try await reopened.downloadedLyrics(for: track) { _ in XCTFail(); return nil }
+        try sql.execute("UPDATE lyrics_miss SET tried_at=tried_at-101")
+        let retry = try await reopened.downloadedLyrics(for: track) { _ in hit }
+        XCTAssertEqual(retry?.text, hit?.text)
+    }
 }

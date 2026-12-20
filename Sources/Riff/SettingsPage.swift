@@ -43,7 +43,7 @@ struct SettingsPage: View {
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
-                            case .storage: StorageSettings(directory: store.directory)
+                            case .storage: StorageSettings()
                             }
                         }.padding(.vertical, section == sections.first ? 36 : 28)
                     }

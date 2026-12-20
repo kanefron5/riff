@@ -14,15 +14,7 @@ struct PlaybackBar: View {
             }.frame(height: 88)
         }
         .task(id: player.current?.id) {
-            store.lyrics = nil
-            guard let track = player.current, let url = player.resolve(track) else {
-                store.showingLyrics = false
-                return
-            }
-            let text = await Metadata.lyrics(url)
-            guard !Task.isCancelled, player.current?.id == track.id else { return }
-            store.lyrics = text
-            if text == nil { store.showingLyrics = false }
+            await store.loadLyrics()
         }
         .onChange(of: player.current?.id, initial: true) { _, value in store.currentID = value }
         .onChange(of: player.willResume, initial: true) { _, value in store.isPlaying = value }

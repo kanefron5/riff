@@ -2,6 +2,7 @@ import Foundation
 
 actor Library {
     let db: LibrarySQLite
+    var lyricsGeneration = 0
     private let cache: URL
     private let reader: LibraryScanner.Reader
     private var jobs: [String: (id: UUID, task: Task<LibraryScanner.Batch, Error>)] = [:]
@@ -230,10 +231,11 @@ actor Library {
 private extension LibrarySQLite {
     func createSchema() throws {
         let version = try query("PRAGMA user_version") { $0.integer(0) }.first
-        if version == 1 {
+        if version == 1 || version == 2 {
             // Additive extension. Older Riff versions require user_version=1 and
             // write explicit column lists. Defaults keep those writes valid.
             try transaction {
+                try createLyricsTables()
                 let present = try query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'") {
                     $0.integer(0)
                 }
