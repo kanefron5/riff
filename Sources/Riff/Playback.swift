@@ -1,5 +1,40 @@
 import SwiftUI
 
+private struct PlaybackTitle: View {
+    let title: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var textWidth: CGFloat = 0
+
+    var body: some View {
+        let label = Text(verbatim: title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            label.fixedSize()
+            if !reduceMotion {
+                label.hidden().overlay {
+                    GeometryReader { bounds in
+                        let distance = max(0, textWidth - bounds.size.width)
+                        label.fixedSize()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+                            .keyframeAnimator(initialValue: CGFloat.zero, repeating: distance > 0) { content, offset in
+                                content.offset(x: offset)
+                            } keyframes: { _ in
+                                LinearKeyframe(0, duration: 1.5)
+                                LinearKeyframe(-distance, duration: distance / 30)
+                                LinearKeyframe(-distance, duration: 1.5)
+                                MoveKeyframe(0)
+                            }
+                            .id(distance)
+                    }
+                    .clipped()
+                }
+            } else {
+                label
+            }
+        }
+        .accessibilityLabel(Text(verbatim: title))
+    }
+}
+
 struct PlaybackBar: View {
     @Environment(Store.self) var store
     @ObservedObject var player: Player
@@ -22,7 +57,7 @@ struct PlaybackBar: View {
                 Button { store.show(.nowPlaying) } label: { Art(key: track.artwork, size: 56) }
                 VStack(alignment: .leading, spacing: 3) {
                     Button { store.go(.album(track.albumKey)) } label: {
-                        Text(track.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                        PlaybackTitle(title: track.title).id(track.id)
                     }.help(track.title)
                     if player.waiting {
                         Button { store.go(.settings) } label: {
