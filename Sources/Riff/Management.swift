@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 struct FolderRow: View {
@@ -26,7 +27,7 @@ struct FolderRow: View {
                         .disabled(store.scans[source.id] != nil)
                 } label: {
                     Image(systemName: "ellipsis").icon(18, weight: .bold)
-                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                }.riffMenu()
             }
             Divider()
             HStack(spacing: 10) {

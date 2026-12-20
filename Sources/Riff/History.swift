@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 struct HistoryView: View {
@@ -151,7 +152,7 @@ struct HistoryView: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Art(key: t.artwork, size: 42)
-                VStack(alignment: .leading, spacing: 3) {
+                TrackLabel {
                     Text(t.title + " • " + t.artist).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     Text(detail).font(.system(size: 13)).foregroundStyle(Color.muted).lineLimit(1)
                 }

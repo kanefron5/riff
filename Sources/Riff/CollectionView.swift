@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 private enum SortOrder: String, CaseIterable {
@@ -117,7 +118,7 @@ struct CollectionView: View {
                                 tracksExpanded.toggle()
                             }
                             .buttonStyle(.plain).handCursor()
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.riffBold)
                             .foregroundStyle(Color.muted)
                             .padding(.horizontal, 16).padding(.vertical, 12)
                         }
@@ -184,14 +185,14 @@ struct CollectionView: View {
         return HStack(alignment: .bottom, spacing: 16) {
             Cover(page: page, size: size).shadow(color: .black.opacity(0.34), radius: 25, y: 7)
             VStack(alignment: .leading, spacing: 9) {
-                if !page.isArtist { Text(page.kind).font(.system(size: 14, weight: .medium)) }
+                if !page.isArtist { Text(page.kind).font(.riffMedium) }
                 Text(c.title(page))
                     .font(.system(size: page.isArtist ? min(76, size * 0.47) : min(66, size * 0.36), weight: .heavy))
                     .tracking(-0.9).lineLimit(1).minimumScaleFactor(0.35)
                     .help(c.title(page))
                 if page.isArtist {
                     Label("В вашей медиатеке", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.riffBold)
                     let heard = items.reduce(0.0) { $0 + (stats.perTrack[$1.id]?.seconds ?? 0) }
                     Text(heard > 0 ? "\(count) • прослушано \(durationText(heard))" : "\(count) • \(time)")
                         .font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.75)
@@ -226,7 +227,7 @@ struct CollectionView: View {
             if let playlist {
                 Menu { PlaylistActions(list: playlist) } label: {
                     Image(systemName: "ellipsis").icon(23, weight: .bold).foregroundStyle(Color.muted)
-                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                }.riffMenu()
             } else if page == .tracks {
                 Glyph("folder.badge.plus", "Добавить папку", size: 23) { store.pickFolder() }
             } else if !tracks.isEmpty {
@@ -238,13 +239,12 @@ struct CollectionView: View {
                     }
                 } label: {
                     Image(systemName: "plus.circle").icon(25).foregroundStyle(Color.muted)
-                }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить список в плейлист")
+                }.riffMenu().help("Добавить список в плейлист")
             }
             Spacer(minLength: 0)
             if page != .search {
                 if searching {
-                    TextField("Найти трек", text: $filter).textFieldStyle(.plain).focused($focused)
-                        .padding(8).background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+                    SearchField("Найти трек", text: $filter, style: .compact, focus: $focused)
                         .frame(maxWidth: 180).onExitCommand { searching = false; filter = "" }
                 }
                 Glyph(searching ? "xmark" : "magnifyingglass", "Поиск в списке", size: 15) {
@@ -261,7 +261,7 @@ struct CollectionView: View {
                     if !searching && width > 485 { Text(sortTitle).lineLimit(1) }
                     Image(systemName: "list.bullet").icon(15)
                 }.foregroundStyle(Color.muted)
-            }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Сортировка").padding(.trailing, 10)
+            }.riffMenu().help("Сортировка").padding(.trailing, 10)
         }.frame(height: 89)
     }
 
@@ -339,7 +339,7 @@ struct SongRow: View {
                         .overlay(RoundedRectangle(cornerRadius: 4).fill(.black.opacity(hovered ? 0.24 : 0)))
                         .handCursor().onTapGesture { play() }
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                TrackLabel(spacing: 2) {
                     Button(action: play) {
                         Text(track.title).font(.system(size: 16)).lineLimit(1)
                             .foregroundStyle(current ? Color.greenRI : .white)
@@ -362,8 +362,7 @@ struct SongRow: View {
             Menu { TrackActions(track: track, playlist: playlist) } label: {
                 Image(systemName: "ellipsis").icon(15, weight: .bold)
                     .frame(width: 39, height: 40).contentShape(Rectangle())
-            }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-                .frame(width: 39, height: 40).contentShape(Rectangle()).handCursor()
+            }.riffMenu(width: 39, height: 40)
                 .opacity(hovered ? 1 : 0).help("Меню трека")
         }
         .frame(height: 56).contentShape(Rectangle())

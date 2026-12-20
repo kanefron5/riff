@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 private struct PlaybackTitle: View {
@@ -6,7 +7,7 @@ private struct PlaybackTitle: View {
     @State private var textWidth: CGFloat = 0
 
     var body: some View {
-        let label = Text(verbatim: title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+        let label = Text(verbatim: title).font(.riffMedium).lineLimit(1)
         ViewThatFits(in: .horizontal) {
             label.fixedSize()
             if !reduceMotion {
@@ -55,19 +56,19 @@ struct PlaybackBar: View {
         if let track = player.current {
             HStack(spacing: 12) {
                 Button { store.show(.nowPlaying) } label: { Art(key: track.artwork, size: 56) }
-                VStack(alignment: .leading, spacing: 3) {
+                TrackLabel {
                     Button { store.go(.album(track.albumKey)) } label: {
                         PlaybackTitle(title: track.title).id(track.id)
                     }.help(track.title)
                     if player.waiting {
                         Button { store.go(.settings) } label: {
                             Text(player.willResume ? "Ждём подключения диска" : "Диск недоступен")
-                                .font(.system(size: 12)).foregroundStyle(.orange).lineLimit(1)
+                                .font(.riffCaption).foregroundStyle(.orange).lineLimit(1)
                         }
                     } else if player.loading {
-                        Text("Загрузка…").font(.system(size: 12)).foregroundStyle(Color.muted)
+                        Text("Загрузка…").font(.riffCaption).foregroundStyle(Color.muted)
                     } else {
-                        ArtistLine(track: track).font(.system(size: 12))
+                        ArtistLine(track: track).font(.riffCaption)
                     }
                 }
                 FavoriteButton(track: track, size: 16)
@@ -104,7 +105,7 @@ struct PlaybackBar: View {
                 Scrubber(value: player.elapsed, maximum: player.duration, label: "Позиция") { player.seek($0) }
                 Text(clockText(player.duration)).frame(minWidth: 34, alignment: .leading)
             }
-            .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.muted).frame(maxWidth: 585)
+            .font(.riffCaption).monospacedDigit().foregroundStyle(Color.muted).frame(maxWidth: 585)
         }
     }
 
@@ -226,9 +227,9 @@ struct InspectorContent: View {
                         Button { player.play(at: i) } label: {
                             HStack(spacing: 8) {
                                 Art(key: t.artwork, size: 39)
-                                VStack(alignment: .leading, spacing: 3) {
+                                TrackLabel {
                                     Text(t.title).foregroundStyle(i == player.index ? Color.greenRI : .white)
-                                    Text(t.artist).font(.system(size: 12)).foregroundStyle(Color.muted)
+                                    Text(t.artist).font(.riffCaption).foregroundStyle(Color.muted)
                                 }.lineLimit(1)
                                 Spacer(minLength: 0)
                             }.contentShape(Rectangle())

@@ -12,7 +12,10 @@ cp Resources/Info.plist "$app/Contents/"
 xcrun coremlcompiler compile Sources/Riff/AudioModel/Discogs.mlpackage "$app/Contents/Resources"
 cp Sources/Riff/AudioModel/NOTICE.txt "$app/Contents/Resources/Discogs-NOTICE.txt"
 swiftc -swift-version 5 -target arm64-apple-macos27.0 -parse-as-library -O -whole-module-optimization \
-  -module-name Riff Sources/Riff/*.swift -o "$app/Contents/MacOS/Riff"
+  -module-name RiffUI -emit-module -emit-module-path "$stage/RiffUI.swiftmodule" \
+  -emit-object Sources/RiffUI/*.swift -o "$stage/RiffUI.o"
+swiftc -swift-version 5 -target arm64-apple-macos27.0 -parse-as-library -O -whole-module-optimization \
+  -module-name Riff -I "$stage" Sources/Riff/*.swift "$stage/RiffUI.o" -o "$app/Contents/MacOS/Riff"
 swift Resources/Icon.swift "$stage/Riff.iconset"
 iconutil -c icns "$stage/Riff.iconset" -o "$app/Contents/Resources/Riff.icns"
 python3 bundle_audio.py "$app"

@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 struct Discover: View {
@@ -166,7 +167,7 @@ struct QuickLink: View {
             HStack(spacing: 8) {
                 Cover(page: page, size: 48, square: home)
                     .shadow(color: .black.opacity(0.28), radius: 8, x: 4)
-                Text(store.catalog.title(page)).font(.system(size: 14, weight: .bold)).lineLimit(2)
+                Text(store.catalog.title(page)).font(.riffBold).lineLimit(2)
                 Spacer(minLength: 0)
             }
             .padding(.trailing, home ? 40 : 0)
@@ -206,7 +207,7 @@ struct Feature: View {
                 HStack(spacing: 12) {
                     Art(key: track.artwork, size: 48, artist: true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Недавно добавлено").font(.system(size: 12)).foregroundStyle(Color.muted)
+                        Text("Недавно добавлено").font(.riffCaption).foregroundStyle(Color.muted)
                         Text(artist).font(.system(size: 24, weight: .bold)).lineLimit(1)
                     }
                 }

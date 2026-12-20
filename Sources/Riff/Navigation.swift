@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 struct WindowDragArea: NSViewRepresentable {
@@ -107,7 +108,7 @@ struct TopBar: View {
                         Text(store.account.prefix(1).uppercased()).font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                             .frame(width: 32, height: 32).background(Color(hex: 0xb7d8c6), in: Circle())
                             .frame(width: 48, height: 48).background(Color.raised, in: Circle())
-                    }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(store.account)
+                    }.riffMenu().help(store.account)
                     dragArea.frame(width: 8)
                 }
             }
@@ -246,7 +247,7 @@ struct Sidebar: View {
         } label: {
             Image(systemName: "plus").icon(17).frame(width: 36, height: 36)
                 .foregroundStyle(Color.muted).background(Color.raised, in: Circle())
-        }.menuStyle(.button).handCursor().buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Добавить в медиатеку")
+        }.riffMenu().help("Добавить в медиатеку")
     }
 }
 
@@ -274,7 +275,7 @@ struct Entry: View {
                         Text(title).font(.system(size: 16))
                             .foregroundStyle((page == .favorites) ? Color.greenRI : .white)
                         HStack(spacing: 4) {
-                            if page == .favorites { Image(systemName: "pin.fill").font(.system(size: 12)).rotationEffect(.degrees(42)).foregroundStyle(Color.greenRI) }
+                            if page == .favorites { Image(systemName: "pin.fill").font(.riffCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.greenRI) }
                             Text(subtitle).foregroundStyle(Color.muted)
                         }.font(.system(size: 14))
                     }.lineLimit(1)

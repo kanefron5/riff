@@ -1,3 +1,4 @@
+import RiffUI
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable {
@@ -53,9 +54,7 @@ struct SettingsPage: View {
                         }
                     }
                     if searching {
-                        TextField("Поиск по настройкам", text: $query)
-                            .textFieldStyle(.plain).padding(10)
-                            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        SearchField("Поиск по настройкам", text: $query)
                             .focused($focused).onAppear { focused = true }
                             .onExitCommand { closeSearch() }.padding(.top, 16)
                     }
@@ -112,7 +111,7 @@ private struct SettingRow<Control: View>: View {
 private struct SettingsButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 14, weight: .bold))
+        configuration.label.font(.riffBold)
             .padding(.horizontal, 16).frame(height: 34)
             .background(.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
             .pointerStyle(enabled ? .link : nil)
@@ -328,9 +327,7 @@ private struct WeightPanel: View {
                  ? "Вклад каждого события в текущий вес трека. Учитываются избранное, плейлисты и последние 5 000 прослушиваний. Для плейлистов дата добавления неизвестна."
                  : "Изменение и вес трека после действия. Влияние прослушиваний со временем снижается. Это снижение отдельно не записывается.")
                 .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
-            TextField("Трек, исполнитель или причина", text: $query)
-                .textFieldStyle(.plain).padding(10)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            SearchField("Трек, исполнитель или причина", text: $query)
             HStack {
                 Text("Время").frame(width: 76, alignment: .leading)
                 Text("Трек и причина")
