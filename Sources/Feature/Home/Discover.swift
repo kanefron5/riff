@@ -1,0 +1,84 @@
+import AppState
+import MusicUI
+import RiffDomain
+import RiffUI
+import SwiftUI
+import WelcomeFeature
+
+package struct Discover: View {
+    package init() {}
+
+    @State private var scrolling = HomeScroll()
+    @Environment(Store.self) var store
+    @State private var tint: Color?
+    private var catalog: Catalog { store.catalog }
+
+    package var body: some View {
+        GeometryReader { geo in
+            let inset: CGFloat = geo.size.width < 600 ? 22 : 40
+            let cols = geo.size.width > 860 ? 4 : 2
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    CatalogTabs()
+                    if store.recommendations {
+                        GreenButton(title: "Моя волна", icon: "waveform") { store.player.wave() }
+                            .padding(.bottom, 16)
+                    }
+                    shortcuts(columns: cols, width: geo.size.width - 2 * inset)
+                    if let first = catalog.tracks.first {
+                        FeaturedAlbum(track: first, width: geo.size.width - 2*inset).padding(.top, 32)
+                        if !catalog.albums.isEmpty {
+                            section("Недавно добавленные альбомы", page: .albums)
+                            CatalogGrid(pages: catalog.albumKeys.prefix(5).map { Page.album($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                        }
+                        if !catalog.artists.isEmpty {
+                            section("Исполнители", page: .artists)
+                            CatalogGrid(pages: catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                        }
+                    } else {
+                        Welcome().padding(.top, 24)
+                    }
+                }
+                .padding(.horizontal, inset).padding(.top, 20).padding(.bottom, 44)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .environment(scrolling)
+            .onScrollPhaseChange { _, phase in
+                scrolling.active = phase.isScrolling
+            }
+            .background(alignment: .top) {
+                (tint ?? Color.riffSurface)
+                    .animation(.easeInOut(duration: 0.38), value: tint)
+                    .frame(height: cols == 4 ? 254 : 336)
+                    .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
+            }
+        }
+    }
+
+    // Keep every shortcut mounted so scrolling never changes the grid's measured height.
+    private func shortcuts(columns: Int, width: CGFloat) -> some View {
+        let pages = catalog.homeShortcuts(recentTrackID: store.listens.first?.trackID)
+        let cellWidth = max(0, (width - 8 * CGFloat(columns - 1)) / CGFloat(columns))
+        let rows = (pages.count + columns - 1) / columns
+        return VStack(spacing: 8) {
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(0..<columns, id: \.self) { column in
+                        let index = row * columns + column
+                        if index < pages.count {
+                            QuickLink(page: pages[index], home: true).id(pages[index]).frame(width: cellWidth)
+                        } else {
+                            Color.clear.frame(width: cellWidth)
+                        }
+                    }
+                }.frame(height: 48)
+            }
+        }.onPreferenceChange(ShortcutTintKey.self) { tint = $0 }
+    }
+
+    private func section(_ title: String, page: Page) -> some View {
+        Button { store.go(page) } label: {
+            Text(title).font(.system(size: 23, weight: .bold)).lineLimit(1)
+        }.padding(.top, 30).padding(.bottom, 10)
+    }
+}

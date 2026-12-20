@@ -1,0 +1,55 @@
+import AppState
+import RiffDomain
+import RiffUI
+import SwiftUI
+
+package struct ArtistLink: View {
+    package init(name: String, color: Color = .muted) {
+        self.name = name
+        self.color = color
+    }
+
+    @Environment(Store.self) var store
+    var name: String
+    var color: Color = .muted
+    @State private var hovered = false
+    package var body: some View {
+        Button { store.go(.artist(name)) } label: {
+            Text(name).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
+        }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.help(name)
+    }
+}
+
+package struct ArtistLine: View {
+    package init(track: Track, color: Color = .muted) {
+        self.track = track
+        self.color = color
+    }
+
+    let track: Track
+    var color: Color = .muted
+    package var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(track.artists.enumerated()), id: \.offset) { i, name in
+                if i > 0 { Text(", ").foregroundStyle(color) }
+                ArtistLink(name: name, color: color)
+            }
+        }.lineLimit(1)
+    }
+}
+
+package struct FavoriteButton: View {
+    package init(track: Track, size: CGFloat = 16) {
+        self.track = track
+        self.size = size
+    }
+
+    @Environment(Store.self) private var store
+    let track: Track
+    var size: CGFloat = 16
+    package var body: some View {
+        let liked = store.liked(track)
+        Glyph(liked ? "checkmark.circle.fill" : "plus.circle", liked ? "Удалить из любимых" : "В любимые треки",
+              size: size, side: size+12, active: liked) { store.favorite(track) }
+    }
+}

@@ -1,5 +1,8 @@
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import RiffData
+@testable import RiffDomain
+@testable import SettingsFeature
 
 final class SettingsTests: XCTestCase {
     func testWeightEntrySearch() {

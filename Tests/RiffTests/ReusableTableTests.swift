@@ -1,7 +1,11 @@
 import AppKit
+import RiffData
 import SwiftUI
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import MusicUI
+@testable import RiffDomain
+@testable import SidebarFeature
 
 final class ReusableTableTests: XCTestCase {
     func testSidebarCache() {
@@ -25,7 +29,7 @@ final class ReusableTableTests: XCTestCase {
     @MainActor private func checkTable(embedded: Bool, mixed: Bool = false) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try Store(directory: directory, systemIntegration: false)
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
         var requests = 0
         func row(_ index: Int) -> Text {
             requests += 1

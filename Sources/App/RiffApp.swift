@@ -1,0 +1,281 @@
+import AlbumFeature
+import AlbumsFeature
+import AppKit
+import AppState
+import ArtistFeature
+import ArtistsFeature
+import DialogsFeature
+import FavoritesFeature
+import HistoryFeature
+import HomeFeature
+import InspectorFeature
+import LyricsFeature
+import NavigationFeature
+import PlayerFeature
+import PlaylistFeature
+import PlaylistsFeature
+import ReplaysFeature
+import RiffData
+import RiffUI
+import SearchFeature
+import SettingsFeature
+import SidebarFeature
+import SwiftUI
+import TracksFeature
+
+@MainActor
+final class RiffDelegate: NSObject, NSApplicationDelegate {
+    var store: Store?
+    weak var mainWindow: NSWindow?
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            mainWindow?.makeKeyAndOrderFront(nil)
+        }
+        return true
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let store else { return .terminateNow }
+        Task {
+            await store.shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+
+@main
+struct RiffApp: App {
+    @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
+    let store: Store?
+    let failure: String
+    init() {
+        do {
+            var directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                         appropriateFor: nil, create: true).appendingPathComponent("Riff")
+            var integrate = true
+            #if DEBUG
+            if let path = ProcessInfo.processInfo.environment["RIFF_TEST_DATA"] {
+                directory = URL(fileURLWithPath: path, isDirectory: true)
+                integrate = false
+            }
+            #endif
+            store = try Store(library: Library(directory: directory), systemIntegration: integrate)
+            failure = ""
+        } catch { store = nil; failure = error.localizedDescription }
+    }
+
+    var body: some Scene {
+        Window("Riff", id: "main") {
+            if let store {
+                Shell()
+                    .environment(store)
+                    .preferredColorScheme(.dark)
+                    .tint(.greenRI)
+                    .buttonStyle(RiffButtonStyle())
+                    .focusEffectDisabled()
+                    .font(.riffBody)
+                    .foregroundStyle(.white)
+                    .frame(minWidth: 910, minHeight: 610)
+                    .ignoresSafeArea(.container, edges: .top)
+                    .background(WindowReader { delegate.mainWindow = $0 })
+                    .task {
+                        delegate.store = store
+                        await store.start()
+                    }
+            } else {
+                ContentUnavailableView("Не удалось открыть медиатеку", systemImage: "externaldrive.badge.exclamationmark",
+                                       description: Text(failure)).frame(width: 520, height: 300)
+            }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1110, height: 780)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Добавить папку…") { store?.pickFolder() }.keyboardShortcut("o")
+                Button("Новый плейлист…") { store?.dialog = .newPlaylist([]) }.keyboardShortcut("n")
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Настройки…") { store?.go(.settings) }.keyboardShortcut(",")
+            }
+            CommandMenu("Медиатека") {
+                Button("Главная") { store?.go(.home) }.keyboardShortcut("1")
+                Button("Все треки") { store?.go(.tracks) }.keyboardShortcut("2")
+                Button("Любимые треки") { store?.go(.favorites) }.keyboardShortcut("3")
+                Button("История") { store?.go(.history) }.keyboardShortcut("4")
+                Button("Поиск") { store?.focusSearch() }.keyboardShortcut("f")
+                Divider()
+                Button("Обновить папки") { store?.scanAll() }.keyboardShortcut("r")
+                Button("Назад") { store?.goBack() }.keyboardShortcut("[")
+                Button("Вперёд") { store?.goForward() }.keyboardShortcut("]")
+            }
+            CommandMenu("Воспроизведение") {
+                Button("Воспроизвести / пауза") { store?.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
+                Button("Следующий трек") { store?.player.next() }.keyboardShortcut(.rightArrow)
+                Button("Предыдущий трек") { store?.player.previous() }.keyboardShortcut(.leftArrow)
+                Button("Перемешать") { store?.player.toggleShuffle() }.keyboardShortcut("s")
+                Button("Повтор") { store?.player.cycleRepeat() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Очередь") { store?.show(.queue) }.keyboardShortcut("j")
+            }
+        }
+    }
+}
+
+struct WindowReader: NSViewRepresentable {
+    var onWindow: (NSWindow) -> Void
+
+    final class Reader: NSView {
+        var onWindow: ((NSWindow) -> Void)?
+        private var mouseMonitor: Any?
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if let mouseMonitor {
+                NSEvent.removeMonitor(mouseMonitor)
+                self.mouseMonitor = nil
+            }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            guard let window else { return }
+            onWindow?(window)
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = .black
+            window.appearance = NSAppearance(named: .darkAqua)
+            window.tabbingMode = .disallowed
+            window.isMovableByWindowBackground = false
+            // The transparent native title bar also starts drags over SwiftUI controls.
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak window] event in
+                if let window, event.window === window {
+                    window.isMovable = window.frame.height - event.locationInWindow.y > TopBar.barHeight
+                }
+                return event
+            }
+            for event in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification,
+                          NSWindow.didBecomeKeyNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(alignControls),
+                                                       name: event, object: window)
+            }
+            DispatchQueue.main.async { [weak self] in self?.alignControls() }
+        }
+
+        @objc private func alignControls() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let bar = close.superview, let container = bar.superview,
+                  container !== window.contentView?.superview else { return }
+
+            // Keep the native buttons inside the title bar's hit-testing area.
+            let height = TopBar.barHeight
+            if container.frame.height < height {
+                var frame = container.frame
+                if container.superview?.isFlipped != true {
+                    frame.origin.y = frame.maxY - height
+                }
+                frame.size.height = height
+                container.frame = frame
+                container.layoutSubtreeIfNeeded()
+            }
+            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+            for (index, type) in buttons.enumerated() {
+                guard let button = window.standardWindowButton(type), button.superview === bar else { continue }
+                let center = bar.convert(NSPoint(x: 27 + CGFloat(index) * 23,
+                                                 y: window.frame.height - height / 2), from: nil)
+                button.setFrameOrigin(NSPoint(x: center.x - button.frame.width / 2,
+                                              y: center.y - button.frame.height / 2))
+            }
+        }
+    }
+    func makeNSView(context: Context) -> NSView {
+        let reader = Reader()
+        reader.onWindow = onWindow
+        return reader
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+struct Shell: View {
+    @FocusState private var searching: Bool
+    @State private var searchFrame: CGRect = .zero
+    @Environment(Store.self) var store
+    var body: some View {
+        @Bindable var store = store
+        GeometryReader { geo in
+            let narrow = geo.size.width < 1020 && store.panel != nil
+            let side: CGFloat = store.collapsed || narrow ? 72 : store.wide && store.panel == nil ? min(425, geo.size.width * 0.39) : min(312, geo.size.width * 0.315)
+            VStack(spacing: 0) {
+                TopBar(searching: $searching, searchFrame: $searchFrame).frame(height: TopBar.barHeight)
+                HStack(spacing: 8) {
+                    Sidebar(compact: side < 100).frame(width: side).pane()
+                    MainPage()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .pane()
+                        .overlay(alignment: .bottom) {
+                            if let text = store.toast {
+                                Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
+                                    .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+                                    .shadow(radius: 18).padding(18).allowsHitTesting(false)
+                            }
+                        }
+                    if let panel = store.panel {
+                        Inspector(panel: panel).frame(width: min(320, geo.size.width * 0.26)).pane()
+                    } else {
+                        Button { store.show(.nowPlaying) } label: {
+                            Image(systemName: "chevron.left").font(.riffLead).foregroundStyle(Color.muted)
+                                .frame(width: 32).frame(maxHeight: .infinity).contentShape(Rectangle())
+                        }.pane().help("Сейчас играет")
+                    }
+                }
+                .padding(.leading, 8).padding(.trailing, store.panel == nil ? 0 : 8)
+                .overlay {
+                    if store.showingLyrics, let lyrics = store.lyrics {
+                        LyricsView(lyrics: lyrics, title: store.player.current?.title ?? "")
+                            .id(store.currentID)
+                    }
+                }
+                PlaybackBar(player: store.player).frame(height: 88)
+            }
+            .background(.black)
+        }
+        .contentShape(Rectangle())
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+            if searching && !searchFrame.contains(tap.location) {
+                searching = false
+            }
+        })
+        .sheet(item: $store.dialog) { dialog in
+            DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
+        }
+        .alert("Riff", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
+            Button("Закрыть") { store.alert = nil }
+        } message: { Text(store.alert ?? "") }
+    }
+}
+
+struct MainPage: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        Group {
+            switch store.page {
+            case .home: Discover()
+            case .settings: SettingsPage()
+            case .history: HistoryView()
+            case .search: SearchView()
+            case .tracks: TracksView()
+            case .album(let key): AlbumView(key: key)
+            case .playlist(let id): PlaylistView(id: id)
+            case .favorites: FavoritesView()
+            case .replays: ReplaysView()
+            case .artist(let name): ArtistView(name: name)
+            case .artists: ArtistsView()
+            case .albums: AlbumsView()
+            case .playlists: PlaylistsView()
+            }
+        }.id(store.page)
+    }
+}

@@ -1,0 +1,119 @@
+import AppKit
+
+extension Store {
+    final class ScanState {
+        fileprivate var observations: [NSObjectProtocol] = []
+        fileprivate var monitoring: Task<Void, Never>?
+        fileprivate var tasks: [String: Task<Void, Never>] = [:]
+    }
+
+    package var canScanSources: Bool {
+        sources.contains { $0.online && scans[$0.id] == nil }
+    }
+
+    package func startMonitoring() {
+        let center = NSWorkspace.shared.notificationCenter
+        for event in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
+                      NSWorkspace.didRenameVolumeNotification, NSWorkspace.didWakeNotification] {
+            scanning.observations.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in await self?.checkVolumes() }
+            })
+        }
+        scanAutomatic()
+        scanning.monitoring = Task { [weak self] in
+            var next = Date().addingTimeInterval(600)
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(12)) } catch { break }
+                await self?.checkVolumes()
+                if Date() >= next {
+                    self?.scanAutomatic()
+                    next = Date().addingTimeInterval(600)
+                }
+            }
+        }
+    }
+
+    package func stopMonitoring() {
+        scanning.monitoring?.cancel()
+        for token in scanning.observations { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+        for task in scanning.tasks.values { task.cancel() }
+    }
+
+    private func checkVolumes() async {
+        do {
+            let found = try await library.refreshSources()
+            if found != sources {
+                for s in found where !s.online && sources.contains(where: { $0.id == s.id && $0.online }) {
+                    scanning.tasks[s.id]?.cancel()
+                    message("«\(s.name)» отключена. Медиатека сохранена.")
+                }
+                sources = found
+                refreshAudio()
+                player.refreshAvailability()
+            } else if player.waiting {
+                player.refreshAvailability()
+            }
+        } catch { message(error.localizedDescription) }
+    }
+
+    package func pickFolder() {
+        let picker = NSOpenPanel()
+        picker.canChooseFiles = false
+        picker.canChooseDirectories = true
+        picker.allowsMultipleSelection = true
+        picker.canCreateDirectories = false
+        picker.title = "Добавить папки с музыкой"
+        picker.prompt = "Добавить"
+        picker.message = "Выберите папки на Mac или внешнем диске. Riff проверит и вложенные папки."
+        let checkbox = NSButton(checkboxWithTitle: "Обновлять при запуске и каждые 10 минут", target: nil, action: nil)
+        checkbox.state = .on
+        checkbox.sizeToFit()
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: checkbox.frame.width + 16, height: 36))
+        checkbox.setFrameOrigin(.init(x: 8, y: 8))
+        box.addSubview(checkbox)
+        picker.accessoryView = box
+        picker.isAccessoryViewDisclosed = true
+        picker.begin { [weak self] result in
+            guard result == .OK else { return }
+            self?.addFolders(picker.urls, automatic: checkbox.state == .on)
+        }
+    }
+
+    package func addFolders(_ urls: [URL], automatic: Bool) {
+        go(.settings)
+        Task {
+            for url in urls {
+                do {
+                    let source = try await library.add(url, automatic: automatic)
+                    try await reload()
+                    scan(source.id)
+                } catch { alert = error.localizedDescription }
+            }
+        }
+    }
+
+    package func scanAll() { for s in sources where s.online { scan(s.id) } }
+    private func scanAutomatic() {
+        for s in sources where s.automatic && s.online { scan(s.id) }
+    }
+    package func scan(_ id: String) {
+        guard scans[id] == nil else { return }
+        scans[id] = 0
+        report[id] = nil
+        scanning.tasks[id] = Task { [self] in
+            defer { scans[id] = nil; scanning.tasks[id] = nil }
+            do {
+                let failures = try await library.scan(id) { n in
+                    Task { @MainActor [weak self] in if self?.scans[id] != nil { self?.scans[id] = n } }
+                }
+                try await reload()
+                if failures > 0 { report[id] = "Не удалось прочитать файлов: \(failures)" }
+                else if page == .settings { message("Медиатека обновлена") }
+            } catch {
+                if !Task.isCancelled { report[id] = error.localizedDescription }
+                await checkVolumes()
+            }
+        }
+    }
+    package func cancelScan(_ id: String) { scanning.tasks[id]?.cancel() }
+}

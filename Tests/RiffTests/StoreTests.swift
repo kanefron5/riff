@@ -1,12 +1,14 @@
+import RiffData
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import RiffDomain
 
 final class StoreTests: XCTestCase {
     @MainActor
     func testPlaylistEditsRefreshCatalogAndNavigation() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try Store(directory: directory, systemIntegration: false)
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
         store.create("First", with: [])
         await store.finishWrites()
         let playlist = try XCTUnwrap(store.catalog.playlists.first)

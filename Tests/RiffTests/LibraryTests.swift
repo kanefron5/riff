@@ -1,6 +1,12 @@
 import Foundation
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import AudioSupport
+@testable import HistoryFeature
+@testable import RiffData
+@testable import RiffDomain
+@testable import RiffNetwork
+@testable import RiffPlayback
 
 final class LibraryTests: XCTestCase {
     private let root = FileManager.default.temporaryDirectory
@@ -39,7 +45,7 @@ final class LibraryTests: XCTestCase {
         _ = try await db.scan(source.id) { _ in }
         let state = try await db.snapshot()
         let track = try XCTUnwrap(state.tracks.first)
-        let store = try Store(directory: data, systemIntegration: false)
+        let store = try Store(library: Library(directory: data), systemIntegration: false)
         let old = Listen(id: "old", trackID: track.id, started: .distantPast, seconds: 20, repeated: false)
         var current = Listen(id: "new", trackID: track.id, started: .now, seconds: 10, repeated: true)
         store.player.onListen(old)

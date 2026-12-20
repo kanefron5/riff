@@ -1,7 +1,12 @@
-import SwiftUI
 import Foundation
+import HomeFeature
+import RiffData
+import SwiftUI
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import CollectionFeature
+@testable import RiffDomain
+@testable import SearchFeature
 
 final class CatalogTests: XCTestCase {
     private func song(_ i: Int, by artist: String) -> Track {
@@ -15,7 +20,7 @@ final class CatalogTests: XCTestCase {
     func testHomeScrollKeepsContentHeightAndOffset() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try Store(directory: directory, systemIntegration: false)
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
         store.catalog = Catalog((1...12).map { index in
             var track = song(index, by: "Artist \(index)")
             track.album = "Album \(index)"

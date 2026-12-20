@@ -1,0 +1,49 @@
+import Foundation
+
+struct IndexItem: Sendable {
+    let id: String
+    let stamp: String
+    let ready: Bool
+
+    func matches(_ url: URL) -> Bool {
+        guard let file = try? LibraryScanner.Stamp(url) else { return false }
+        return stamp == file.identity + ":" + file.signature
+    }
+}
+
+extension Library {
+    // Sidecar artwork changes must not invalidate audio.
+    private static let stampSQL = "t.identity || ':' || substr(t.signature,1,instr(t.signature || '|','|')-1)"
+    fileprivate static let joinSQL = """
+        FROM current_tracks t LEFT JOIN embeddings e ON e.track_id=t.id
+        AND e.version=? AND e.stamp=(\(stampSQL))
+        """
+
+    func indexItems() throws -> [IndexItem] {
+        try db.query("SELECT t.id,\(Self.stampSQL),length(e.vector) \(Self.joinSQL)", [.text(Discogs.version)]) {
+            IndexItem(id: $0.text(0), stamp: $0.text(1), ready: $0.integer(2) == 5120)
+        }
+    }
+
+    func save(_ vector: [Float], for item: IndexItem) throws {
+        try Task.checkCancellation()
+        try db.execute("""
+            INSERT OR REPLACE INTO embeddings(track_id,version,stamp,vector)
+            SELECT t.id,?,?,? FROM current_tracks t WHERE t.id=? AND (\(Self.stampSQL))=?
+            """, [.text(Discogs.version), .text(item.stamp), .blob(vector.withUnsafeBytes { Data($0) }),
+                  .text(item.id), .text(item.stamp)])
+    }
+
+    package func resetAudio() throws { try db.execute("DELETE FROM embeddings") }
+}
+
+// Independent WAL reader keeps ranking from delaying history writes or scans.
+extension LibrarySQLite {
+    func audioVectors() throws -> [String:[Float]] {
+        var result = [String:[Float]]()
+        _ = try query("SELECT t.id,e.vector \(Library.joinSQL) WHERE e.vector IS NOT NULL", [.text(Discogs.version)]) {
+            result[$0.text(0)] = $0.vector(1)
+        }
+        return result
+    }
+}

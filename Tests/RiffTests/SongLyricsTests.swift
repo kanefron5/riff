@@ -1,5 +1,5 @@
 import XCTest
-@testable import Riff
+@testable import RiffDomain
 
 final class SongLyricsTests: XCTestCase {
     func testPlaybackAndBackwardSeek() {

@@ -49,4 +49,4 @@ for seed in range(3):
     cosine = np.dot(out,ref)/np.linalg.norm(out)/np.linalg.norm(ref)
     print(cosine)
     assert cosine > .99
-model.save('Sources/Riff/AudioModel/Discogs.mlpackage')
+model.save('Sources/Data/Library/AudioModel/Discogs.mlpackage')

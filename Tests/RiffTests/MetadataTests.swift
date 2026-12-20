@@ -1,7 +1,9 @@
 import Foundation
 import ImageIO
 import XCTest
-@testable import Riff
+@testable import AudioSupport
+@testable import RiffData
+@testable import RiffDomain
 
 final class MetadataTests: XCTestCase {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("RiffTags-\(UUID().uuidString)")

@@ -1,0 +1,38 @@
+import AppState
+import CollectionFeature
+import MusicUI
+import RiffDomain
+import SwiftUI
+
+package struct SearchView: View {
+    package init() {}
+
+    @Environment(Store.self) private var store
+    @State private var model = SearchViewModel()
+
+    package var body: some View {
+        let catalog = store.catalog
+        let query = store.query
+        CollectionView(results: model.results, revision: model.revision, loading: model.loading) {
+            Text(query.isEmpty ? "Поиск по медиатеке" : "Результаты поиска")
+                .font(.system(size: 28, weight: .bold)).padding(.horizontal, 20).padding(.top, 24)
+            searchMatches
+        }
+        .task(id: query + catalog.revision.uuidString) {
+            await model.search(query, catalog: catalog)
+        }
+    }
+
+    @ViewBuilder private var searchMatches: some View {
+        let links = store.catalog.searchLinks(store.query)
+        if !links.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(links) { p in
+                        QuickLink(page: p).frame(width: 175).help(p.kind)
+                    }
+                }
+            }.scrollIndicators(.hidden).padding(.horizontal, 20).padding(.top, 16)
+        }
+    }
+}

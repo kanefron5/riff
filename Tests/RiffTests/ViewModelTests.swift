@@ -1,0 +1,67 @@
+import Foundation
+import RiffDomain
+import XCTest
+@testable import CollectionFeature
+@testable import HistoryFeature
+@testable import SearchFeature
+@testable import SettingsFeature
+
+final class ViewModelTests: XCTestCase {
+    private let track = Track(id: "1", sourceID: "s", path: "song", title: "Song", artist: "Band",
+                              album: "Record", albumArtist: "", genre: "Jazz", year: 2020, disc: 1,
+                              number: 1, duration: 80, artwork: nil, added: .distantPast, liked: nil)
+
+    func testCollectionFilterInvalidatesCachedRows() {
+        let model = CollectionViewModel()
+        let catalog = Catalog([track])
+        func displayed() -> [Track] {
+            model.content(page: .tracks, catalog: catalog, history: [], historyRevision: catalog.revision,
+                          search: [], revision: catalog.revision).2.shown
+        }
+        XCTAssertEqual(displayed(), [track])
+        model.genre = "Rock"
+        XCTAssertTrue(displayed().isEmpty)
+        model.genre = nil
+        model.filter = "band"
+        XCTAssertEqual(displayed(), [track])
+    }
+
+    func testHistoryRangeMovesAtMidnight() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let event = Listen(id: "a", trackID: track.id, started: Date(timeIntervalSince1970: 0),
+                           seconds: 30, repeated: false)
+        let model = HistoryViewModel()
+        let catalog = Catalog([track])
+        model.range = 7
+        func count(_ seconds: TimeInterval) -> Int {
+            model.content(history: [event], revision: catalog.revision, catalog: catalog,
+                          now: Date(timeIntervalSince1970: seconds), calendar: calendar).1.history.count
+        }
+        XCTAssertEqual(count(7 * 86400 - 1), 1)
+        XCTAssertEqual(count(7 * 86400), 0)
+    }
+
+    func testClosingSettingsSearchRestoresSections() {
+        let model = SettingsViewModel()
+        model.toggleSearch()
+        model.query = "LRCLIB"
+        XCTAssertEqual(model.sections(sources: []), [.storage])
+        model.closeSearch()
+        XCTAssertFalse(model.searching)
+        XCTAssertEqual(model.sections(sources: []), SettingsSection.allCases)
+    }
+
+    @MainActor func testCancelledSearchPreservesLastResult() async {
+        let model = SearchViewModel()
+        let catalog = Catalog([track])
+        await model.search("Song", catalog: catalog)
+        let revision = model.revision
+        let request = Task { await model.search("missing", catalog: catalog) }
+        request.cancel()
+        await request.value
+        XCTAssertEqual(model.results, [track])
+        XCTAssertEqual(model.revision, revision)
+        XCTAssertFalse(model.loading)
+    }
+}

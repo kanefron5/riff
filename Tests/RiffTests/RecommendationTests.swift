@@ -1,7 +1,9 @@
-import Accelerate
 import AVFAudio
+import Accelerate
 import XCTest
-@testable import Riff
+@testable import AppState
+@testable import RiffData
+@testable import RiffDomain
 
 final class RecommendationTests: XCTestCase {
     private func song(_ id: String) -> Track {

@@ -1,0 +1,296 @@
+import Foundation
+import RiffDomain
+
+package actor Library: LibraryRepository {
+    package let directory: URL
+    let db: LibrarySQLite
+    var lyricsGeneration = 0
+    private let cache: URL
+    private let reader: LibraryScanner.Reader
+    private var jobs: [String: (id: UUID, task: Task<LibraryScanner.Batch, Error>)] = [:]
+
+    package init(directory: URL) throws {
+        try self.init(directory: directory) { try await Metadata.read($0, cache: $1, sidecar: $2) }
+    }
+
+    init(directory: URL, reader: @escaping LibraryScanner.Reader) throws {
+        self.directory = directory
+        self.reader = reader
+        cache = directory.appendingPathComponent("Artwork", isDirectory: true)
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        db = try LibrarySQLite(url: directory.appendingPathComponent("Library.sqlite"))
+        try db.createSchema()
+    }
+
+    private func sources(includeDisabled: Bool = false) throws -> [Source] {
+        let rows = try db.query("""
+            SELECT id,name,path,volume,relative,automatic,last_scan FROM sources
+            WHERE enabled=1 OR ? ORDER BY rowid
+            """, [.flag(includeDisabled)]) { row in
+            Source(id: row.text(0), name: row.text(1), path: row.text(2), volumeID: row.text(3),
+                   relativePath: row.text(4), automatic: row.flag(5),
+                   lastScan: row.isNull(6) ? nil : row.date(6), online: false)
+        }
+        return try rows.map { stored in
+            var source = stored
+            if let url = LibraryVolumes.resolve(stored) {
+                source.online = true
+                if url.path != stored.path {
+                    source.path = url.path
+                    try db.execute("UPDATE sources SET path=? WHERE id=?", [.text(url.path), .text(source.id)])
+                }
+            }
+            return source
+        }
+    }
+
+    package func refreshSources() throws -> [Source] { try sources() }
+
+    package func add(_ url: URL, automatic: Bool) throws -> Source {
+        var source = try LibraryVolumes.source(at: url, automatic: automatic)
+        let active = try sources()
+        for other in active where other.online && source.path != other.path {
+            let folder = URL(fileURLWithPath: source.path).pathComponents
+            let existing = URL(fileURLWithPath: other.path).pathComponents
+            if folder.starts(with: existing) || existing.starts(with: folder) {
+                throw LibraryError("Эта папка пересекается с добавленной папкой «\(other.name)».")
+            }
+        }
+        if let old = try sources(includeDisabled: true).first(where: {
+            ($0.volumeID == source.volumeID && $0.relativePath == source.relativePath) ||
+            ($0.online && $0.path == source.path)
+        }) {
+            source.id = old.id
+            source.lastScan = old.lastScan
+        }
+        try db.execute("""
+            INSERT INTO sources(id,name,path,volume,relative,automatic,enabled) VALUES(?,?,?,?,?,?,1)
+            ON CONFLICT(id) DO UPDATE SET enabled=1,automatic=excluded.automatic,path=excluded.path,
+                name=excluded.name,volume=excluded.volume,relative=excluded.relative
+            """, [.text(source.id), .text(source.name), .text(source.path), .text(source.volumeID),
+                  .text(source.relativePath), .flag(automatic)])
+        return source
+    }
+
+    package func setAutomatic(_ id: String, _ enabled: Bool) throws {
+        try db.execute("UPDATE sources SET automatic=? WHERE id=?", [.flag(enabled), .text(id)])
+    }
+
+    package func removeSource(_ id: String) throws {
+        // Keep track identities, playlist positions, likes and listening history if
+        // this folder is added again. Audio files are never modified.
+        try db.execute("UPDATE sources SET enabled=0 WHERE id=?", [.text(id)])
+        jobs.removeValue(forKey: id)?.task.cancel()
+    }
+
+    package func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int {
+        guard jobs[id] == nil else { throw LibraryError("Папка уже сканируется.") }
+        guard let source = try sources().first(where: { $0.id == id }), source.online else {
+            throw LibraryScanner.interrupted
+        }
+        let previous = try db.query("""
+            SELECT id,path,identity,signature,artwork,visible FROM tracks WHERE source_id=?
+            """, [.text(id)]) { row in
+            LibraryScanner.Previous(id: row.text(0), path: row.text(1), identity: row.text(2), signature: row.text(3),
+                                    artwork: row.string(4), visible: row.flag(5))
+        }
+        let token = UUID()
+        let task = Task.detached(priority: .utility) { [cache, reader] in
+            try await LibraryScanner.run(source: source, previous: previous, cache: cache,
+                                         reader: reader, progress: progress)
+        }
+        jobs[id] = (token, task)
+        defer { if jobs[id]?.id == token { jobs[id] = nil } }
+        let batch = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: { task.cancel() }
+        guard jobs[id]?.id == token else { throw CancellationError() }
+        try batch.validate(source)
+        let date = Date()
+        try db.transaction {
+            for change in batch.changes {
+                try Task.checkCancellation()
+                let item = change.item
+                let tags = change.tags
+                try db.execute("""
+                    INSERT INTO tracks(id,source_id,path,identity,signature,title,artist,album,album_artist,
+                                       genre,year,disc,number,duration,artwork,added,visible)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
+                    ON CONFLICT(id) DO UPDATE SET path=excluded.path,identity=excluded.identity,
+                        signature=excluded.signature,title=excluded.title,artist=excluded.artist,album=excluded.album,
+                        album_artist=excluded.album_artist,genre=excluded.genre,year=excluded.year,disc=excluded.disc,
+                        number=excluded.number,duration=excluded.duration,artwork=excluded.artwork,visible=1
+                    """, [.text(change.id), .text(id), .text(item.path), .text(item.identity), .text(item.signature),
+                          .text(tags.title), .text(tags.artist), .text(tags.album), .text(tags.albumArtist),
+                          .text(tags.genre), .integer(Int64(tags.year)), .integer(Int64(tags.disc)),
+                          .integer(Int64(tags.number)), .real(tags.duration), .string(tags.artwork), .date(date)])
+            }
+            for track in batch.restored {
+                try db.execute("UPDATE tracks SET visible=1 WHERE id=?", [.text(track)])
+            }
+            for track in batch.missing {
+                try db.execute("UPDATE tracks SET visible=0 WHERE id=?", [.text(track)])
+            }
+            try db.execute("UPDATE sources SET last_scan=? WHERE id=?", [.date(date), .text(id)])
+            // Also covers an eject during a large transaction. Throwing here rolls it all back.
+            try batch.validate(source)
+        }
+        return batch.errors
+    }
+
+    package func snapshot() throws -> Snapshot {
+        let folders = try sources()
+        let tracks = try db.query("""
+            SELECT id,source_id,path,title,artist,album,album_artist,genre,year,disc,number,duration,
+                   artwork,added,liked FROM current_tracks ORDER BY added DESC,path
+            """) { row in
+            Track(id: row.text(0), sourceID: row.text(1), path: row.text(2), title: row.text(3),
+                  artist: row.text(4), album: row.text(5), albumArtist: row.text(6), genre: row.text(7),
+                  year: Int(row.integer(8)), disc: Int(row.integer(9)), number: Int(row.integer(10)),
+                  duration: row.real(11), artwork: row.string(12), added: row.date(13),
+                  liked: row.isNull(14) ? nil : row.date(14))
+        }
+        var entries: [String: [String]] = [:]
+        _ = try db.query("""
+            SELECT p.playlist_id,p.track_id FROM playlist_items p
+            JOIN current_tracks t ON t.id=p.track_id ORDER BY p.playlist_id,p.position
+            """) { row in
+            entries[row.text(0), default: []].append(row.text(1))
+        }
+        let playlists = try db.query("SELECT id,name FROM playlists ORDER BY rowid DESC") { row in
+            Playlist(id: row.text(0), name: row.text(1), trackIDs: entries[row.text(0)] ?? [])
+        }
+        let listens = try db.query("""
+            SELECT id,track_id,started,seconds,repeated,manual,skipped FROM listens ORDER BY started DESC,rowid DESC
+            """) { row in
+            Listen(id: row.text(0), trackID: row.text(1), started: row.date(2), seconds: row.real(3), repeated: row.flag(4), manual: row.flag(5), skipped: row.flag(6))
+        }
+        return Snapshot(sources: folders, tracks: tracks, playlists: playlists, listens: listens)
+    }
+
+    package func like(_ trackID: String, _ liked: Bool) throws {
+        try db.execute("UPDATE tracks SET liked=? WHERE id=?", [liked ? .date(Date()) : .null, .text(trackID)])
+    }
+
+    private func playlistName(_ input: String) throws -> String {
+        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw LibraryError("Введите название плейлиста.") }
+        return name
+    }
+
+    package func createPlaylist(_ name: String) throws -> String {
+        let id = UUID().uuidString
+        try db.execute("INSERT INTO playlists(id,name) VALUES(?,?)", [.text(id), .text(try playlistName(name))])
+        return id
+    }
+
+    package func renamePlaylist(_ id: String, _ name: String) throws {
+        try db.execute("UPDATE playlists SET name=? WHERE id=?", [.text(try playlistName(name)), .text(id)])
+    }
+
+    package func deletePlaylist(_ id: String) throws {
+        try db.execute("DELETE FROM playlists WHERE id=?", [.text(id)])
+    }
+
+    package func setTracks(_ playlistID: String, _ trackIDs: [String]) throws {
+        try db.transaction {
+            // Hidden members were absent from the editable list. Preserve their
+            // original slots when editing a playlist with a removed source.
+            let hidden = try db.query("""
+                SELECT position,track_id FROM playlist_items p WHERE playlist_id=?
+                AND NOT EXISTS (SELECT 1 FROM current_tracks WHERE id=p.track_id) ORDER BY position
+                """, [.text(playlistID)]) { (Int($0.integer(0)), $0.text(1)) }
+            var seen = Set<String>()
+            var ids = trackIDs.filter { seen.insert($0).inserted }
+            for (position, id) in hidden where seen.insert(id).inserted {
+                ids.insert(id, at: min(position, ids.count))
+            }
+            try db.execute("DELETE FROM playlist_items WHERE playlist_id=?", [.text(playlistID)])
+            for (position, id) in ids.enumerated() {
+                try db.execute("INSERT INTO playlist_items(playlist_id,position,track_id) VALUES(?,?,?)",
+                               [.text(playlistID), .integer(Int64(position)), .text(id)])
+            }
+        }
+    }
+
+    package func deleteListens(_ ids: Set<String>) throws {
+        try db.transaction {
+            for id in ids {
+                try db.execute("DELETE FROM listens WHERE id = ?", [.text(id)])
+            }
+        }
+    }
+
+    package func record(_ listen: Listen) throws {
+        guard listen.seconds.isFinite, listen.seconds > 0 else { return }
+        // Progress and final callbacks may arrive out of order.
+        try db.execute("""
+            INSERT INTO listens(id,track_id,started,seconds,repeated,manual,skipped) VALUES(?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET seconds=max(seconds,excluded.seconds), repeated=max(repeated,excluded.repeated),
+            manual=max(manual,excluded.manual), skipped=max(skipped,excluded.skipped)
+            """, [.text(listen.id), .text(listen.trackID), .date(listen.started), .real(listen.seconds), .flag(listen.repeated),
+                  .flag(listen.manual), .flag(listen.skipped)])
+    }
+}
+
+private extension LibrarySQLite {
+    func createSchema() throws {
+        let version = try query("PRAGMA user_version") { $0.integer(0) }.first
+        if version == 1 || version == 2 {
+            // Additive extension. Older Riff versions require user_version=1 and
+            // write explicit column lists. Defaults keep those writes valid.
+            try transaction {
+                try createLyricsTables()
+                let present = try query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'") {
+                    $0.integer(0)
+                }
+                guard present.isEmpty else { return }
+                try execute("ALTER TABLE listens ADD COLUMN manual INTEGER NOT NULL DEFAULT 0")
+                try execute("ALTER TABLE listens ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0")
+                try execute("""
+                    CREATE TABLE embeddings(
+                        track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+                        version TEXT NOT NULL, stamp TEXT NOT NULL, vector BLOB NOT NULL)
+                    """)
+            }
+            return
+        }
+        guard version == 0 else { throw LibraryError("Для этой медиатеки нужна более новая версия Riff.") }
+        try transaction {
+            try execute("""
+                CREATE TABLE sources(
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, volume TEXT NOT NULL,
+                    relative TEXT NOT NULL, automatic INTEGER NOT NULL, last_scan REAL, enabled INTEGER NOT NULL,
+                    UNIQUE(volume,relative))
+                """)
+            try execute("""
+                CREATE TABLE tracks(
+                    id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES sources(id),
+                    path TEXT NOT NULL, identity TEXT NOT NULL, signature TEXT NOT NULL,
+                    title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL, album_artist TEXT NOT NULL,
+                    genre TEXT NOT NULL, year INTEGER NOT NULL, disc INTEGER NOT NULL, number INTEGER NOT NULL,
+                    duration REAL NOT NULL, artwork TEXT, added REAL NOT NULL, liked REAL, visible INTEGER NOT NULL,
+                    UNIQUE(source_id,path))
+                """)
+            try execute("""
+                CREATE VIEW current_tracks AS
+                SELECT t.* FROM tracks t JOIN sources s ON t.source_id=s.id WHERE t.visible=1 AND s.enabled=1
+                """)
+            try execute("CREATE TABLE playlists(id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+            try execute("""
+                CREATE TABLE playlist_items(
+                    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+                    position INTEGER NOT NULL, track_id TEXT NOT NULL REFERENCES tracks(id),
+                    PRIMARY KEY(playlist_id,position), UNIQUE(playlist_id,track_id))
+                """)
+            try execute("""
+                CREATE TABLE listens(
+                    id TEXT PRIMARY KEY, track_id TEXT NOT NULL REFERENCES tracks(id),
+                    started REAL NOT NULL, seconds REAL NOT NULL, repeated INTEGER NOT NULL)
+                """)
+            try execute("CREATE INDEX listens_by_time ON listens(started)")
+            try execute("PRAGMA user_version=1")
+        }
+        try createSchema()
+    }
+}

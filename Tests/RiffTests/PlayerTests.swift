@@ -1,7 +1,9 @@
 import AVFAudio
 import Foundation
 import XCTest
-@testable import Riff
+@testable import AudioSupport
+@testable import RiffDomain
+@testable import RiffPlayback
 
 final class PlayerTests: XCTestCase {
     private func track(_ id: String) -> Track {

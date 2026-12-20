@@ -1,0 +1,42 @@
+import Foundation
+
+package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioIndexRepository {
+    nonisolated var directory: URL { get }
+    nonisolated func resolve(_ source: Source) -> URL?
+    nonisolated func storageUsage() async -> StorageUsage?
+    func refreshSources() throws -> [Source]
+    func add(_ url: URL, automatic: Bool) throws -> Source
+    func setAutomatic(_ id: String, _ enabled: Bool) throws
+    func removeSource(_ id: String) throws
+    func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int
+    func snapshot() throws -> Snapshot
+    func like(_ trackID: String, _ liked: Bool) throws
+    func deleteListens(_ ids: Set<String>) throws
+    func record(_ listen: Listen) throws
+}
+
+package protocol PlaylistRepository: Actor {
+    func createPlaylist(_ name: String) throws -> String
+    func renamePlaylist(_ id: String, _ name: String) throws
+    func deletePlaylist(_ id: String) throws
+    func setTracks(_ playlistID: String, _ trackIDs: [String]) throws
+}
+
+package protocol LyricsRepository: Actor {
+    func cachedOrRemoteLyrics(for track: Track) async throws -> DownloadedLyrics?
+    nonisolated func embeddedLyrics(at url: URL) async -> String?
+    func clearLyricsCache() throws
+}
+
+package protocol AudioIndexRepository: Actor {
+    func indexProgress() throws -> AudioProgress
+    func resetAudio() throws
+    nonisolated func index(catalog: Catalog, sources: [Source], priorityID: String?,
+                           update: @MainActor (AudioProgress) -> Void) async
+    nonisolated func makeRanker() -> any TrackRanking
+}
+
+package protocol TrackRanking: Actor {
+    func next(_ mode: Mix, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
+              history: [Listen], recent: [Track], discover: Bool) throws -> Track?
+}
