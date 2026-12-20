@@ -21,13 +21,16 @@ private struct InspectorContent: View {
     let panel: Panel
     var body: some View {
         GeometryReader { geo in
-            ScrollView {
-                if let t = player.current {
-                    if panel == .queue { PlaybackQueue(player: player) }
-                    else { NowPlaying(track: t, width: geo.size.width, waiting: player.waiting) }
-                } else {
-                    Text(panel == .queue ? "Очередь пуста" : "Выберите трек").foregroundStyle(Color.muted).padding(.top, 44)
-                        .frame(maxWidth: .infinity)
+            if panel == .queue && player.current != nil {
+                PlaybackQueue(player: player)
+            } else {
+                ScrollView {
+                    if let t = player.current {
+                        NowPlaying(track: t, width: geo.size.width, waiting: player.waiting)
+                    } else {
+                        Text(panel == .queue ? "Очередь пуста" : "Выберите трек").foregroundStyle(Color.muted).padding(.top, 44)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
         }

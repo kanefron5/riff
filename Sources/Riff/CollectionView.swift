@@ -14,15 +14,40 @@ struct CollectionView: View {
     @State private var searchResults = [Track]()
     @State private var searchingNow = false
 
+    private struct Key: Equatable {
+        let catalog: UUID
+        let albumArtistsOnly: Bool
+        let page: Page
+        let history: UUID?
+        let search: UUID
+        let genre: String?
+        let filter: String
+        let sort: TrackSortOrder
+    }
+
+    private struct TableVersion: Equatable {
+        let key: Key
+        let width: CGFloat
+    }
+
+    @State private var searchRevision = UUID()
+    @State private var cache = ListCache<Key, (HistoryStats, CollectionContent)>()
+
     private var playlist: Playlist? {
         store.catalog.playlists.first { $0.id == page.playlistID }
     }
 
     var body: some View {
         let c = store.catalog
-        let stats = page == .replays || page.isArtist ? HistoryStats(store.listens) : HistoryStats([])
-        let items = page == .search ? searchResults : c.playbackItems(page, stats: stats)
-        let content = CollectionContent(items: items, page: page, genre: genre, filter: filter, sort: sort)
+        let key = Key(catalog: c.revision, albumArtistsOnly: c.albumArtistsOnly, page: page,
+                      history: page == .replays || page.isArtist ? store.historyRevision : nil,
+                      search: searchRevision, genre: genre, filter: filter, sort: sort)
+        let (stats, content) = cache.value(for: key) {
+            let stats = HistoryStats(key.history == nil ? [] : store.listens)
+            let items = page == .search ? searchResults : c.playbackItems(page, stats: stats)
+            return (stats, CollectionContent(items: items, page: page, genre: genre, filter: filter, sort: sort))
+        }
+        let items = content.items
         let shown = content.shown
         let genres = content.genres
         let previewCount = content.previewCount
@@ -58,16 +83,17 @@ struct CollectionView: View {
                             TrackHeader(width: width, page: page)
                         }
                         if shown.isEmpty { empty }
-                        // Keep the preview mounted when collapsing from the bottom of a long list.
-                        if collapsible {
-                            VStack(spacing: 0) {
-                                trackRows(shown, indices: 0..<previewCount, width: width, stats: stats)
-                            }
-                        }
-                        if !collapsible || tracksExpanded {
-                            LazyVStack(spacing: 0) {
-                                trackRows(shown, indices: previewCount..<shown.count, width: width, stats: stats)
-                            }
+                        if !shown.isEmpty {
+                            let count = collapsible && !tracksExpanded ? previewCount : shown.count
+                            let list = playlist
+                            ReusableTable(version: TableVersion(key: key, width: width), count: count,
+                                          height: 56, embedded: true) { index in
+                                let track = shown[index]
+                                SongRow(track: track, position: index, width: width, page: page, playlist: list,
+                                        count: stats.perTrack[track.id]?.times ?? 0) {
+                                    store.player.play(shown, at: index)
+                                }.id(track.id)
+                            }.frame(height: CGFloat(count) * 56)
                         }
                         if collapsible {
                             Button(tracksExpanded ? "Свернуть" : "Ещё") {
@@ -101,16 +127,8 @@ struct CollectionView: View {
             searchingNow = true
             if let matches = await c.searchTracks(store.query), !Task.isCancelled {
                 searchResults = matches
+                searchRevision = UUID()
                 searchingNow = false
-            }
-        }
-    }
-
-    private func trackRows(_ tracks: [Track], indices: Range<Int>, width: CGFloat, stats: HistoryStats) -> some View {
-        ForEach(Array(zip(indices, tracks[indices])), id: \.1.id) { index, track in
-            SongRow(track: track, position: index, width: width, page: page, playlist: playlist,
-                    count: stats.perTrack[track.id]?.times ?? 0) {
-                store.player.play(tracks, at: index)
             }
         }
     }

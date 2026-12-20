@@ -11,15 +11,56 @@ struct HistoryView: View {
     }
     @State private var removal: Removal?
 
+    private struct Key: Equatable {
+        let history: UUID
+        let catalog: UUID
+        let range: Int
+        let day: Date
+    }
+
+    private enum Row {
+        case session(HistorySession)
+        case event(Listen)
+    }
+
+    private struct Snapshot {
+        let history: [Listen]
+        let stats: HistoryStats
+        let tracks: [Track]
+        var rows = [Row]()
+        var heights = [CGFloat]()
+        var height: CGFloat = 0
+
+        init(_ history: [Listen], catalog: Catalog) {
+            self.history = history
+            stats = HistoryStats(history)
+            tracks = stats.topIDs.compactMap { catalog.byID[$0] }
+            for session in HistorySession.group(history) {
+                rows.append(.session(session))
+                heights.append(session.events.count > 1 ? 43 : 31)
+                for event in session.events {
+                    rows.append(.event(event))
+                    heights.append(catalog.byID[event.trackID] == nil ? 40 : 57)
+                }
+            }
+            height = heights.reduce(0, +)
+        }
+    }
+
+    @State private var cache = ListCache<Key, Snapshot>()
+
     var events: [Listen] {
         let calendar = Calendar.current
         guard range > 0, let start = calendar.date(byAdding: .day, value: 1 - range, to: calendar.startOfDay(for: Date())) else { return store.listens }
         return store.listens.filter { $0.started >= start }
     }
     var body: some View {
-        let history = events
-        let stats = HistoryStats(history)
-        let tracks = stats.topIDs.compactMap { store.catalog.byID[$0] }
+        let key = Key(history: store.historyRevision, catalog: store.catalog.revision,
+                      range: range, day: Calendar.current.startOfDay(for: Date()))
+        let snapshot = cache.value(for: key) { Snapshot(events, catalog: store.catalog) }
+        let history = snapshot.history
+        let stats = snapshot.stats
+        let tracks = snapshot.tracks
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -59,8 +100,10 @@ struct HistoryView: View {
                         }
                     }
                     Text("Последние прослушивания").font(.system(size: 22, weight: .bold)).padding(.top, 5)
-                    LazyVStack(spacing: 1) {
-                        ForEach(HistorySession.group(history)) { session in
+                    ReusableTable(version: key, count: snapshot.rows.count, height: 57,
+                                  embedded: true, heights: snapshot.heights) { index in
+                        switch snapshot.rows[index] {
+                        case .session(let session):
                             HStack {
                                 Text(session.label).font(.headline)
                                 Spacer()
@@ -68,11 +111,10 @@ struct HistoryView: View {
                                     trash(session.events, label: session.label)
                                 }
                             }.padding(.top, 12).foregroundStyle(Color.muted)
-                            ForEach(session.events) { event in
-                                historyRow(event)
-                            }
+                        case .event(let event):
+                            historyRow(event).id(event.id)
                         }
-                    }
+                    }.frame(height: snapshot.height)
                 } else {
                     VStack(spacing: 14) {
                         Image(systemName: "clock.arrow.circlepath").font(.system(size: 46, weight: .light)).foregroundStyle(Color.muted)

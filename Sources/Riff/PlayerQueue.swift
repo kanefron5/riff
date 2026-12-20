@@ -7,7 +7,10 @@ enum RepeatMode: String, Sendable, Codable {
 /// Original offsets, rather than track IDs, make shuffle reversible even when
 /// the same track occurs more than once, or entries are added or removed.
 struct PlayerQueue {
-    private(set) var tracks: [Track] = []
+    private(set) var revision = UUID()
+    private(set) var tracks: [Track] = [] {
+        didSet { revision = UUID() }
+    }
     private(set) var index = -1
     private(set) var shuffled = false
     private var offsets: [(order: Int, manual: Bool)] = []

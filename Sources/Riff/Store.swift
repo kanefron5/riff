@@ -30,7 +30,10 @@ final class Store {
         }
     }
     var sources: [Source] = []
-    var listens: [Listen] = []
+    private(set) var historyRevision = UUID()
+    var listens: [Listen] = [] {
+        didSet { historyRevision = UUID() }
+    }
     var scans: [String:Int] = [:]
     var report: [String:String] = [:]
     var dialog: Dialog?

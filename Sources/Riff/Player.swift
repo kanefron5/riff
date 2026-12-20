@@ -72,6 +72,7 @@ final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     @Published private var lineup = PlayerQueue()
     var current: Track? { lineup.current }
+    var queueRevision: UUID { lineup.revision }
     var queue: [Track] { lineup.tracks }
     var index: Int { lineup.index }
     var shuffled: Bool { lineup.shuffled }

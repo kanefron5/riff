@@ -1,8 +1,18 @@
 import RiffUI
 import SwiftUI
 
+struct SidebarKey: Equatable {
+    let revision: UUID
+    let albumArtistsOnly: Bool
+    let filter: Page?
+    let query: String
+    let sortByName: Bool
+    let hasHistory: Bool
+}
+
 struct Sidebar: View {
     @Environment(Store.self) var store
+    @State private var cache = ListCache<SidebarKey, [Page]>()
     let compact: Bool
     @State private var filter: Page? = nil
     @State private var sortByName = false
@@ -13,8 +23,14 @@ struct Sidebar: View {
     @State private var toEnd = false
 
     var body: some View {
-        let pages = store.catalog.sidebarPages(filter: filter, query: searching ? query : "",
-                                               sortByName: sortByName, hasHistory: !store.listens.isEmpty)
+        let catalog = store.catalog
+        let key = SidebarKey(revision: catalog.revision, albumArtistsOnly: catalog.albumArtistsOnly,
+                             filter: filter, query: searching ? query : "", sortByName: sortByName,
+                             hasHistory: !store.listens.isEmpty)
+        let pages = cache.value(for: key) {
+            catalog.sidebarPages(filter: key.filter, query: key.query, sortByName: key.sortByName,
+                                 hasHistory: key.hasHistory)
+        }
         VStack(spacing: 0) {
             if compact {
                 Glyph("sidebar.left", "Развернуть медиатеку", size: 20, side: 48) {
@@ -42,29 +58,35 @@ struct Sidebar: View {
                 filters
                 searchAndSort
             }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(pages) { page in
-                        SidebarEntry(page: page, compact: compact)
-                    }
-                    if !compact && store.catalog.tracks.isEmpty && query.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(store.sources.isEmpty ? "Музыка с диска" : "Папки с музыкой").font(.system(size: 15, weight: .bold))
-                            Text(store.sources.isEmpty ? "Добавьте папку на Mac или USB-диске." : "Проверьте подключение и статус сканирования.")
-                                .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
-                            Button {
-                                if store.sources.isEmpty { store.pickFolder() } else { store.go(.settings) }
-                            } label: {
-                                Text(store.sources.isEmpty ? "Добавить папку" : "Открыть папки")
-                                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
-                                    .padding(.horizontal, 15).frame(height: 33).background(.white, in: Capsule())
-                            }.padding(.top, 4)
-                        }.padding(RiffLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.riffSurface, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius)).padding(.top, 14)
-                    } else if pages.isEmpty && !compact {
-                        Text("Ничего не найдено").foregroundStyle(Color.muted).padding(.vertical, 16)
-                    }
-                }.padding(.horizontal, 8).padding(.bottom, 12)
+            if pages.isEmpty || (!compact && catalog.tracks.isEmpty && query.isEmpty) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(pages) { page in
+                            SidebarEntry(page: page, compact: compact)
+                        }
+                        if !compact && store.catalog.tracks.isEmpty && query.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(store.sources.isEmpty ? "Музыка с диска" : "Папки с музыкой").font(.system(size: 15, weight: .bold))
+                                Text(store.sources.isEmpty ? "Добавьте папку на Mac или USB-диске." : "Проверьте подключение и статус сканирования.")
+                                    .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                                Button {
+                                    if store.sources.isEmpty { store.pickFolder() } else { store.go(.settings) }
+                                } label: {
+                                    Text(store.sources.isEmpty ? "Добавить папку" : "Открыть папки")
+                                        .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
+                                        .padding(.horizontal, 15).frame(height: 33).background(.white, in: Capsule())
+                                }.padding(.top, 4)
+                            }.padding(RiffLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.riffSurface, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius)).padding(.top, 14)
+                        } else if pages.isEmpty && !compact {
+                            Text("Ничего не найдено").foregroundStyle(Color.muted).padding(.vertical, 16)
+                        }
+                    }.padding(.horizontal, 8).padding(.bottom, 12)
+                }
+            } else {
+                ReusableTable(version: key, count: pages.count, height: compact ? 56 : 64, bottomInset: 12) { index in
+                    SidebarEntry(page: pages[index], compact: compact).id(pages[index]).padding(.horizontal, 8)
+                }
             }
         }.frame(maxHeight: .infinity).onHover { hovering = $0 }
     }
