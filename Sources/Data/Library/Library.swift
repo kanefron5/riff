@@ -241,6 +241,11 @@ private extension LibrarySQLite {
             // write explicit column lists. Defaults keep those writes valid.
             try transaction {
                 try createLyricsTables()
+                try execute("""
+                    CREATE TABLE IF NOT EXISTS loudness(
+                        track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+                        stamp TEXT NOT NULL, gain REAL NOT NULL) WITHOUT ROWID
+                    """)
                 let present = try query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'") {
                     $0.integer(0)
                 }

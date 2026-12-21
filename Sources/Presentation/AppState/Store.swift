@@ -72,12 +72,21 @@ package final class Store {
         try await library.profileVectors(ids: ids)
     }
 
+    @ObservationIgnored var loudnessTask: Task<Void, Never>?
+    package var loudnessStatus = ""
+    package var normalization = UserDefaults.standard.bool(forKey: "player.normalize") {
+        didSet {
+            UserDefaults.standard.set(normalization, forKey: "player.normalize")
+            refreshLoudness()
+        }
+    }
+
     package var progress = AudioProgress()
     package var resetting = false
     @ObservationIgnored private var ranker: any TrackRanking
     @ObservationIgnored private var audioTask: Task<Void,Never>?
     @ObservationIgnored private var audioRevision = 0
-    @ObservationIgnored private var closing = false
+    @ObservationIgnored var closing = false
     let scanning = ScanState()
     let writes = LibraryState()
     @ObservationIgnored private var toastTask: Task<Void,Never>?
@@ -123,6 +132,8 @@ package final class Store {
 
     package func shutdown() async {
         closing = true
+        loudnessTask?.cancel()
+        await loudnessTask?.value
         audioTask?.cancel()
         stopMonitoring()
         player.shutdown()

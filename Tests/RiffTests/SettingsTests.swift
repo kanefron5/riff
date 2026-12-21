@@ -42,6 +42,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(matches("индекс"), [.recommendations])
         XCTAssertEqual(matches("место на диске"), [.storage])
         XCTAssertEqual(matches("плавный переход"), [.playback])
+        XCTAssertEqual(matches("выравнивание громкости"), [.playback])
         XCTAssertEqual(matches("концерты usb"), [.library])
         XCTAssertTrue(matches("несуществующий параметр").isEmpty)
     }

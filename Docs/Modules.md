@@ -187,6 +187,8 @@ flowchart LR
     QueueFeature --> RiffDomain
     QueueFeature --> RiffPlayback
     QueueFeature --> RiffUI
+    CrossfadeSettingsFeature --> AppState
+    CrossfadeSettingsFeature --> SettingsUI
     CrossfadeSettingsFeature --> RiffPlayback
     CrossfadeSettingsFeature --> RiffUI
     DeveloperSettingsFeature --> AppState

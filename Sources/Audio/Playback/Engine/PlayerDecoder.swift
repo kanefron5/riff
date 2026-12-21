@@ -6,10 +6,12 @@ import Foundation
 /// obsolete loading task completes after the user has selected another track.
 final class PlayerAudio: @unchecked Sendable {
     let player: AVAudioPlayer
+    let preamp: Double
     private let temporaryURL: URL?
     var converted: Bool { temporaryURL != nil }
 
-    fileprivate init(url: URL, temporary: Bool = false) throws {
+    fileprivate init(url: URL, temporary: Bool = false, preamp: Double = 1) throws {
+        self.preamp = preamp
         player = try AVAudioPlayer(contentsOf: url)
         guard player.duration.isFinite, player.duration > 0 else { throw PlayerDecoder.Failure.unreadable }
         temporaryURL = temporary ? url : nil
@@ -42,7 +44,16 @@ final class PlayerDecoder: @unchecked Sendable {
 
     // Only called on a background worker. The AVAudioPlayer is handed off to
     // the main actor once, before playback, delegate or timer setup.
-    func open(_ url: URL, convert: Bool = false) throws -> PlayerAudio {
+    func open(_ url: URL, convert: Bool = false, gain: Double = 1) throws -> PlayerAudio {
+        // AVAudioPlayer only attenuates. Apply positive gain during lossless PCM preparation.
+        if gain > 1 {
+            do { return try decode(url, convert: true, preamp: gain) }
+            catch { try checkCancellation() }
+        }
+        return try decode(url, convert: convert, preamp: 1)
+    }
+
+    private func decode(_ url: URL, convert: Bool, preamp: Double) throws -> PlayerAudio {
         try checkCancellation()
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing }
         if !convert, let file = try? PlayerAudio(url: url) { return file }
@@ -60,7 +71,7 @@ final class PlayerDecoder: @unchecked Sendable {
             ffmpeg.arguments = [
                 "-nostdin", "-v", "error", "-n", "-protocol_whitelist", "file",
                 "-i", url.path, "-map", "0:a:0", "-map_metadata", "-1",
-                "-vn", "-sn", "-dn", "-c:a", "pcm_s24le", "-f", "caf", output.path
+                "-vn", "-sn", "-dn", "-af", "volume=\(preamp):precision=double", "-c:a", "pcm_s24le", "-f", "caf", output.path
             ]
             try lock.withLock {
                 if cancelled { throw CancellationError() }
@@ -71,7 +82,7 @@ final class PlayerDecoder: @unchecked Sendable {
             lock.withLock { process = nil }
             try checkCancellation()
             guard ffmpeg.terminationStatus == 0 else { throw Failure.unreadable }
-            return try PlayerAudio(url: output, temporary: true)
+            return try PlayerAudio(url: output, temporary: true, preamp: preamp)
         } catch {
             try? FileManager.default.removeItem(at: output)
             throw error

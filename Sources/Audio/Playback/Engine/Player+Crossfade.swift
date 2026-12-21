@@ -13,7 +13,7 @@ extension Player {
     final class Fade {
         fileprivate var preparation: Task<Void, Never>?
         fileprivate var preloader: PlayerDecoder?
-        fileprivate var incoming: Incoming?
+        var incoming: Incoming?
         fileprivate var overlap = 0.0
     }
 
@@ -43,10 +43,16 @@ extension Player {
         updateVolumes()
     }
 
-    func updateVolumes() {
+    func updateVolumes(ramp: TimeInterval = 0) {
         let fraction = fade.overlap > 0 ? min(1, max(0, 1 - (duration - elapsed) / fade.overlap)) : 0
-        audio?.player.volume = Float(volume * (1 - fraction))
-        fade.incoming?.file.player.volume = Float(volume * fraction)
+        if let audio {
+            let level = min(1, volume * gain(current) / audio.preamp)
+            audio.player.setVolume(Float(level * (1 - fraction)), fadeDuration: ramp)
+        }
+        if let incoming = fade.incoming {
+            let level = min(1, volume * gain(incoming.track) / incoming.file.preamp)
+            incoming.file.player.volume = Float(level * fraction)
+        }
     }
 
     var tickInterval: UInt64 {
@@ -77,8 +83,9 @@ extension Player {
                     candidate = await suggest(mode, recommendations.recent)
                 }
                 guard !Task.isCancelled, let track = candidate, let url = resolve(track) else { return }
+                let boost = gain(track)
                 let file = await Task.detached(priority: .userInitiated) {
-                    try? worker.open(url)
+                    try? worker.open(url, gain: boost)
                 }.value
                 guard !Task.isCancelled, let file else { return }
                 fade.incoming = Incoming(track: track, url: url, file: file, target: target)

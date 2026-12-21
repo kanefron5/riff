@@ -49,6 +49,7 @@ extension Store {
                 }
                 sources = found
                 refreshAudio()
+                refreshLoudness()
                 player.refreshAvailability()
             } else if player.waiting {
                 player.refreshAvailability()

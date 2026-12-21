@@ -1,3 +1,5 @@
+import AppState
+import SettingsUI
 import RiffPlayback
 import RiffUI
 import SwiftUI
@@ -9,7 +11,17 @@ package struct CrossfadeSettings: View {
 
     @ObservedObject var player: Player
 
+    @Environment(Store.self) private var store
+
     package var body: some View {
+        @Bindable var settings = store
+        SettingRow(title: "Выравнивание громкости",
+                   detail: "Riff анализирует треки в фоне и подбирает громкость для каждого. Исходные файлы сохраняются без изменений.") {
+            Toggle("Выравнивание громкости", isOn: $settings.normalization).handCursor()
+        }
+        if store.normalization && !store.loudnessStatus.isEmpty {
+            Text(store.loudnessStatus).font(.riffBody).foregroundStyle(Color.muted).monospacedDigit()
+        }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Плавный переход между треками")

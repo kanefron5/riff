@@ -77,6 +77,7 @@ extension Store {
             writes.loadedHistory = true
             player.restore(catalog: catalog.byID, history: listens, recommendations: recommendations)
         }
+        if index || changed { refreshLoudness() }
         updateWeights()
         player.refreshAvailability()
     }

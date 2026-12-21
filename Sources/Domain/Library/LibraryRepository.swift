@@ -9,6 +9,8 @@ package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioI
     func setAutomatic(_ id: String, _ enabled: Bool) throws
     func removeSource(_ id: String) throws
     func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int
+    func loudnessEntries() throws -> [LoudnessEntry]
+    func measureLoudness(_ entry: LoudnessEntry, at url: URL) async throws -> Double?
     func snapshot() throws -> Snapshot
     func like(_ trackID: String, _ liked: Bool) throws
     func deleteListens(_ ids: Set<String>) throws
@@ -41,4 +43,16 @@ package protocol AudioIndexRepository: Actor {
 package protocol TrackRanking: Actor {
     func ranked(_ mode: Mix, limit: Int, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
               history: [Listen], recent: [Track], discover: Bool) throws -> [Track]
+}
+
+package struct LoudnessEntry: Sendable {
+    package let id: String
+    package let stamp: String
+    package let gain: Double?
+
+    package init(id: String, stamp: String, gain: Double?) {
+        self.id = id
+        self.stamp = stamp
+        self.gain = gain
+    }
 }

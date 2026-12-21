@@ -407,3 +407,50 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(retry?.text, hit?.text)
     }
 }
+
+extension LibraryTests {
+    func testLoudnessTargetAndPeakLimit() throws {
+        func gain(_ integrated: Double, _ peak: Double) throws -> Double {
+            try XCTUnwrap(LoudnessScan.gain(from: "Integrated loudness: I: \(integrated) LUFS True peak: Peak: \(peak) dBFS"))
+        }
+        XCTAssertEqual(try gain(-8, -1), pow(10.0, -0.3), accuracy: 0.0001)
+        XCTAssertEqual(try gain(-20, -12), pow(10.0, 0.3), accuracy: 0.0001)
+        XCTAssertEqual(try gain(-25, -2), pow(10.0, 0.05), accuracy: 0.0001)
+        XCTAssertEqual(try gain(-70, -.infinity), 1)
+        XCTAssertNil(LoudnessScan.gain(from: "invalid"))
+    }
+
+    func testLoudnessPersistenceAndReplacement() async throws {
+        guard let tool = AudioTools.url("ffmpeg") else { throw XCTSkip("FFmpeg") }
+        let db = try Library(directory: data)
+        let source = try await db.add(music, automatic: false)
+        let url = music.appendingPathComponent("tone.wav")
+        func generate(_ seconds: Int) throws {
+            let process = Process()
+            process.executableURL = tool
+            process.arguments = ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=\(seconds)", url.path]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        try generate(1)
+        _ = try await db.scan(source.id) { _ in }
+        let entries = try await db.loudnessEntries()
+        let entry = try XCTUnwrap(entries.first)
+        XCTAssertNil(entry.gain)
+        let measured = try await db.measureLoudness(entry, at: url)
+        let gain = try XCTUnwrap(measured)
+        XCTAssertGreaterThan(gain, 1)
+        let audio = try PlayerDecoder().open(url, gain: gain)
+        XCTAssertEqual(audio.preamp, gain)
+        let saved = try await Library(directory: data).loudnessEntries()
+        XCTAssertEqual(saved.first?.gain, gain)
+        try generate(2)
+        _ = try await db.scan(source.id) { _ in }
+        let stale = try await db.measureLoudness(entry, at: url)
+        XCTAssertNil(stale)
+        let updated = try await db.loudnessEntries()
+        XCTAssertEqual(updated.count, 1)
+        XCTAssertNil(updated.first?.gain)
+    }
+}

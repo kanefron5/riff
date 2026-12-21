@@ -84,7 +84,7 @@ let package = Package(
         .target(name: "QueueFeature", dependencies: ["MusicUI", "RiffDomain", "RiffPlayback", "RiffUI"], path: "Sources/Feature/Player/Queue"),
 
         // Feature / Settings
-        .target(name: "CrossfadeSettingsFeature", dependencies: ["RiffPlayback", "RiffUI"], path: "Sources/Feature/Settings/Crossfade"),
+        .target(name: "CrossfadeSettingsFeature", dependencies: ["AppState", "RiffPlayback", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Crossfade"),
         .target(name: "DeveloperSettingsFeature", dependencies: ["AppState", "MusicUI", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Developer"),
         .target(name: "LibrarySettingsFeature", dependencies: ["AppState", "RiffDomain", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Library"),
         .target(name: "RecommendationSettingsFeature", dependencies: ["AppState", "RiffDomain", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Recommendation"),

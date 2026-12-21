@@ -6,6 +6,17 @@ import RiffDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    package var gains: [String: Double] = [:]
+    package func refreshGain(for id: String? = nil) {
+        if id == nil || id == current?.id || id == fade.incoming?.track.id {
+            updateVolumes(ramp: playing && overlap == 0 ? 0.4 : 0)
+        }
+    }
+
+    func gain(_ track: Track?) -> Double {
+        track.flatMap { gains[$0.id] } ?? 1
+    }
+
     package var resolve: (Track) -> URL? = { _ in nil }
     package var artworkURL: (Track) -> URL? = { _ in nil }
     package var suggest: (Mix, [Track]) async -> Track? = { _,_ in nil }
@@ -349,7 +360,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private func load(_ url: URL, convert: Bool = false) {
         loading = true
-        output.load(url, convert: convert) { [weak self] result in
+        output.load(url, convert: convert, gain: gain(current)) { [weak self] result in
             guard let self else { return }
             self.loading = false
             guard let track = self.current, let resolved = self.resolve(track) else {
