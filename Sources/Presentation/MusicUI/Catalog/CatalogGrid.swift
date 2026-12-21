@@ -99,10 +99,10 @@ private struct CatalogCarousel<Content: View>: View {
         } action: { _, value in
             bounds = value
         }
-        .overlay(alignment: .leading) {
+        .overlay(alignment: .topLeading) {
             if hovering && bounds.offset > 1 { arrow(forward: false) }
         }
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .topTrailing) {
             if hovering && bounds.offset < bounds.end - 1 { arrow(forward: true) }
         }
         .onHover { hovering = $0 }
@@ -114,6 +114,10 @@ private struct CatalogCarousel<Content: View>: View {
             withAnimation(.easeOut(duration: 0.22)) {
                 position.scrollTo(x: min(bounds.end, max(0, index * step)))
             }
-        }.background(Color.raised, in: Circle()).shadow(radius: 5)
+        }
+        .background(Color.raised, in: Circle())
+        .shadow(radius: 5)
+        .padding(.horizontal, 12)
+        .frame(height: step)
     }
 }
