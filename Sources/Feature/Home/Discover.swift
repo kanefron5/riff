@@ -26,13 +26,11 @@ package struct Discover: View {
                     }
                     shortcuts(columns: cols, width: geo.size.width - 2 * inset)
                     if let first = catalog.tracks.first {
-                        FeaturedAlbum(track: first, width: geo.size.width - 2*inset).padding(.top, 32)
-                        if !catalog.albums.isEmpty {
-                            section("Недавно добавленные альбомы", page: .albums)
-                            CatalogGrid(pages: catalog.albumKeys.prefix(5).map { Page.album($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                        TimelineView(.everyMinute) { clock in
+                            HomeAlbums(first: first, width: geo.size.width - 2 * inset, now: clock.date)
                         }
                         if !catalog.artists.isEmpty {
-                            section("Исполнители", page: .artists)
+                            HomeHeading("Исполнители", page: .artists)
                             CatalogGrid(pages: catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, singleRow: true)
                         }
                     } else {
@@ -75,10 +73,26 @@ package struct Discover: View {
             }
         }.onPreferenceChange(ShortcutTintKey.self) { tint = $0 }
     }
+}
 
-    private func section(_ title: String, page: Page) -> some View {
-        Button { store.go(page) } label: {
-            Text(title).font(.system(size: 23, weight: .bold)).lineLimit(1)
+struct HomeHeading: View {
+    @Environment(Store.self) private var store
+    let title: String
+    let page: Page?
+
+    init(_ title: String, page: Page? = nil) {
+        self.title = title
+        self.page = page
+    }
+
+    var body: some View {
+        let label = Text(title).font(.system(size: 23, weight: .bold)).lineLimit(1)
+        Group {
+            if let page {
+                Button { store.go(page) } label: { label }
+            } else {
+                label
+            }
         }.padding(.top, 30).padding(.bottom, 10)
     }
 }

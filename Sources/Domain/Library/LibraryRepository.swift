@@ -29,6 +29,7 @@ package protocol LyricsRepository: Actor {
 }
 
 package protocol AudioIndexRepository: Actor {
+    nonisolated func albumVectors() async throws -> [String: [Float]]
     func profileVectors(ids: Set<String>) throws -> [String: [Float]]
     func indexProgress() throws -> AudioProgress
     func resetAudio() throws

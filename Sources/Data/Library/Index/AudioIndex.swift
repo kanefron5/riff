@@ -34,6 +34,11 @@ extension Library {
                   .text(item.id), .text(item.stamp)])
     }
 
+    package nonisolated func albumVectors() async throws -> [String: [Float]] {
+        try Task.checkCancellation()
+        return try LibrarySQLite(url: directory.appendingPathComponent("Library.sqlite")).audioVectors()
+    }
+
     package func profileVectors(ids: Set<String>) throws -> [String: [Float]] {
         var result = [String: [Float]]()
         let sql = "SELECT e.vector \(Self.joinSQL) WHERE t.id=? AND e.vector IS NOT NULL"

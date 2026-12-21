@@ -134,3 +134,38 @@ final class RecommendationTests: XCTestCase {
         XCTAssertTrue(try reader.audioVectors().isEmpty)
     }
 }
+
+extension RecommendationTests {
+    func testHomeAlbumOrderChangesAfter24Hours() {
+        let added = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(AlbumPicks.recentFirst(added: added, now: added.addingTimeInterval(86_399)))
+        XCTAssertFalse(AlbumPicks.recentFirst(added: added, now: added.addingTimeInterval(86_400)))
+    }
+
+    func testHomeAlbumPicksFollowLocalListeningPeriod() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let morning = Date(timeIntervalSince1970: 8 * 3600)
+        let evening = morning.addingTimeInterval(12 * 3600)
+        let history = [
+            Listen(id: "1", trackID: "a", started: morning, seconds: 180, repeated: false),
+            Listen(id: "2", trackID: "c", started: evening, seconds: 180, repeated: false)
+        ]
+        let catalog = Catalog(["a", "c", "d", "e"].map(song))
+        let features: [String: [Float]] = ["a": [1, 0], "c": [0, 1], "d": [1, 0], "e": [0, 1]]
+        func picks(_ date: Date, online: Set<String> = ["local"], excluding: String? = nil) async throws -> AlbumPicks {
+            try await AlbumPicks.rank(catalog: catalog, history: history, vectors: features, online: online,
+                                      now: date.addingTimeInterval(86400), calendar: calendar, excluding: excluding)
+        }
+        let am = try await picks(morning)
+        let pm = try await picks(evening)
+        let offline = try await picks(morning, online: [])
+        let filtered = try await picks(morning, excluding: song("d").albumKey)
+        let noon = try await picks(morning.addingTimeInterval(6 * 3600))
+        XCTAssertEqual(am.keys.first, song("d").albumKey)
+        XCTAssertEqual(pm.keys.first, song("e").albumKey)
+        XCTAssertTrue(offline.keys.isEmpty)
+        XCTAssertFalse(filtered.keys.contains(song("d").albumKey))
+        XCTAssertFalse(noon.keys.isEmpty)
+    }
+}

@@ -63,6 +63,11 @@ package final class Store {
             refreshAudio()
         }
     }
+    package func albumVectors() async throws -> [String: [Float]] {
+        guard recommendations else { return [:] }
+        return try await library.albumVectors()
+    }
+
     package func profileVectors(ids: Set<String>) async throws -> [String: [Float]] {
         try await library.profileVectors(ids: ids)
     }
