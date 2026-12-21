@@ -31,7 +31,7 @@ package struct Discover: View {
                         }
                         if !catalog.artists.isEmpty {
                             HomeHeading("Исполнители", page: .artists)
-                            CatalogGrid(pages: catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, singleRow: true)
+                            CatalogGrid(pages: catalog.artistNames.prefix(5).map { Page.artist($0) }, width: geo.size.width - inset * 2, layout: .row)
                         }
                     } else {
                         Welcome().padding(.top, 24)

@@ -169,3 +169,23 @@ extension RecommendationTests {
         XCTAssertFalse(noon.keys.isEmpty)
     }
 }
+
+extension RecommendationTests {
+    func testHomeCarouselFillsTenAlbumsWithDistinctArtistsFirst() async throws {
+        let tracks = (0..<13).map { i in
+            var track = song(String(i))
+            track.album = "Album \(i)"
+            track.artist = "Artist \(i % 4)"
+            return track
+        }
+        let vectors = Dictionary(uniqueKeysWithValues: tracks.map { ($0.id, [Float(1), 0]) })
+        let listen = Listen(id: "1", trackID: "0", started: Date(), seconds: 180, repeated: false)
+        let catalog = Catalog(tracks)
+        let result = try await AlbumPicks.rank(catalog: catalog, history: [listen], vectors: vectors,
+                                               online: ["local"], now: Date(), excluding: tracks[0].albumKey)
+        XCTAssertEqual(Set(result.keys).count, 10)
+        XCTAssertEqual(result.keys.count, 10)
+        XCTAssertFalse(result.keys.contains(tracks[0].albumKey))
+        XCTAssertEqual(Set(result.keys.prefix(4).compactMap { catalog.albums[$0]?.first?.creditedArtist }).count, 4)
+    }
+}

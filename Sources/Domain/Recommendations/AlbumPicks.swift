@@ -60,8 +60,16 @@ package struct AlbumPicks {
         }
         albums.sort { $0.score == $1.score ? $0.key < $1.key : $0.score > $1.score }
         var seen = Set<String>()
-        let unique = albums.filter { seen.insert($0.artist.lowercased()).inserted }
-        let keys = unique.prefix(5).map(\.key)
-        return Self(keys: keys)
+        var distinct = [String]()
+        var remaining = [String]()
+        for album in albums {
+            if seen.insert(album.artist.lowercased()).inserted {
+                distinct.append(album.key)
+            } else {
+                remaining.append(album.key)
+            }
+            if distinct.count == 10 { break }
+        }
+        return Self(keys: Array((distinct + remaining).prefix(10)))
     }
 }

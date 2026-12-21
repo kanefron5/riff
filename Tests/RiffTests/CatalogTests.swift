@@ -1,3 +1,4 @@
+import MusicUI
 import Foundation
 import HomeFeature
 import RiffData
@@ -191,5 +192,39 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(durationText(stats.totalSeconds), "1 ч. 1 мин.")
         XCTAssertEqual(trackCount(111), "111 треков")
         XCTAssertEqual(trackCount(121), "121 трек")
+    }
+}
+
+extension CatalogTests {
+    @MainActor
+    func testCarouselScrollsToLastAlbum() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        store.catalog = Catalog((1...10).map { index in
+            var track = song(index, by: "Artist \(index)")
+            track.album = "Album \(index)"
+            return track
+        })
+        func horizontalScroll(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, scroll.documentView?.frame.width ?? 0 > 1000 { return scroll }
+            return view.subviews.lazy.compactMap(horizontalScroll).first
+        }
+        for width: CGFloat in [560, 940] {
+            let root = CatalogGrid(pages: store.catalog.albumKeys.map(Page.album), width: width, layout: .carousel)
+                .environment(store).frame(width: width, height: 300)
+            let host = NSHostingView(rootView: root)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 300),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(horizontalScroll(host))
+            let document = try XCTUnwrap(scroll.documentView)
+            let end = document.frame.width - scroll.contentView.bounds.width
+            XCTAssertGreaterThan(end, 500)
+            document.scroll(NSPoint(x: end, y: 0))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(scroll.contentView.bounds.minX, end, accuracy: 1)
+        }
     }
 }

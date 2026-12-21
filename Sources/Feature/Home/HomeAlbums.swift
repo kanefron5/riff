@@ -29,21 +29,21 @@ struct HomeAlbums: View {
             established: (store.listens.first?.seconds ?? 0) >= 30
         ) : nil
         let featured = first.albumKey
-        let suggested = request == nil ? [] : Array((picks?.keys ?? []).filter {
+        let suggested = request == nil ? [] : (picks?.keys ?? []).filter {
             $0 != featured && store.catalog.albums[$0] != nil
-        }.prefix(5))
+        }
         let recent = store.catalog.albumKeys.lazy.filter { $0 != featured && !suggested.contains($0) }.prefix(5)
         let recentFirst = AlbumPicks.recentFirst(added: first.added, now: now)
         VStack(alignment: .leading, spacing: 0) {
             if recentFirst { spotlight }
             if !suggested.isEmpty {
                 HomeHeading("Музыка для вас")
-                CatalogGrid(pages: suggested.map(Page.album), width: width, singleRow: true)
+                CatalogGrid(pages: suggested.map(Page.album), width: width, layout: .carousel)
             }
             if !recentFirst { spotlight }
             if !recent.isEmpty {
                 HomeHeading("Недавно добавленные альбомы", page: .albums)
-                CatalogGrid(pages: recent.map(Page.album), width: width, singleRow: true)
+                CatalogGrid(pages: recent.map(Page.album), width: width, layout: .row)
             }
         }
         .task(id: request) {
