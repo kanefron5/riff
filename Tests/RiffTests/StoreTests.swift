@@ -107,3 +107,23 @@ extension StoreTests {
         }
     }
 }
+
+extension StoreTests {
+    func testLoudnessConcurrencyRespondsToSystemPressure() {
+        var policy = LoudnessConcurrency()
+        func limit(_ busy: Double? = nil, cpus: Int = 14, thermal: ProcessInfo.ThermalState = .nominal,
+                   lowPower: Bool = false) -> Int {
+            policy.update(cpus: cpus, busy: busy, thermal: thermal, lowPower: lowPower)
+        }
+        XCTAssertEqual(limit(), 3)
+        for expected in 4...10 { XCTAssertEqual(limit(0.35), expected) }
+        XCTAssertEqual(limit(0.2), 10)
+        XCTAssertEqual(limit(0.8), 10)
+        XCTAssertEqual(limit(0.92), 8)
+        XCTAssertEqual(limit(thermal: .fair), 5)
+        XCTAssertEqual(limit(lowPower: true), 3)
+        XCTAssertEqual(limit(thermal: .serious), 1)
+        XCTAssertEqual(limit(0.2, cpus: 2), 1)
+        XCTAssertEqual(limit(0.2), 2)
+    }
+}

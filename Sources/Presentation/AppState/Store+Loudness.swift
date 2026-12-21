@@ -55,7 +55,7 @@ extension Store {
                     } else { failed += 1 }
                 }, progress: { active in
                     let estimate = eta.estimate(workers: active)
-                    loudnessStatus = "Анализ громкости: \(player.gains.count) из \(entries.count) · Осталось \(estimate)"
+                    loudnessStatus = "Анализ громкости: \(player.gains.count) из \(entries.count) · Одновременно: \(active) · Осталось \(estimate)"
                 })
                 try Task.checkCancellation()
                 loudnessStatus = "Проанализировано: \(player.gains.count) из \(entries.count)"
@@ -140,10 +140,13 @@ enum LoudnessPool {
                     progress: (Int) -> Void) async throws {
         try await withThrowingTaskGroup(of: (Job, Double?, Double).self) { group in
             var active = 0
+            var cpu = LoudnessCPU()
+            var concurrency = LoudnessConcurrency()
+            let system = ProcessInfo.processInfo
             while true {
                 try Task.checkCancellation()
-                let thermal = thermalState()
-                let limit = thermal == .serious || thermal == .critical ? 1 : 3
+                let limit = concurrency.update(cpus: system.activeProcessorCount, busy: cpu.sample(),
+                                               thermal: thermalState(), lowPower: system.isLowPowerModeEnabled)
                 while active < limit, let job = next() {
                     try Task.checkCancellation()
                     group.addTask(priority: .background) {
