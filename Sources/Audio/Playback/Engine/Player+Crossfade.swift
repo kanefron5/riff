@@ -48,7 +48,7 @@ extension Player {
         let normalized = normalizationEnabled
         let master = volume
         func level(_ file: PlayerAudio) -> Double {
-            min(1, master * (normalized ? file.gain : 1) / file.preamp)
+            master * file.effectiveGain(volume: master, enabled: normalized) / file.preamp
         }
         if let audio {
             audio.player.setVolume(Float(level(audio) * (1 - fraction)), fadeDuration: ramp)

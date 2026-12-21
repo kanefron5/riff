@@ -27,6 +27,24 @@ package struct PlaybackBar: View {
         .onChange(of: player.willResume, initial: true) { _, value in store.isPlaying = value }
     }
 
+    private var gainIndicator: some View {
+        switch player.normalizationState {
+        case .disabled:
+            return GainIndicator(symbol: "power", text: "Выкл.", detail: "Выравнивание громкости выключено")
+        case .idle:
+            return GainIndicator(symbol: "waveform", text: "Нет трека", detail: "Нет загруженного трека")
+        case .unmeasured:
+            return GainIndicator(symbol: "clock", text: "Без анализа",
+                                 detail: "При загрузке трека результат анализа ещё не был доступен")
+        case .applied(let db):
+            let value = abs(db) < 0.05 ? 0 : db
+            let text = value == 0 ? "0 дБ" : String(format: "%+.1f дБ", locale: Locale(identifier: "ru_RU"), value)
+            let symbol = value == 0 ? "equal" : (value > 0 ? "arrow.up" : "arrow.down")
+            let action = value == 0 ? "Без изменения громкости" : (value > 0 ? "Усиление" : "Ослабление")
+            return GainIndicator(symbol: symbol, text: text, detail: "\(action) · \(text)", active: value != 0)
+        }
+    }
+
     private var options: some View {
         HStack(spacing: 1) {
             Glyph("rectangle.stack", "Сейчас играет", side: 30, active: store.panel == .nowPlaying) { store.show(.nowPlaying) }
@@ -41,7 +59,13 @@ package struct PlaybackBar: View {
             Glyph(player.volume == 0 ? "speaker.slash" : player.volume < 0.4 ? "speaker.wave.1" : "speaker.wave.2",
                   "Выключить или включить звук", side: 28) { player.toggleMute() }
             Scrubber(value: player.volume, maximum: 1, label: "Громкость") { player.volume = $0 }
-                .frame(width: 92).padding(.trailing, 6)
+                .frame(width: 92)
+                .overlay {
+                    if store.showGainIndicator {
+                        gainIndicator.offset(y: -23)
+                    }
+                }
+                .padding(.trailing, 6)
             Glyph("arrow.up.left.and.arrow.down.right", "На весь экран", side: 30) { NSApp.keyWindow?.toggleFullScreen(nil) }
         }.padding(.trailing, 9)
     }

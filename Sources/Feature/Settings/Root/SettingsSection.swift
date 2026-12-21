@@ -15,7 +15,7 @@ enum SettingsSection: String, CaseIterable {
         case .about:
             terms = "Riff версия version"
         case .developer:
-            terms = "debug отладка история изменения весов в рекомендациях журнал"
+            terms = "debug отладка индикатор выравнивания громкости дБ gain история изменения весов в рекомендациях журнал"
         case .storage:
             terms = "служебные файлы место на диске размер база медиатеки рекомендации кэш кеш обложек тексты песен LRCLIB папка Finder"
         case .library:

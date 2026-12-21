@@ -73,6 +73,9 @@ package final class Store {
     }
 
     @ObservationIgnored var loudnessTask: Task<Void, Never>?
+    package var showGainIndicator = UserDefaults.standard.bool(forKey: "developer.showGain") {
+        didSet { UserDefaults.standard.set(showGainIndicator, forKey: "developer.showGain") }
+    }
     package var loudnessStatus = ""
     package var normalization = UserDefaults.standard.bool(forKey: "player.normalize") {
         didSet {

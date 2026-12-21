@@ -568,7 +568,9 @@ extension PlayerTests {
         player.play([track("song")], at: 0)
         for _ in 0..<100 where !player.playing { try await Task.sleep(for: .milliseconds(20)) }
         let first = try XCTUnwrap(player.audio?.player)
+        XCTAssertEqual(player.normalizationState, .unmeasured)
         player.gains["song"] = 0.5
+        XCTAssertEqual(player.normalizationState, .unmeasured)
         player.pause()
         player.resume()
         XCTAssertEqual(first.volume, 0.8, accuracy: 0.001)
@@ -578,5 +580,8 @@ extension PlayerTests {
         for _ in 0..<100 where !player.playing { try await Task.sleep(for: .milliseconds(20)) }
         let second = try XCTUnwrap(player.audio?.player)
         XCTAssertEqual(second.volume, 0.3, accuracy: 0.001)
+        XCTAssertEqual(player.normalizationState, .applied(decibels: 20 * log10(0.5)))
+        player.normalizationEnabled = false
+        XCTAssertEqual(player.normalizationState, .disabled)
     }
 }

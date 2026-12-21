@@ -11,7 +11,12 @@ package struct DeveloperSettings: View {
     @State private var showing = false
 
     package var body: some View {
+        @Bindable var settings = store
         @Bindable var log = store.weightLog
+        SettingRow(title: "Индикатор выравнивания громкости",
+                   detail: "Показывать над ползунком громкости поправку для текущего трека в дБ.") {
+            Toggle("Индикатор выравнивания громкости", isOn: $settings.showGainIndicator).handCursor()
+        }
         SettingRow(title: "История весов рекомендаций",
                    detail: "Хранить последние 1 000 изменений в памяти до выхода из Riff или отключения записи.") {
             HStack {

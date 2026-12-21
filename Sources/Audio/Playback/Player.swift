@@ -7,7 +7,7 @@ import RiffDomain
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package var gains: [String: Double] = [:]
-    package var normalizationEnabled = false {
+    @Published package var normalizationEnabled = false {
         didSet {
             if oldValue != normalizationEnabled {
                 updateVolumes(ramp: playing && overlap == 0 ? 0.4 : 0)
@@ -15,8 +15,20 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    func gain(_ track: Track?) -> Double {
-        track.flatMap { gains[$0.id] } ?? 1
+    func gain(_ track: Track?) -> Double? {
+        track.flatMap { gains[$0.id] }
+    }
+
+    package enum NormalizationState: Equatable {
+        case disabled, idle, unmeasured
+        case applied(decibels: Double)
+    }
+
+    package var normalizationState: NormalizationState {
+        guard normalizationEnabled else { return .disabled }
+        guard let audio else { return .idle }
+        guard audio.gain != nil else { return .unmeasured }
+        return .applied(decibels: 20 * log10(audio.effectiveGain(volume: volume, enabled: true)))
     }
 
     package var resolve: (Track) -> URL? = { _ in nil }
