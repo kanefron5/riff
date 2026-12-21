@@ -60,11 +60,11 @@ package struct TopBar: View {
                             }
                         }
                     dragArea.frame(width: 8)
-                    Button { store.go(.profile) } label: {
+                    Button { store.go(store.profileDestination) } label: {
                         Text(store.account.prefix(1).uppercased()).font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                             .frame(width: 32, height: 32).background(Color(hex: 0xb7d8c6), in: Circle())
                             .frame(width: 48, height: 48).background(Color.raised, in: Circle())
-                    }.buttonStyle(.plain).handCursor().help("Мой музыкальный профиль").accessibilityLabel("Мой музыкальный профиль")
+                    }.buttonStyle(.plain).handCursor().help(store.profileDestination.name).accessibilityLabel(store.profileDestination.name)
                     dragArea.frame(width: 8)
                 }
             }

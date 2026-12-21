@@ -47,3 +47,19 @@ extension MusicProfileTests {
         XCTAssertTrue(result.groups.isEmpty)
     }
 }
+
+extension MusicProfileTests {
+    func testPlaybackCheckpointsKeepAnalysisAndUpdateDurations() {
+        let catalog = UUID()
+        func input(_ time: [String: Double]) -> SoundProfile.Input {
+            SoundProfile.Input(time: time, indexed: 3, catalog: catalog)
+        }
+        let initial = ["a": 30.0, "b": 10.0]
+        let later = ["a": 42.0, "b": 10.0]
+        XCTAssertEqual(input(initial), input(later))
+        XCTAssertNotEqual(input(initial), input(["a": 42]))
+        XCTAssertNotEqual(input(initial), input(["a": 30, "b": 10, "c": 2]))
+        let group = SoundProfile.Group(seconds: 40, ids: ["a", "b"])
+        XCTAssertEqual(group.duration(in: later), 52)
+    }
+}

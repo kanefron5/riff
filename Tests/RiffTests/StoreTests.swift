@@ -31,3 +31,27 @@ final class StoreTests: XCTestCase {
         await store.shutdown()
     }
 }
+
+extension StoreTests {
+    @MainActor
+    func testProfileFallsBackToHistoryWithoutRecommendations() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let saved = UserDefaults.standard.object(forKey: "mix.enabled")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "mix.enabled")
+            try? FileManager.default.removeItem(at: directory)
+        }
+        UserDefaults.standard.set(true, forKey: "mix.enabled")
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        XCTAssertEqual(store.profileDestination, .profile)
+        store.go(.profile)
+        store.go(.settings)
+        store.recommendations = false
+        XCTAssertEqual(store.profileDestination, .history)
+        store.goBack()
+        XCTAssertEqual(store.page, .history)
+        store.go(.home)
+        store.go(.profile)
+        XCTAssertEqual(store.page, .history)
+    }
+}

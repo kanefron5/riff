@@ -3,9 +3,26 @@ import Foundation
 import RiffDomain
 
 struct SoundProfile: Sendable {
+    // Playback checkpoints only change the displayed durations, not the set of tracks to analyze.
+    struct Input: Equatable {
+        let ids: Set<String>
+        let indexed: Int
+        let catalog: UUID
+
+        init(time: [String: Double], indexed: Int, catalog: UUID) {
+            ids = Set(time.keys)
+            self.indexed = indexed
+            self.catalog = catalog
+        }
+    }
+
     struct Group: Sendable {
         let seconds: Double
         let ids: [String]
+
+        func duration(in time: [String: Double]) -> Double {
+            ids.reduce(0) { $0 + (time[$1] ?? 0) }
+        }
     }
     let groups: [Group]
     let count: Int

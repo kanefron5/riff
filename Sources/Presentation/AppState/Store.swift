@@ -44,6 +44,7 @@ package final class Store {
         didSet {
             UserDefaults.standard.set(recommendations, forKey: "mix.enabled")
             if !recommendations {
+                if page == .profile { page = .history }
                 player.stopMix()
                 ranker = library.makeRanker()
             }

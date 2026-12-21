@@ -15,7 +15,14 @@ package enum Dialog: Identifiable {
 }
 
 extension Store {
+    package var profileDestination: Page { resolved(.profile) }
+
+    private func resolved(_ page: Page) -> Page {
+        page == .profile && !recommendations ? .history : page
+    }
+
     package func go(_ destination: Page) {
+        let destination = resolved(destination)
         showingLyrics = false
         guard destination != page else { return }
         back.append(page)
@@ -25,13 +32,13 @@ extension Store {
     }
     package func goBack() {
         if showingLyrics { showingLyrics = false; return }
-        if let p = back.popLast() { forward.append(page); page = p }
+        if let p = back.popLast() { forward.append(page); page = resolved(p) }
     }
     package func goForward() {
         if let p = forward.popLast() {
             showingLyrics = false
             back.append(page)
-            page = p
+            page = resolved(p)
         }
     }
     package func focusSearch() { searchFocus += 1 }

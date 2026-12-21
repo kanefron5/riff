@@ -24,8 +24,11 @@ package struct HistoryView: View {
         VStack(alignment: .leading, spacing: 18) {
             if !history.isEmpty {
                 HStack(spacing: 10) {
-                    metric("Запуски", history.count.formatted())
-                    metric("Повторы", stats.loops.formatted())
+                    if !store.recommendations {
+                        MetricCard("Прослушано", durationText(stats.totalSeconds))
+                    }
+                    MetricCard("Запуски", history.count.formatted())
+                    MetricCard("Повторы", stats.loops.formatted())
                     Button { store.go(.replays) } label: {
                         Label("На повторе", systemImage: "repeat")
                     }.handCursor()
@@ -91,14 +94,6 @@ package struct HistoryView: View {
         }
     }
 
-    func metric(_ label: String, _ amount: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).foregroundStyle(Color.muted).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(amount).font(.system(size: 23, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
-        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
-    }
-
     func week(_ stats: HistoryStats) -> some View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -106,27 +101,22 @@ package struct HistoryView: View {
         let values = days.map { stats.days[$0] ?? 0 }
         let peak = values.max() ?? 0
         let locale = Locale(identifier: "ru_RU")
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Последние 7 дней").font(.title2.bold())
-                Spacer()
-                Text(durationText(values.reduce(0, +))).font(.headline).foregroundStyle(Color.muted)
-            }
-            ListeningBars(values, spacing: 8) { i in
-                days[i].formatted(.dateTime.locale(locale).weekday(.wide).day().month(.wide)) + " · " + durationText(values[i])
-            }
+        return ListeningChart("Последние 7 дней", detail: durationText(values.reduce(0, +)),
+                              values: values, spacing: 8, label: { i in
+            days[i].formatted(.dateTime.locale(locale).weekday(.wide).day().month(.wide)) + " · " + durationText(values[i])
+        }) {
             HStack(spacing: 8) {
                 ForEach(days.indices, id: \.self) { i in
                     let weekday = days[i].formatted(.dateTime.locale(locale).weekday(.abbreviated))
                     VStack(spacing: 5) {
                         Text(weekday.capitalized + " · " + days[i].formatted(.dateTime.day()))
-                            .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color(hex: 0xd4ff66) : .primary)
+                            .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color.profileLime : .primary)
                         Text(values[i] > 0 ? durationText(values[i]) : "0 мин.")
                             .foregroundStyle(Color.muted).font(.callout)
                     }.lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
                 }
             }
-        }.padding(20).background(Color.raised, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+        }
     }
 
     func eventRow(_ t: Track, detail: String, time: String, action: @escaping () -> Void) -> some View {

@@ -22,4 +22,20 @@ import SwiftUI
     }
     .padding().pane().preferredColorScheme(.dark)
 }
+
+#Preview("Статистика прослушивания") {
+    VStack(spacing: 16) {
+        HStack {
+            MetricCard("Запуски", "104")
+            MetricCard("Повторы", "8")
+        }
+        ListeningChart("Последние 7 дней", values: [0, 30, 20, 40, 90, 15, 5], label: { "День \($0 + 1)" }) {
+            EmptyView()
+        }
+        RankingCard("Жанры", rows: [
+            .init("Rock", share: 0.6, detail: "36 мин."),
+            .init("Pop", share: 0.4, detail: "24 мин.")
+        ], color: .profileLime)
+    }.padding().frame(width: 440).pane().preferredColorScheme(.dark)
+}
 #endif
