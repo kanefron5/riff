@@ -50,8 +50,6 @@ package struct TopBar: View {
                 dragArea.frame(minWidth: 4, maxWidth: .infinity)
                 HStack(spacing: 0) {
                     dragArea.frame(width: 20)
-                    Glyph("chart.bar.xaxis", "История и статистика", size: 17, active: store.page == .history) { store.go(.history) }
-                    dragArea.frame(width: 8)
                     Glyph("gearshape", "Настройки",
                           size: 18, active: store.page == .settings) { store.go(.settings) }
                         .overlay(alignment: .topTrailing) {

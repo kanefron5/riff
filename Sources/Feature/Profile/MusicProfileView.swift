@@ -1,3 +1,4 @@
+import HistoryFeature
 import AppState
 import MusicUI
 import RiffDomain
@@ -13,7 +14,6 @@ package struct MusicProfileView: View {
     private let panel = RoundedRectangle(cornerRadius: RiffLayout.panelRadius)
 
     package var body: some View {
-        let data = MusicProfile(history: store.listens, catalog: store.catalog, days: days)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -26,37 +26,47 @@ package struct MusicProfileView: View {
                         Text("365 дней").tag(365)
                     }.labelsHidden().fixedSize()
                 }
-                if data.total > 0 {
-                    hero(data)
-                    rhythm(data)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
-                        ranking("Исполнители", data.artists, lime, data.total)
-                        ranking("Жанры", data.genres, lilac, data.total)
-                    }
-                    if data.tagged < data.total {
-                        Text("Без жанровых тегов или вне медиатеки · " + durationText(data.total - data.tagged))
-                            .foregroundStyle(Color.muted)
-                    }
-                    if !data.tracks.isEmpty {
-                        Text("Топ треков по времени").font(.title2.bold())
-                        ForEach(Array(data.tracks.enumerated()), id: \.element.id) { index, track in
-                            Button { store.player.play(data.tracks, at: index) } label: {
-                                HStack(spacing: 14) {
-                                    Text("0\(index + 1)").font(.title2.bold()).foregroundStyle(lilac)
-                                    Art(key: track.artwork, size: 46)
-                                    VStack(alignment: .leading) {
-                                        Text(track.title).bold()
-                                        Text(track.artist).foregroundStyle(Color.muted)
-                                    }.lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "play.fill")
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain).handCursor()
-                        }
-                    }
+                HStack {
+                    Chip(title: "Обзор", active: store.page == .profile) { store.go(.profile) }
+                    Chip(title: "История", active: store.page == .history) { store.go(.history) }
+                }
+                if store.page == .history {
+                    HistoryView(days: days)
                 } else {
-                    ContentUnavailableView("Нет прослушиваний", systemImage: "waveform",
-                        description: Text("Включи музыку или выбери другой период."))
+                    let data = MusicProfile(history: store.listens, catalog: store.catalog, days: days)
+                    if data.total > 0 {
+                        hero(data)
+                        SoundProfileView(data: data)
+                        rhythm(data)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
+                            ranking("Исполнители", data.artists, lime, data.total)
+                            ranking("Жанры", data.genres, lilac, data.total)
+                        }
+                        if data.tagged < data.total {
+                            Text("Без жанровых тегов или вне медиатеки · " + durationText(data.total - data.tagged))
+                                .foregroundStyle(Color.muted)
+                        }
+                        if !data.tracks.isEmpty {
+                            Text("Топ треков по времени").font(.title2.bold())
+                            ForEach(Array(data.tracks.enumerated()), id: \.element.id) { index, track in
+                                Button { store.player.play(data.tracks, at: index) } label: {
+                                    HStack(spacing: 14) {
+                                        Text("0\(index + 1)").font(.title2.bold()).foregroundStyle(lilac)
+                                        Art(key: track.artwork, size: 46)
+                                        VStack(alignment: .leading) {
+                                            Text(track.title).bold()
+                                            Text(track.artist).foregroundStyle(Color.muted)
+                                        }.lineLimit(1)
+                                        Spacer()
+                                        Image(systemName: "play.fill")
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain).handCursor()
+                            }
+                        }
+                    } else {
+                        ContentUnavailableView("Нет прослушиваний", systemImage: "waveform",
+                            description: Text("Включи музыку или выбери другой период."))
+                    }
                 }
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
         }

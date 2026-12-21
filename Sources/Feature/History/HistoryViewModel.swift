@@ -44,8 +44,9 @@ import RiffDomain
 
     private let cache = ListCache<Key, Snapshot>()
 
-    func content(history: [Listen], revision: UUID, catalog: Catalog,
+    func content(history: [Listen], revision: UUID, catalog: Catalog, selectedRange: Int? = nil,
                  now: Date = Date(), calendar: Calendar = .current) -> (Key, Snapshot) {
+        let range = selectedRange ?? self.range
         let day = calendar.startOfDay(for: now)
         let key = Key(history: revision, catalog: catalog.revision, range: range, day: day)
         let snapshot = cache.value(for: key) {

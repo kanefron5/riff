@@ -34,6 +34,18 @@ extension Library {
                   .text(item.id), .text(item.stamp)])
     }
 
+    package func profileVectors(ids: Set<String>) throws -> [String: [Float]] {
+        var result = [String: [Float]]()
+        let sql = "SELECT e.vector \(Self.joinSQL) WHERE t.id=? AND e.vector IS NOT NULL"
+        for id in ids {
+            try Task.checkCancellation()
+            _ = try db.query(sql, [.text(Discogs.version), .text(id)]) { row in
+                result[id] = row.vector(0)
+            }
+        }
+        return result
+    }
+
     package func resetAudio() throws { try db.execute("DELETE FROM embeddings") }
 }
 

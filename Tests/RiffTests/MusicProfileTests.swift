@@ -25,3 +25,25 @@ final class MusicProfileTests: XCTestCase {
         XCTAssertEqual(data.tracks.map(\.id), ["1"])
     }
 }
+
+extension MusicProfileTests {
+    func testSoundGroupsUseVectorsAndKeepListeningTime() async throws {
+        var rock = Array(repeating: Float.zero, count: 1280)
+        rock[0] = 1
+        var other = rock
+        other[0] = 0
+        other[1] = 1
+        let result = try await SoundProfile.analyze(
+            time: ["a": 120, "b": 60, "c": 80, "missing": 130, "invalid": 120],
+            vectors: ["a": rock, "b": rock, "c": other, "invalid": [1]])
+        XCTAssertEqual(result.count, 3)
+        XCTAssertEqual(result.groups.map(\.seconds), [180, 80])
+        XCTAssertEqual(Set(result.groups[0].ids), ["a", "b"])
+        XCTAssertEqual(result.groups[1].ids, ["c"])
+    }
+
+    func testNoUsableVectors() async throws {
+        let result = try await SoundProfile.analyze(time: ["a": 100], vectors: ["a": Array(repeating: 0, count: 1280)])
+        XCTAssertTrue(result.groups.isEmpty)
+    }
+}

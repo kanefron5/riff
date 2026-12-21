@@ -6,7 +6,6 @@ import ArtistFeature
 import ArtistsFeature
 import DialogsFeature
 import FavoritesFeature
-import HistoryFeature
 import ProfileFeature
 import HomeFeature
 import InspectorFeature
@@ -265,8 +264,7 @@ struct MainPage: View {
             switch store.page {
             case .home: Discover()
             case .settings: SettingsPage()
-            case .history: HistoryView()
-            case .profile: MusicProfileView()
+            case .history, .profile: MusicProfileView()
             case .search: SearchView()
             case .tracks: TracksView()
             case .album(let key): AlbumView(key: key)
@@ -278,6 +276,6 @@ struct MainPage: View {
             case .albums: AlbumsView()
             case .playlists: PlaylistsView()
             }
-        }.id(store.page)
+        }.id(store.page == .history ? .profile : store.page)
     }
 }

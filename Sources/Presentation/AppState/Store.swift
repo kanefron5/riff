@@ -62,6 +62,10 @@ package final class Store {
             refreshAudio()
         }
     }
+    package func profileVectors(ids: Set<String>) async throws -> [String: [Float]] {
+        try await library.profileVectors(ids: ids)
+    }
+
     package var progress = AudioProgress()
     package var resetting = false
     @ObservationIgnored private var ranker: any TrackRanking

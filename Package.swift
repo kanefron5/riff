@@ -14,7 +14,6 @@ let package = Package(
             "ArtistsFeature",
             "DialogsFeature",
             "FavoritesFeature",
-            "HistoryFeature",
             "ProfileFeature",
             "HomeFeature",
             "InspectorFeature",
@@ -60,7 +59,7 @@ let package = Package(
 
         // Feature
         .target(name: "HistoryFeature", dependencies: ["AppState", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/History"),
-        .target(name: "ProfileFeature", dependencies: ["AppState", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/Profile"),
+        .target(name: "ProfileFeature", dependencies: ["HistoryFeature", "AppState", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/Profile"),
         .target(name: "HomeFeature", dependencies: ["AppState", "MusicUI", "RiffDomain", "RiffUI", "WelcomeFeature"], path: "Sources/Feature/Home"),
         .target(name: "SearchFeature", dependencies: ["AppState", "CollectionFeature", "MusicUI", "RiffDomain"], path: "Sources/Feature/Search"),
         .target(name: "WelcomeFeature", dependencies: ["AppState", "RiffUI"], path: "Sources/Feature/Welcome"),

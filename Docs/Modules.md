@@ -76,7 +76,6 @@ flowchart LR
     Riff --> ArtistsFeature
     Riff --> DialogsFeature
     Riff --> FavoritesFeature
-    Riff --> HistoryFeature
     Riff --> HomeFeature
     Riff --> InspectorFeature
     Riff --> LyricsFeature
@@ -142,6 +141,7 @@ flowchart LR
     HistoryFeature --> RiffDomain
     HistoryFeature --> RiffUI
     ProfileFeature --> AppState
+    ProfileFeature --> HistoryFeature
     ProfileFeature --> MusicUI
     ProfileFeature --> RiffDomain
     ProfileFeature --> RiffUI
