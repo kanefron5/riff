@@ -20,17 +20,18 @@ extension Library {
         """
 
     func indexItems() throws -> [IndexItem] {
-        try db.query("SELECT t.id,\(Self.stampSQL),length(e.vector) \(Self.joinSQL)", [.text(Discogs.version)]) {
-            IndexItem(id: $0.text(0), stamp: $0.text(1), ready: $0.integer(2) == 5120)
+        try db.query("SELECT t.id,\(Self.stampSQL),coalesce(length(e.vector),-1) \(Self.joinSQL)", [.text(Discogs.version)]) {
+            IndexItem(id: $0.text(0), stamp: $0.text(1), ready: [0, 5120].contains($0.integer(2)))
         }
     }
 
-    func save(_ vector: [Float], for item: IndexItem) throws {
+    // An empty blob marks a completed silent track. Vector readers require 1280 floats.
+    func save(_ vector: [Float]?, for item: IndexItem) throws {
         try Task.checkCancellation()
         try db.execute("""
             INSERT OR REPLACE INTO embeddings(track_id,version,stamp,vector)
-            SELECT t.id,?,?,? FROM current_tracks t WHERE t.id=? AND (\(Self.stampSQL))=?
-            """, [.text(Discogs.version), .text(item.stamp), .blob(vector.withUnsafeBytes { Data($0) }),
+            SELECT t.id,?,?,coalesce(?, X'') FROM current_tracks t WHERE t.id=? AND (\(Self.stampSQL))=?
+            """, [.text(Discogs.version), .text(item.stamp), vector.map { .blob($0.withUnsafeBytes { Data($0) }) } ?? .null,
                   .text(item.id), .text(item.stamp)])
     }
 

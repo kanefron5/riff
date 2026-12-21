@@ -4,9 +4,9 @@ import CoreML
 import Foundation
 import RiffDomain
 
-/// One instance per indexing job. Model and FFT buffers stay off the main actor.
-final class Discogs {
-    static let version = "discogs-bsdynamic-1/coreml16/mel-v1"
+/// One instance per worker. Model and FFT buffers stay off the main actor.
+actor Discogs {
+    static let version = "discogs-bsdynamic-1/coreml16/mel-v1/adaptive-v1"
     private let model: MLModel
     private let fft: FFTSetup
     private let window = (0..<512).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / 511)) }
@@ -83,17 +83,18 @@ final class Discogs {
         return (0..<1280).map { result[$0].floatValue }
     }
 
-    func analyze(_ url: URL, duration: Double) async throws -> [Float] {
+    func analyze(_ url: URL, duration: Double) async throws -> [Float]? {
         guard let decoder = AudioTools.url("ffmpeg") else { throw AudioDecodingError.noDecoder }
-        var sum = [Float](repeating: 0, count: 1280)
-        let span = max(0, duration - 2.064)
-        for fraction in span > 0 ? [0.15, 0.5, 0.85] : [0.0] {
+        var sampling = AudioSampling()
+        var failed = false
+        for offset in AudioSampling.offsets(duration: duration) {
+            if sampling.vectors.count >= sampling.target { break }
             try Task.checkCancellation()
             let process = Process(), pipe = Pipe()
             process.executableURL = decoder
             process.qualityOfService = .background
             process.arguments = ["-nostdin","-v","error","-threads","1","-protocol_whitelist","file,pipe",
-                                 "-ss",String(span * fraction),"-i",url.path,"-map","0:a:0","-t","2.064",
+                                 "-ss",String(offset),"-i",url.path,"-map","0:a:0","-t",String(AudioSampling.window),
                                  "-ac","1","-ar","16000","-f","f32le","pipe:1"]
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
@@ -106,11 +107,15 @@ final class Discogs {
                 if process.isRunning { process.terminate() }
             }
             try Task.checkCancellation()
-            guard process.terminationStatus == 0, data.count >= 4 else { continue }
+            guard process.terminationStatus == 0, data.count >= 4 else {
+                failed = true
+                continue
+            }
             let samples = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-            sum = vDSP.add(sum, try predict(samples))
+            if AudioSampling.audible(samples) { sampling.add(try predict(samples)) }
         }
-        guard let vector = Taste.unit(sum) else { throw AudioDecodingError.unreadable }
-        return vector
+        if let result = sampling.result { return result }
+        guard !failed, sampling.vectors.isEmpty else { throw AudioDecodingError.unreadable }
+        return nil
     }
 }
