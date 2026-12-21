@@ -98,7 +98,7 @@ extension StoreTests {
                 return LoudnessPool.Job(entry: entry, url: URL(fileURLWithPath: "/test"), duration: 60)
             }, measure: { job in
                 job.entry.id == "4" ? nil : 1
-            }, finished: { job, gain, _ in
+            }, finished: { job, gain in
                 XCTAssertEqual(gain, job.entry.id == "4" ? nil : 1)
                 completed.append(job.entry.id)
             }, progress: { slots.append($0) })

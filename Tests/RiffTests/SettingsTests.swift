@@ -71,17 +71,19 @@ final class SettingsTests: XCTestCase {
 
 extension SettingsTests {
     func testLoudnessETA() {
-        var eta = LoudnessETA()
-        eta.add(duration: 200)
-        eta.add(duration: 6000)
-        eta.add(duration: 12000)
-        XCTAssertEqual(eta.estimate(), "около 2 мин")
-        eta.finish(duration: 200, elapsed: 2)
+        var eta = LoudnessETA(start: 0)
+        eta.add(duration: 18300)
+        XCTAssertNil(eta.estimate())
+        eta.finish(duration: 100, measured: true, now: 3)
+        XCTAssertEqual(eta.estimate(), "около 9 мин")
+        // Two more concurrent completions at the same instant triple throughput.
+        eta.finish(duration: 100, measured: true, now: 3)
+        eta.finish(duration: 100, measured: true, now: 3)
         XCTAssertEqual(eta.estimate(), "около 3 мин")
-        XCTAssertEqual(eta.estimate(workers: 3), "около 1 мин")
-        eta.finish(duration: 6000, elapsed: nil)
+        eta.finish(duration: 6000, measured: false)
         XCTAssertEqual(eta.estimate(), "около 2 мин")
-        eta.finish(duration: 12000, elapsed: 120)
+        // Discard the slow startup once a full window of faster results is available.
+        eta.finish(duration: 6000, measured: true, now: 33)
         XCTAssertEqual(eta.estimate(), "меньше минуты")
     }
 }

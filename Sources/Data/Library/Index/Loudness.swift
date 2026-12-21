@@ -18,7 +18,7 @@ extension Library {
         let scan = LoudnessScan()
         let result = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .background).async {
+                DispatchQueue.global(qos: .utility).async {
                     continuation.resume(returning: scan.run(tool, url))
                 }
             }
@@ -52,7 +52,7 @@ final class LoudnessScan: @unchecked Sendable {
             try lock.withLock {
                 guard !cancelled else { throw CancellationError() }
                 process.executableURL = tool
-                process.qualityOfService = .background
+                process.qualityOfService = .utility
                 process.standardInput = FileHandle.nullDevice
                 process.standardOutput = FileHandle.nullDevice
                 process.standardError = pipe
