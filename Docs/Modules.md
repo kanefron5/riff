@@ -36,6 +36,7 @@ flowchart LR
     subgraph group6["Feature"]
         HistoryFeature
         HomeFeature
+        ProfileFeature
         SearchFeature
         WelcomeFeature
     end
@@ -83,6 +84,7 @@ flowchart LR
     Riff --> PlayerFeature
     Riff --> PlaylistFeature
     Riff --> PlaylistsFeature
+    Riff --> ProfileFeature
     Riff --> ReplaysFeature
     Riff --> RiffData
     Riff --> RiffUI
@@ -139,6 +141,10 @@ flowchart LR
     HistoryFeature --> MusicUI
     HistoryFeature --> RiffDomain
     HistoryFeature --> RiffUI
+    ProfileFeature --> AppState
+    ProfileFeature --> MusicUI
+    ProfileFeature --> RiffDomain
+    ProfileFeature --> RiffUI
     HomeFeature --> AppState
     HomeFeature --> MusicUI
     HomeFeature --> RiffDomain
@@ -219,6 +225,7 @@ flowchart LR
     RiffTests -.-> HistoryFeature
     RiffTests -.-> HomeFeature
     RiffTests -.-> MusicUI
+    RiffTests -.-> ProfileFeature
     RiffTests -.-> RiffData
     RiffTests -.-> RiffDomain
     RiffTests -.-> RiffNetwork

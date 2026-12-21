@@ -1,7 +1,7 @@
 import Foundation
 
 package enum Page: Hashable, Identifiable {
-    case home, tracks, artists, albums, playlists, favorites, replays, history, settings, search
+    case home, tracks, artists, albums, playlists, favorites, replays, history, profile, settings, search
     case artist(String), album(String), playlist(String)
     package var id: Self { self }
 
@@ -15,6 +15,7 @@ package enum Page: Hashable, Identifiable {
         case .favorites: return "Любимые треки"
         case .replays: return "На повторе"
         case .history: return "История"
+        case .profile: return "Мой музыкальный профиль"
         case .settings: return "Настройки"
         case .search: return "Поиск"
         case .artist(let name): return name

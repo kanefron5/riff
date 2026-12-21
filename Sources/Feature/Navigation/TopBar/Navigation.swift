@@ -62,18 +62,11 @@ package struct TopBar: View {
                             }
                         }
                     dragArea.frame(width: 8)
-                    Menu {
-                        Button("Настройки") { store.go(.settings) }
-                        Button("Добавить папку…") { store.pickFolder() }
-                        Button("Обновить все папки") { store.scanAll() }.disabled(store.sources.allSatisfy { !$0.online })
-                        Divider()
-                        Button("Статистика прослушивания") { store.go(.history) }
-                        Button("На повторе") { store.go(.replays) }
-                    } label: {
+                    Button { store.go(.profile) } label: {
                         Text(store.account.prefix(1).uppercased()).font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
                             .frame(width: 32, height: 32).background(Color(hex: 0xb7d8c6), in: Circle())
                             .frame(width: 48, height: 48).background(Color.raised, in: Circle())
-                    }.riffMenu().help(store.account)
+                    }.buttonStyle(.plain).handCursor().help("Мой музыкальный профиль").accessibilityLabel("Мой музыкальный профиль")
                     dragArea.frame(width: 8)
                 }
             }

@@ -7,6 +7,7 @@ import ArtistsFeature
 import DialogsFeature
 import FavoritesFeature
 import HistoryFeature
+import ProfileFeature
 import HomeFeature
 import InspectorFeature
 import LyricsFeature
@@ -265,6 +266,7 @@ struct MainPage: View {
             case .home: Discover()
             case .settings: SettingsPage()
             case .history: HistoryView()
+            case .profile: MusicProfileView()
             case .search: SearchView()
             case .tracks: TracksView()
             case .album(let key): AlbumView(key: key)
