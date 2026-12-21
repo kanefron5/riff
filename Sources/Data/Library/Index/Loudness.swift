@@ -18,7 +18,7 @@ extension Library {
         let scan = LoudnessScan()
         let result = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .utility).async {
+                DispatchQueue.global(qos: .background).async {
                     continuation.resume(returning: scan.run(tool, url))
                 }
             }
@@ -52,13 +52,14 @@ final class LoudnessScan: @unchecked Sendable {
             try lock.withLock {
                 guard !cancelled else { throw CancellationError() }
                 process.executableURL = tool
-                process.qualityOfService = .utility
+                process.qualityOfService = .background
                 process.standardInput = FileHandle.nullDevice
                 process.standardOutput = FileHandle.nullDevice
                 process.standardError = pipe
                 process.arguments = ["-nostdin", "-hide_banner", "-nostats", "-xerror",
+                    "-threads", "1", "-filter_threads", "1",
                     "-protocol_whitelist", "file", "-i", url.path, "-map", "0:a:0",
-                    "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"]
+                    "-af", "ebur128=peak=true:framelog=verbose", "-threads", "1", "-f", "null", "-"]
                 try process.run()
             }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()

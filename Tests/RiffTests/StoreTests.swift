@@ -84,3 +84,26 @@ extension StoreTests {
         XCTAssertNil(next())
     }
 }
+
+extension StoreTests {
+    @MainActor
+    func testLoudnessPoolRefillsAndLimitsConcurrency() async throws {
+        for thermal in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
+            var pending = Array(0..<7)
+            var slots = [Int]()
+            var completed = [String]()
+            try await LoudnessPool.run(thermalState: { thermal }, next: {
+                guard let id = pending.popLast() else { return nil }
+                let entry = LoudnessEntry(id: String(id), stamp: "", gain: nil)
+                return LoudnessPool.Job(entry: entry, url: URL(fileURLWithPath: "/test"), duration: 60)
+            }, measure: { job in
+                job.entry.id == "4" ? nil : 1
+            }, finished: { job, gain, _ in
+                XCTAssertEqual(gain, job.entry.id == "4" ? nil : 1)
+                completed.append(job.entry.id)
+            }, progress: { slots.append($0) })
+            XCTAssertEqual(slots, thermal == .nominal ? [3, 3, 3, 3, 3, 2, 1] : Array(repeating: 1, count: 7))
+            XCTAssertEqual(completed.sorted(), (0..<7).map(String.init))
+        }
+    }
+}

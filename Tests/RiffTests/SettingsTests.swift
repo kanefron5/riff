@@ -75,12 +75,13 @@ extension SettingsTests {
         eta.add(duration: 200)
         eta.add(duration: 6000)
         eta.add(duration: 12000)
-        XCTAssertEqual(eta.text, "около 2 мин")
+        XCTAssertEqual(eta.estimate(), "около 2 мин")
         eta.finish(duration: 200, elapsed: 2)
-        XCTAssertEqual(eta.text, "около 3 мин")
+        XCTAssertEqual(eta.estimate(), "около 3 мин")
+        XCTAssertEqual(eta.estimate(workers: 3), "около 1 мин")
         eta.finish(duration: 6000, elapsed: nil)
-        XCTAssertEqual(eta.text, "около 2 мин")
+        XCTAssertEqual(eta.estimate(), "около 2 мин")
         eta.finish(duration: 12000, elapsed: 120)
-        XCTAssertEqual(eta.text, "меньше минуты")
+        XCTAssertEqual(eta.estimate(), "меньше минуты")
     }
 }
