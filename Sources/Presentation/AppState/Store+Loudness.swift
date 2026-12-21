@@ -18,7 +18,7 @@ extension Store {
                     entry.gain.map { (entry.id, $0) }
                 })
                 var pending = Dictionary(uniqueKeysWithValues: entries.filter { $0.gain == nil }.map { ($0.id, $0) })
-                var remaining = catalog.tracks.reversed().map(\.id)
+                var order = LoudnessOrder(library: catalog.tracks.map(\.id))
                 var eta = LoudnessETA()
                 for track in catalog.tracks where pending[track.id] != nil && !offline(track) {
                     eta.add(duration: track.duration)
@@ -26,18 +26,8 @@ extension Store {
                 var failed = 0
                 var unavailable = 0
 
-                @MainActor func next() -> LoudnessEntry? {
-                    if let track = player.current, let entry = pending.removeValue(forKey: track.id) { return entry }
-                    for track in player.queue.dropFirst(max(0, player.index + 1)).prefix(25) {
-                        if let entry = pending.removeValue(forKey: track.id) { return entry }
-                    }
-                    while let id = remaining.popLast() {
-                        if let entry = pending.removeValue(forKey: id) { return entry }
-                    }
-                    return nil
-                }
-
-                while let entry = next() {
+                while let entry = order.next(queue: player.queue, revision: player.queueRevision,
+                                             index: player.index, pending: &pending) {
                     try Task.checkCancellation()
                     guard let track = catalog.byID[entry.id], !offline(track) else {
                         unavailable += 1
@@ -92,5 +82,35 @@ struct LoudnessETA {
         // Initial local benchmark: 3499 seconds of audio in 18.24 seconds.
         let rate = measured > 0 ? elapsed / measured : 18.24 / 3499
         return AudioProgress.estimate(seconds: remaining * rate)
+    }
+}
+
+struct LoudnessOrder {
+    private var remaining: ArraySlice<String>
+    private var revision: UUID?
+    private var position = -1
+    private var cursor = 0
+
+    init(library: [String]) {
+        remaining = library[...]
+    }
+
+    mutating func next(queue: [Track], revision: UUID, index: Int,
+                       pending: inout [String: LoudnessEntry]) -> LoudnessEntry? {
+        // Resume at the next candidate unless playback moved or the queue changed.
+        if self.revision != revision || position != index {
+            self.revision = revision
+            position = index
+            cursor = max(0, index + 1)
+        }
+        while cursor < queue.count {
+            let id = queue[cursor].id
+            cursor += 1
+            if let entry = pending.removeValue(forKey: id) { return entry }
+        }
+        while let id = remaining.popFirst() {
+            if let entry = pending.removeValue(forKey: id) { return entry }
+        }
+        return nil
     }
 }

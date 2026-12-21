@@ -55,3 +55,32 @@ extension StoreTests {
         XCTAssertEqual(store.page, .history)
     }
 }
+
+extension StoreTests {
+    func testLoudnessFollowsUpcomingQueueBeforeLibrary() {
+        let ids = ["other", "current", "next", "later", "inserted"]
+        var pending = Dictionary(uniqueKeysWithValues: ids.map {
+            ($0, LoudnessEntry(id: $0, stamp: "", gain: nil))
+        })
+        var order = LoudnessOrder(library: ids)
+        func track(_ id: String) -> Track {
+            Track(id: id, sourceID: "test", path: id, title: id, artist: "", album: "",
+                  albumArtist: "", genre: "", year: 0, disc: 1, number: 1,
+                  duration: 180, artwork: nil, added: .distantPast, liked: nil)
+        }
+        var queue = [track("current")] + Array(repeating: track("cached"), count: 26)
+        queue += [track("next"), track("later")]
+        var revision = UUID()
+        func next() -> String? {
+            order.next(queue: queue, revision: revision, index: 0, pending: &pending)?.id
+        }
+        XCTAssertEqual(next(), "next")
+        queue.insert(track("inserted"), at: 1)
+        revision = UUID()
+        XCTAssertEqual(next(), "inserted")
+        XCTAssertEqual(next(), "later")
+        XCTAssertEqual(next(), "other")
+        XCTAssertEqual(next(), "current")
+        XCTAssertNil(next())
+    }
+}
