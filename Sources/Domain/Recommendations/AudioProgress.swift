@@ -28,7 +28,10 @@ package struct AudioProgress {
 
     package static func estimate(tracks: Int, secondsPerTrack: Double? = nil) -> String {
         // Provisional rate until this run has enough samples.
-        let seconds = Double(tracks) * (secondsPerTrack ?? 0.3)
+        return estimate(seconds: Double(tracks) * (secondsPerTrack ?? 0.3))
+    }
+
+    package static func estimate(seconds: Double) -> String {
         guard seconds >= 60 else { return "меньше минуты" }
         let minutes = Int((seconds / 60).rounded())
         if minutes < 60 { return "около \(minutes) мин" }

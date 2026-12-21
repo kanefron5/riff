@@ -67,3 +67,19 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(try StorageUsage.measure(in: directory).artwork, usage.artwork)
     }
 }
+
+extension SettingsTests {
+    func testLoudnessETA() {
+        var eta = LoudnessETA()
+        eta.add(duration: 200)
+        eta.add(duration: 6000)
+        eta.add(duration: 12000)
+        XCTAssertEqual(eta.text, "около 2 мин")
+        eta.finish(duration: 200, elapsed: 2)
+        XCTAssertEqual(eta.text, "около 3 мин")
+        eta.finish(duration: 6000, elapsed: nil)
+        XCTAssertEqual(eta.text, "около 2 мин")
+        eta.finish(duration: 12000, elapsed: 120)
+        XCTAssertEqual(eta.text, "меньше минуты")
+    }
+}
