@@ -103,20 +103,30 @@ package struct HistoryView: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let days = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let maxTime = max(1, days.map { stats.days[$0] ?? 0 }.max() ?? 1)
+        let values = days.map { stats.days[$0] ?? 0 }
+        let peak = values.max() ?? 0
+        let locale = Locale(identifier: "ru_RU")
         return VStack(alignment: .leading, spacing: 14) {
-            Text("За последние 7 дней").font(.system(size: 17, weight: .bold))
-            HStack(alignment: .bottom, spacing: 8) {
-                ForEach(days, id: \.self) { day in
-                    let value = stats.days[day] ?? 0
-                    VStack(spacing: 7) {
-                        RoundedRectangle(cornerRadius: 4).fill(value > 0 ? Color.greenRI : Color.white.opacity(0.14))
-                            .frame(height: max(3, value / maxTime * 62))
-                        Text(day.formatted(.dateTime.day().month(.twoDigits))).font(.system(size: 11)).foregroundStyle(Color.muted)
-                    }.frame(maxWidth: .infinity).help(durationText(value))
+            HStack {
+                Text("Последние 7 дней").font(.title2.bold())
+                Spacer()
+                Text(durationText(values.reduce(0, +))).font(.headline).foregroundStyle(Color.muted)
+            }
+            ListeningBars(values, spacing: 8) { i in
+                days[i].formatted(.dateTime.locale(locale).weekday(.wide).day().month(.wide)) + " · " + durationText(values[i])
+            }
+            HStack(spacing: 8) {
+                ForEach(days.indices, id: \.self) { i in
+                    let weekday = days[i].formatted(.dateTime.locale(locale).weekday(.abbreviated))
+                    VStack(spacing: 5) {
+                        Text(weekday.capitalized + " · " + days[i].formatted(.dateTime.day()))
+                            .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color(hex: 0xd4ff66) : .primary)
+                        Text(values[i] > 0 ? durationText(values[i]) : "0 мин.")
+                            .foregroundStyle(Color.muted).font(.callout)
+                    }.lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
                 }
             }
-        }.padding(RiffLayout.panelInset).background(Color.raised, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+        }.padding(20).background(Color.raised, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
     }
 
     func eventRow(_ t: Track, detail: String, time: String, action: @escaping () -> Void) -> some View {

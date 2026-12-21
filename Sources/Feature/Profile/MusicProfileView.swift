@@ -99,12 +99,8 @@ package struct MusicProfileView: View {
         let peak = data.peak ?? 0
         return VStack(alignment: .leading, spacing: 14) {
             Text("Пик прослушиваний · \(peak):00 - \(peak + 1):00").font(.title2.bold())
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(0..<24, id: \.self) { hour in
-                    Capsule().fill(hour == peak ? lime : .white.opacity(0.55))
-                        .frame(height: max(3, 84 * data.hours[hour] / data.hours[peak]))
-                        .help("\(hour):00 · " + durationText(data.hours[hour]))
-                }
+            ListeningBars(data.hours) { hour in
+                "\(hour):00 · " + durationText(data.hours[hour])
             }
             HStack(alignment: .top, spacing: 4) {
                 ForEach(0..<4, id: \.self) { i in
