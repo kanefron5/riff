@@ -4,7 +4,7 @@ import RiffUI
 import SwiftUI
 
 package struct CatalogGrid: View {
-    package enum Layout { case grid, row, carousel }
+    package enum Layout { case grid, carousel }
 
     package init(pages: [Page], width: CGFloat, layout: Layout = .grid, discography: Bool = false) {
         self.pages = pages
@@ -34,12 +34,6 @@ package struct CatalogGrid: View {
                         card(page, catalog: catalog, size: step - 2 * inset, inset: inset)
                     }
                 }
-            case .row:
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(pages.prefix(n)) { page in
-                        card(page, catalog: catalog, size: size, inset: inset)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
             case .grid:
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: n),
                           alignment: .leading, spacing: 0) {

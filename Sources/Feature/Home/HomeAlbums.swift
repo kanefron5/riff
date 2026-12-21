@@ -32,7 +32,7 @@ struct HomeAlbums: View {
         let suggested = request == nil ? [] : (picks?.keys ?? []).filter {
             $0 != featured && store.catalog.albums[$0] != nil
         }
-        let recent = store.catalog.albumKeys.lazy.filter { $0 != featured && !suggested.contains($0) }.prefix(5)
+        let recent = store.catalog.albumKeys.lazy.filter { $0 != featured && !suggested.contains($0) }.prefix(10)
         let recentFirst = AlbumPicks.recentFirst(added: first.added, now: now)
         VStack(alignment: .leading, spacing: 0) {
             if recentFirst { spotlight }
@@ -43,7 +43,7 @@ struct HomeAlbums: View {
             if !recentFirst { spotlight }
             if !recent.isEmpty {
                 HomeHeading("Недавно добавленные альбомы", page: .albums)
-                CatalogGrid(pages: recent.map(Page.album), width: width, layout: .row)
+                CatalogGrid(pages: recent.map(Page.album), width: width, layout: .carousel)
             }
         }
         .task(id: request) {

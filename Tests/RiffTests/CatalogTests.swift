@@ -34,6 +34,12 @@ final class CatalogTests: XCTestCase {
             }
             return nil
         }
+        func carousels(_ view: NSView) -> [NSScrollView] {
+            if let scroll = view as? NSScrollView, scroll.documentView?.frame.width ?? 0 > 1000 {
+                return [scroll]
+            }
+            return view.subviews.flatMap(carousels)
+        }
         for width: CGFloat in [649, 940] {
             let root = Discover().environment(store).frame(width: width, height: 500)
             let host = NSHostingView(rootView: root)
@@ -43,6 +49,16 @@ final class CatalogTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             let scroll = try XCTUnwrap(verticalScroll(host))
             let document = try XCTUnwrap(scroll.documentView)
+            let rows = carousels(document)
+            XCTAssertEqual(rows.count, 2)
+            for row in rows {
+                let content = try XCTUnwrap(row.documentView)
+                let end = content.frame.width - row.contentView.bounds.width
+                content.scroll(NSPoint(x: end, y: 0))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(row.contentView.bounds.minX, end, accuracy: 1)
+                XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
+            }
             let height = document.frame.height
             let end = height - scroll.contentView.bounds.height
             XCTAssertGreaterThan(end, 100)
