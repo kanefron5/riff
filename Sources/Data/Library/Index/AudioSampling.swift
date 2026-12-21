@@ -41,3 +41,29 @@ struct AudioSampling {
         return Taste.unit(vectors.dropFirst().reduce(first) { vDSP.add($0, $1) })
     }
 }
+
+extension AudioSampling {
+    // At most 15 × 2.064 s of mono float PCM, even for an hour-long recording.
+    // Keep the original sampling order, which differs from chronological order.
+    static func extract(from stream: FileHandle, duration: Double) -> [Data] {
+        let stride = MemoryLayout<Float>.size
+        let length = Int((window * 16000).rounded()) * stride
+        let ranges = offsets(duration: duration).map { offset in
+            let start = Int((offset * 16000).rounded()) * stride
+            return start..<(start + length)
+        }
+        var buffers = Array(repeating: Data(), count: ranges.count)
+        var position = 0
+        while true {
+            let data = stream.readData(ofLength: 65536)
+            if data.isEmpty { break }
+            let chunk = position..<(position + data.count)
+            for (i, range) in ranges.enumerated() where range.overlaps(chunk) {
+                let part = range.clamped(to: chunk)
+                buffers[i].append(data[(part.lowerBound - position)..<(part.upperBound - position)])
+            }
+            position += data.count
+        }
+        return buffers
+    }
+}

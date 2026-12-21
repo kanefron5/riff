@@ -9,8 +9,6 @@ package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioI
     func setAutomatic(_ id: String, _ enabled: Bool) throws
     func removeSource(_ id: String) throws
     func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int
-    func loudnessEntries() throws -> [LoudnessEntry]
-    func measureLoudness(_ entry: LoudnessEntry, at url: URL) async throws -> Double?
     func snapshot() throws -> Snapshot
     func like(_ trackID: String, _ liked: Bool) throws
     func deleteListens(_ ids: Set<String>) throws
@@ -35,8 +33,7 @@ package protocol AudioIndexRepository: Actor {
     func profileVectors(ids: Set<String>) throws -> [String: [Float]]
     func indexProgress() throws -> AudioProgress
     func resetAudio() throws
-    nonisolated func index(catalog: Catalog, sources: [Source], priorityID: String?,
-                           update: @MainActor (AudioProgress) -> Void) async
+    func analysisPlan(loudness: Bool, recommendations: Bool) throws -> AudioAnalysisPlan
     nonisolated func makeRanker() -> any TrackRanking
 }
 
@@ -45,14 +42,25 @@ package protocol TrackRanking: Actor {
               history: [Listen], recent: [Track], discover: Bool) throws -> [Track]
 }
 
-package struct LoudnessEntry: Sendable {
-    package let id: String
-    package let stamp: String
-    package let gain: Double?
+package struct AudioAnalysisPlan: Sendable {
+    package let gains: [String: Double]
+    package let loudnessIDs: Set<String>
+    package let recommendationIDs: Set<String>
+    package let analyze: @Sendable (Track, Source, Int) async throws -> AudioAnalysisResult
 
-    package init(id: String, stamp: String, gain: Double?) {
-        self.id = id
-        self.stamp = stamp
-        self.gain = gain
+    package init(gains: [String: Double], loudnessIDs: Set<String>, recommendationIDs: Set<String>,
+                 analyze: @escaping @Sendable (Track, Source, Int) async throws -> AudioAnalysisResult) {
+        self.gains = gains
+        self.loudnessIDs = loudnessIDs
+        self.recommendationIDs = recommendationIDs
+        self.analyze = analyze
     }
+}
+
+package struct AudioAnalysisResult: Sendable {
+    package var gain: Double?
+    package var indexed = false
+    package var offline = false
+    package var error: String?
+    package init() {}
 }

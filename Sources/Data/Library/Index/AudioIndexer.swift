@@ -1,95 +1,78 @@
+import AudioSupport
 import Foundation
 import RiffDomain
 
-enum AudioIndexer {
-    static func run(library: Library, catalog: Catalog, sources: [Source],
-                    priorityID: String? = nil, update: @MainActor (AudioProgress) -> Void) async {
-        var state = AudioProgress()
-        do {
-            let items = try await library.indexItems()
-            let folders = Dictionary(uniqueKeysWithValues: sources.filter(\.online).map { ($0.id,$0) })
-            state.total = items.count
-            var pending = items.filter { item in
-                if item.ready { state.indexed += 1; return false }
-                guard let track = catalog.byID[item.id], folders[track.sourceID] != nil else {
-                    state.offline += 1
-                    return false
-                }
-                return true
-            }
-            try Task.checkCancellation()
-            state.running = !pending.isEmpty
-            await update(state)
-            guard !pending.isEmpty else { return }
-            if let priorityID, let index = pending.firstIndex(where: { $0.id == priorityID }) {
-                pending.swapAt(0, index)
-            }
-            let limit = min(pending.count, 4, max(1, ProcessInfo.processInfo.activeProcessorCount / 2))
-            var available = try (0..<limit).map { _ in try Discogs() }
-            var queue = pending.makeIterator()
-            let clock = SuspendingClock()
-            var last = clock.now
-            var completed = 0
-            try await withThrowingTaskGroup(of: (Discogs, Outcome).self) { group in
-                while true {
-                    try Task.checkCancellation()
-                    while let worker = available.last, let item = queue.next() {
-                        available.removeLast()
-                        group.addTask(priority: .background) {
-                            let outcome = try await process(item, worker: worker, library: library,
-                                                            catalog: catalog, folders: folders)
-                            return (worker, outcome)
-                        }
-                    }
-                    guard let (worker, outcome) = try await group.next() else { break }
-                    available.append(worker)
-                    switch outcome {
-                    case .indexed: state.indexed += 1
-                    case .offline: state.offline += 1
-                    case .failed(let message):
-                        state.failed += 1
-                        state.error = message
-                    }
-                    // Measure throughput across workers, ignoring the first cold prediction.
-                    let now = clock.now
-                    let elapsed = last.duration(to: now).components
-                    if completed > 0 {
-                        let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
-                        let previous = state.secondsPerTrack ?? seconds
-                        state.secondsPerTrack = previous + (seconds - previous) / Double(min(completed, 40))
-                    }
-                    last = now
-                    completed += 1
-                    try Task.checkCancellation()
-                    await update(state)
-                }
-            }
-        } catch { state.error = error.localizedDescription }
-        state.running = false
-        if !Task.isCancelled { await update(state) }
+extension Library {
+    package func analysisPlan(loudness: Bool, recommendations: Bool) throws -> AudioAnalysisPlan {
+        let levels = loudness ? try loudnessEntries() : []
+        let items = recommendations ? try indexItems() : []
+        let gains = Dictionary(uniqueKeysWithValues: levels.compactMap { row in row.gain.map { (row.id, $0) } })
+        let pending = Dictionary(uniqueKeysWithValues: levels.filter { $0.gain == nil }.map { ($0.id, $0) })
+        let vectors = Dictionary(uniqueKeysWithValues: items.filter { !$0.ready }.map { ($0.id, $0) })
+        // Reuse a bounded number of Core ML models, independent of the FFmpeg limit.
+        let workers = (0..<min(4, max(1, ProcessInfo.processInfo.activeProcessorCount / 2))).map { _ in AudioIndexer() }
+        return AudioAnalysisPlan(gains: gains, loudnessIDs: Set(pending.keys), recommendationIDs: Set(vectors.keys)) {
+            [self] track, source, slot in
+            try await workers[slot % workers.count].process(track, source: source, library: self,
+                                                           level: pending[track.id], item: vectors[track.id])
+        }
+    }
+}
+
+private actor AudioIndexer {
+    private var model: Discogs?
+
+    private func predictor() throws -> Discogs {
+        if let model { return model }
+        let created = try Discogs()
+        model = created
+        return created
     }
 
-    private enum Outcome: Sendable {
-        case indexed, offline, failed(String)
-    }
-
-    private static func process(_ item: IndexItem, worker: Discogs, library: Library,
-                                catalog: Catalog, folders: [String: Source]) async throws -> Outcome {
+    func process(_ track: Track, source: Source, library: Library, level: LoudnessEntry?,
+                 item: IndexItem?) async throws -> AudioAnalysisResult {
         try Task.checkCancellation()
-        guard let track = catalog.byID[item.id], let source = folders[track.sourceID],
-              let root = LibraryVolumes.resolve(source) else { return .offline }
+        var result = AudioAnalysisResult()
+        guard let root = LibraryVolumes.resolve(source) else {
+            result.offline = true
+            return result
+        }
         let url = root.appendingPathComponent(track.path)
+        let stamp = item?.stamp ?? level?.stamp.components(separatedBy: "|").first
+        guard let stamp else { return result }
+        let file = IndexItem(id: track.id, stamp: stamp, ready: false)
         do {
-            guard item.matches(url) else { throw LibraryScanner.interrupted }
-            let vector = try await worker.analyze(url, duration: track.duration)
-            guard item.matches(url), LibraryVolumes.resolve(source) == root else {
-                throw LibraryScanner.interrupted
+            guard file.matches(url) else { throw LibraryScanner.interrupted }
+            var windows: [Data]?
+            if let level {
+                do {
+                    let output = try await LoudnessScan().run(url, sampling: item == nil ? nil : track.duration)
+                    guard file.matches(url), LibraryVolumes.resolve(source) == root else { throw LibraryScanner.interrupted }
+                    if item != nil { windows = output.windows }
+                    result.gain = try await library.saveGain(output.gain, for: level)
+                } catch {
+                    try Task.checkCancellation()
+                    // A broken full decode can still have readable excerpts.
+                    guard item != nil, file.matches(url) else { throw error }
+                }
             }
-            try await library.save(vector, for: item)
-            return .indexed
+            if let item {
+                try Task.checkCancellation()
+                let worker = try predictor()
+                let vector: [Float]?
+                if let windows {
+                    vector = try await worker.analyze(windows: windows)
+                } else {
+                    vector = try await worker.analyze(url, duration: track.duration)
+                }
+                guard file.matches(url), LibraryVolumes.resolve(source) == root else { throw LibraryScanner.interrupted }
+                try await library.save(vector, for: item)
+                result.indexed = true
+            }
         } catch {
             try Task.checkCancellation()
-            return .failed("\(track.title) · \(error.localizedDescription)")
+            result.error = "\(track.title) · \(error.localizedDescription)"
         }
+        return result
     }
 }

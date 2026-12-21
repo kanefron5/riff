@@ -72,7 +72,6 @@ package final class Store {
         try await library.profileVectors(ids: ids)
     }
 
-    @ObservationIgnored var loudnessTask: Task<Void, Never>?
     package var showGainIndicator = UserDefaults.standard.bool(forKey: "developer.showGain") {
         didSet { UserDefaults.standard.set(showGainIndicator, forKey: "developer.showGain") }
     }
@@ -80,7 +79,7 @@ package final class Store {
     package var normalization = UserDefaults.standard.bool(forKey: "player.normalize") {
         didSet {
             UserDefaults.standard.set(normalization, forKey: "player.normalize")
-            refreshLoudness()
+            refreshAudio()
         }
     }
 
@@ -88,7 +87,7 @@ package final class Store {
     package var resetting = false
     @ObservationIgnored private var ranker: any TrackRanking
     @ObservationIgnored private var audioTask: Task<Void,Never>?
-    @ObservationIgnored private var audioRevision = 0
+    @ObservationIgnored var audioRevision = 0
     @ObservationIgnored var closing = false
     let scanning = ScanState()
     let writes = LibraryState()
@@ -135,8 +134,6 @@ package final class Store {
 
     package func shutdown() async {
         closing = true
-        loudnessTask?.cancel()
-        await loudnessTask?.value
         audioTask?.cancel()
         stopMonitoring()
         player.shutdown()
@@ -169,24 +166,16 @@ extension Store {
         let previous = audioTask
         previous?.cancel()
         progress.running = false
-        guard recommendations, !closing, !resetting else { return }
-        audioTask = Task(priority: .background) { [weak self, library, catalog, sources, paused] in
+        player.normalizationEnabled = normalization
+        if !normalization {
+            player.gains = [:]
+            loudnessStatus = ""
+        }
+        guard !closing, !resetting, normalization || recommendations else { return }
+        audioTask = Task(priority: .utility) { [weak self] in
             await previous?.value
             guard !Task.isCancelled else { return }
-            if paused {
-                do {
-                    let progress = try await library.indexProgress()
-                    if !Task.isCancelled {
-                        self?.progress = progress
-                    }
-                } catch { self?.progress.error = error.localizedDescription }
-                return
-            }
-            await library.index(catalog: catalog, sources: sources, priorityID: priorityID) { [weak self] value in
-                guard !Task.isCancelled else { return }
-                if value.indexed != self?.progress.indexed { self?.audioRevision += 1 }
-                self?.progress = value
-            }
+            await self?.runAnalysis(priorityID: priorityID)
         }
     }
 

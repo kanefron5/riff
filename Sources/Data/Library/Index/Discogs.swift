@@ -114,8 +114,25 @@ actor Discogs {
             let samples = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
             if AudioSampling.audible(samples) { sampling.add(try predict(samples)) }
         }
+        return try finish(sampling, failed: failed)
+    }
+
+    private func finish(_ sampling: AudioSampling, failed: Bool) throws -> [Float]? {
         if let result = sampling.result { return result }
         guard !failed, sampling.vectors.isEmpty else { throw AudioDecodingError.unreadable }
         return nil
+    }
+
+    func analyze(windows: [Data]) throws -> [Float]? {
+        var sampling = AudioSampling()
+        var failed = false
+        for data in windows {
+            if sampling.vectors.count >= sampling.target { break }
+            try Task.checkCancellation()
+            guard data.count >= 4 else { failed = true; continue }
+            let samples = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            if AudioSampling.audible(samples) { sampling.add(try predict(samples)) }
+        }
+        return try finish(sampling, failed: failed)
     }
 }

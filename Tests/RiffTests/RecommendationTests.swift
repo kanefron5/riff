@@ -113,9 +113,15 @@ final class RecommendationTests: XCTestCase {
         _ = try await library.scan(source.id) { _ in }
         let snapshot = try await library.snapshot()
         XCTAssertEqual(snapshot.tracks.count, 1)
-        await AudioIndexer.run(library: library, catalog: Catalog(snapshot.tracks), sources: snapshot.sources) {
-            XCTAssertNil($0.error)
-        }
+        let track = try XCTUnwrap(snapshot.tracks.first)
+        let plan = try await library.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertEqual(plan.loudnessIDs, [track.id])
+        XCTAssertEqual(plan.recommendationIDs, [track.id])
+        let combined = try await plan.analyze(track, source, 0)
+        XCTAssertTrue(combined.indexed, combined.error ?? "")
+        let gain = try XCTUnwrap(combined.gain)
+        let separate = try await LoudnessScan().run(url)
+        XCTAssertEqual(separate.gain, gain)
         let reopened = try Library(directory: root)
         let items = try await reopened.indexItems()
         XCTAssertEqual(items.map(\.ready), [true])
@@ -123,6 +129,18 @@ final class RecommendationTests: XCTestCase {
         let vector = try XCTUnwrap(reader.audioVectors().values.first)
         XCTAssertEqual(vector.count, 1280)
         XCTAssertEqual(vDSP.dot(vector,vector), 1, accuracy: 0.0001)
+        let cached = try await reopened.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertTrue(cached.loudnessIDs.isEmpty && cached.recommendationIDs.isEmpty)
+        try await reopened.resetAudio()
+        let rebuild = try await reopened.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertEqual(rebuild.gains[track.id], gain)
+        XCTAssertTrue(rebuild.loudnessIDs.isEmpty)
+        XCTAssertEqual(rebuild.recommendationIDs, [track.id])
+        let result = try await rebuild.analyze(track, source, 0)
+        XCTAssertNil(result.gain)
+        XCTAssertTrue(result.indexed)
+        let rebuilt = try XCTUnwrap(reader.audioVectors().values.first)
+        XCTAssertGreaterThan(vDSP.dot(vector, rebuilt), 0.99)
         try FileManager.default.setAttributes([.modificationDate:Date(timeIntervalSinceNow: 200)], ofItemAtPath: url.path)
         _ = try await reopened.scan(source.id) { _ in }
         let changed = try await reopened.indexItems()
@@ -187,5 +205,69 @@ extension RecommendationTests {
         XCTAssertEqual(result.keys.count, 10)
         XCTAssertFalse(result.keys.contains(tracks[0].albumKey))
         XCTAssertEqual(Set(result.keys.prefix(4).compactMap { catalog.albums[$0]?.first?.creditedArtist }).count, 4)
+    }
+}
+
+extension RecommendationTests {
+    func testSharedAnalysisPreservesIndependentCaches() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let music = root.appendingPathComponent("music")
+        try FileManager.default.createDirectory(at: music, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100))
+        buffer.frameLength = 44100
+        for channel in 0..<2 {
+            let samples = try XCTUnwrap(buffer.floatChannelData?[channel])
+            samples.update(repeating: 0, count: 44100)
+        }
+        for i in 0..<4 {
+            let url = music.appendingPathComponent("\(i).wav")
+            try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+        }
+        let db = try Library(directory: root)
+        let source = try await db.add(music, automatic: false)
+        _ = try await db.scan(source.id) { _ in }
+        let state = try await db.snapshot()
+        let tracks = state.tracks.sorted { $0.path < $1.path }
+        guard tracks.count == 4 else { return XCTFail("Expected four tracks") }
+        let levels = try await db.loudnessEntries()
+        let items = try await db.indexItems()
+        for i in [1, 3] {
+            let level = try XCTUnwrap(levels.first { $0.id == tracks[i].id })
+            _ = try await db.saveGain(0.75, for: level)
+        }
+        for i in [2, 3] {
+            let item = try XCTUnwrap(items.first { $0.id == tracks[i].id })
+            try await db.save(nil, for: item)
+        }
+        let plan = try await db.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertEqual(plan.loudnessIDs, [tracks[0].id, tracks[2].id])
+        XCTAssertEqual(plan.recommendationIDs, [tracks[0].id, tracks[1].id])
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<3 {
+                group.addTask {
+                    let result = try await plan.analyze(tracks[index], source, index)
+                    XCTAssertNil(result.error)
+                    XCTAssertEqual(result.indexed, index != 2)
+                    XCTAssertEqual(result.gain, index == 1 ? nil : 1)
+                }
+            }
+            try await group.waitForAll()
+        }
+        let after = try await db.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertTrue(after.loudnessIDs.isEmpty)
+        XCTAssertTrue(after.recommendationIDs.isEmpty)
+        XCTAssertEqual(after.gains[tracks[1].id], 0.75)
+        XCTAssertEqual(after.gains[tracks[3].id], 0.75)
+    }
+
+    func testSharedAnalysisCancellation() async throws {
+        let scan = LoudnessScan()
+        scan.cancel()
+        do {
+            _ = try await scan.run(URL(fileURLWithPath: "/unused"), sampling: 180)
+            XCTFail("Cancelled scan started")
+        } catch is CancellationError {}
     }
 }

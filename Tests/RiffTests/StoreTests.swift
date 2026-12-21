@@ -59,10 +59,8 @@ extension StoreTests {
 extension StoreTests {
     func testLoudnessFollowsUpcomingQueueBeforeLibrary() {
         let ids = ["other", "current", "next", "later", "inserted"]
-        var pending = Dictionary(uniqueKeysWithValues: ids.map {
-            ($0, LoudnessEntry(id: $0, stamp: "", gain: nil))
-        })
-        var order = LoudnessOrder(library: ids)
+        var pending = Set(ids)
+        var order = AnalysisOrder(library: ids)
         func track(_ id: String) -> Track {
             Track(id: id, sourceID: "test", path: id, title: id, artist: "", album: "",
                   albumArtist: "", genre: "", year: 0, disc: 1, number: 1,
@@ -72,7 +70,7 @@ extension StoreTests {
         queue += [track("next"), track("later")]
         var revision = UUID()
         func next() -> String? {
-            order.next(queue: queue, revision: revision, index: 0, pending: &pending)?.id
+            order.next(queue: queue, revision: revision, index: 0, pending: &pending)
         }
         XCTAssertEqual(next(), "next")
         queue.insert(track("inserted"), at: 1)
@@ -87,21 +85,22 @@ extension StoreTests {
 
 extension StoreTests {
     @MainActor
-    func testLoudnessPoolRefillsAndLimitsConcurrency() async throws {
+    func testAnalysisPoolRefillsAndLimitsConcurrency() async throws {
         for thermal in [ProcessInfo.ThermalState.nominal, .serious, .critical] {
             var pending = Array(0..<7)
             var slots = [Int]()
             var completed = [String]()
-            try await LoudnessPool.run(thermalState: { thermal }, next: {
+            try await AnalysisPool.run(thermalState: { thermal }, next: {
                 guard let id = pending.popLast() else { return nil }
-                let entry = LoudnessEntry(id: String(id), stamp: "", gain: nil)
-                return LoudnessPool.Job(entry: entry, url: URL(fileURLWithPath: "/test"), duration: 60)
-            }, measure: { job in
-                job.entry.id == "4" ? nil : 1
-            }, finished: { job, gain in
-                XCTAssertEqual(gain, job.entry.id == "4" ? nil : 1)
-                completed.append(job.entry.id)
-            }, progress: { slots.append($0) })
+                return String(id)
+            }, measure: { id, _ in
+                var result = AudioAnalysisResult()
+                result.gain = id == "4" ? nil : 1
+                return result
+            }, finished: { id, result in
+                XCTAssertEqual(result.gain, id == "4" ? nil : 1)
+                completed.append(id)
+            }, progress: { if $0 > 0 { slots.append($0) } })
             XCTAssertEqual(slots, thermal == .nominal ? [3, 3, 3, 3, 3, 2, 1] : Array(repeating: 1, count: 7))
             XCTAssertEqual(completed.sorted(), (0..<7).map(String.init))
         }

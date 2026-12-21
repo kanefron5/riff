@@ -23,10 +23,5 @@ extension Library {
         return AudioProgress(total: items.count, indexed: items.filter(\.ready).count)
     }
 
-    package nonisolated func index(catalog: Catalog, sources: [Source], priorityID: String?,
-                                   update: @MainActor (AudioProgress) -> Void) async {
-        await AudioIndexer.run(library: self, catalog: catalog, sources: sources, priorityID: priorityID, update: update)
-    }
-
     package nonisolated func makeRanker() -> any TrackRanking { Ranker() }
 }

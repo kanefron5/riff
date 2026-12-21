@@ -2,8 +2,14 @@ import AudioSupport
 import Foundation
 import RiffDomain
 
+struct LoudnessEntry: Sendable {
+    let id: String
+    let stamp: String
+    let gain: Double?
+}
+
 extension Library {
-    package func loudnessEntries() throws -> [LoudnessEntry] {
+    func loudnessEntries() throws -> [LoudnessEntry] {
         try db.query("""
             SELECT t.id, t.identity || ':' || t.signature, l.gain
             FROM current_tracks t LEFT JOIN loudness l
@@ -13,18 +19,9 @@ extension Library {
         }
     }
 
-    package func measureLoudness(_ entry: LoudnessEntry, at url: URL) async throws -> Double? {
-        guard let tool = AudioTools.url("ffmpeg") else { throw AudioDecodingError.noDecoder }
-        let scan = LoudnessScan()
-        let result = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .utility).async {
-                    continuation.resume(returning: scan.run(tool, url))
-                }
-            }
-        } onCancel: { scan.cancel() }
+    func saveGain(_ gain: Double?, for entry: LoudnessEntry) throws -> Double? {
         try Task.checkCancellation()
-        guard let result else { return nil }
+        guard let result = gain else { return nil }
         // A rescan may have replaced the file while FFmpeg was reading it.
         return try db.query("""
             INSERT OR REPLACE INTO loudness(track_id,stamp,gain)
@@ -46,27 +43,60 @@ final class LoudnessScan: @unchecked Sendable {
         }
     }
 
-    func run(_ tool: URL, _ url: URL) -> Double? {
-        let pipe = Pipe()
-        do {
+    struct Output: Sendable {
+        let gain: Double?
+        let windows: [Data]
+    }
+
+    // Drain both pipes concurrently. A full stderr pipe must never block the PCM stream.
+    private func read<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async { continuation.resume(returning: body()) }
+        }
+    }
+
+    func run(_ url: URL, sampling duration: Double? = nil) async throws -> Output {
+        guard let tool = AudioTools.url("ffmpeg") else { throw AudioDecodingError.noDecoder }
+        let exited = DispatchGroup()
+        let log = Pipe()
+        let pcm = duration == nil ? nil : Pipe()
+        return try await withTaskCancellationHandler {
             try lock.withLock {
                 guard !cancelled else { throw CancellationError() }
                 process.executableURL = tool
                 process.qualityOfService = .utility
                 process.standardInput = FileHandle.nullDevice
-                process.standardOutput = FileHandle.nullDevice
-                process.standardError = pipe
-                process.arguments = ["-nostdin", "-hide_banner", "-nostats", "-xerror",
+                process.standardOutput = pcm ?? FileHandle.nullDevice
+                process.standardError = log
+                var args = ["-nostdin", "-hide_banner", "-nostats", "-xerror",
                     "-threads", "1", "-filter_threads", "1",
                     "-protocol_whitelist", "file", "-i", url.path, "-map", "0:a:0",
                     "-af", "ebur128=peak=true:framelog=verbose", "-threads", "1", "-f", "null", "-"]
-                try process.run()
+                if pcm != nil {
+                    // Both outputs share one decoder. Never downmix the loudness branch.
+                    args += ["-map", "0:a:0", "-ac", "1", "-ar", "16000", "-threads", "1", "-f", "f32le", "pipe:1"]
+                }
+                process.arguments = args
+                // Launch and pipe draining may run on different threads. Do not rely on
+                // the launch thread's run loop to deliver waitUntilExit().
+                exited.enter()
+                process.terminationHandler = { _ in exited.leave() }
+                do { try process.run() }
+                catch { exited.leave(); throw error }
             }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return nil }
-            return Self.gain(from: String(decoding: data, as: UTF8.self))
-        } catch { return nil }
+            async let report = read { log.fileHandleForReading.readDataToEndOfFile() }
+            let windows = await read { () -> [Data] in
+                guard let duration, let pcm else { return [] }
+                return AudioSampling.extract(from: pcm.fileHandleForReading, duration: duration)
+            }
+            let data = await report
+            await withCheckedContinuation { continuation in
+                exited.notify(queue: .global(qos: .utility)) { continuation.resume() }
+            }
+            try Task.checkCancellation()
+            guard process.terminationStatus == 0 else { throw AudioDecodingError.unreadable }
+            return Output(gain: Self.gain(from: String(decoding: data, as: UTF8.self)), windows: windows)
+        } onCancel: { self.cancel() }
     }
 
     static func gain(from report: String) -> Double? {
