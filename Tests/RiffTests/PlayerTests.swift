@@ -548,3 +548,35 @@ extension PlayerTests {
         XCTAssertGreaterThan(player.elapsed, 0.2)
     }
 }
+
+extension PlayerTests {
+    @MainActor
+    func testAnalysisOnlyChangesGainOnNextLoad() async throws {
+        let suite = "Gain-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(suite).wav")
+        let player = Player(systemIntegration: false, defaults: defaults)
+        defer {
+            player.shutdown()
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: url)
+        }
+        try writeSilence(at: url, seconds: 6)
+        player.resolve = { _ in url }
+        player.normalizationEnabled = true
+        player.volume = 0.8
+        player.play([track("song")], at: 0)
+        for _ in 0..<100 where !player.playing { try await Task.sleep(for: .milliseconds(20)) }
+        let first = try XCTUnwrap(player.audio?.player)
+        player.gains["song"] = 0.5
+        player.pause()
+        player.resume()
+        XCTAssertEqual(first.volume, 0.8, accuracy: 0.001)
+        player.volume = 0.6
+        XCTAssertEqual(first.volume, 0.6, accuracy: 0.001)
+        player.play(at: 0)
+        for _ in 0..<100 where !player.playing { try await Task.sleep(for: .milliseconds(20)) }
+        let second = try XCTUnwrap(player.audio?.player)
+        XCTAssertEqual(second.volume, 0.3, accuracy: 0.001)
+    }
+}

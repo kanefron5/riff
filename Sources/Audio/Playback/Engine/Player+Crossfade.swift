@@ -13,7 +13,7 @@ extension Player {
     final class Fade {
         fileprivate var preparation: Task<Void, Never>?
         fileprivate var preloader: PlayerDecoder?
-        var incoming: Incoming?
+        fileprivate var incoming: Incoming?
         fileprivate var overlap = 0.0
     }
 
@@ -45,13 +45,16 @@ extension Player {
 
     func updateVolumes(ramp: TimeInterval = 0) {
         let fraction = fade.overlap > 0 ? min(1, max(0, 1 - (duration - elapsed) / fade.overlap)) : 0
+        let normalized = normalizationEnabled
+        let master = volume
+        func level(_ file: PlayerAudio) -> Double {
+            min(1, master * (normalized ? file.gain : 1) / file.preamp)
+        }
         if let audio {
-            let level = min(1, volume * gain(current) / audio.preamp)
-            audio.player.setVolume(Float(level * (1 - fraction)), fadeDuration: ramp)
+            audio.player.setVolume(Float(level(audio) * (1 - fraction)), fadeDuration: ramp)
         }
         if let incoming = fade.incoming {
-            let level = min(1, volume * gain(incoming.track) / incoming.file.preamp)
-            incoming.file.player.volume = Float(level * fraction)
+            incoming.file.player.volume = Float(level(incoming.file) * fraction)
         }
     }
 

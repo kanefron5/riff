@@ -7,9 +7,11 @@ import RiffDomain
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package var gains: [String: Double] = [:]
-    package func refreshGain(for id: String? = nil) {
-        if id == nil || id == current?.id || id == fade.incoming?.track.id {
-            updateVolumes(ramp: playing && overlap == 0 ? 0.4 : 0)
+    package var normalizationEnabled = false {
+        didSet {
+            if oldValue != normalizationEnabled {
+                updateVolumes(ramp: playing && overlap == 0 ? 0.4 : 0)
+            }
         }
     }
 

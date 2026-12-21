@@ -5,9 +5,9 @@ extension Store {
     func refreshLoudness() {
         loudnessTask?.cancel()
         loudnessStatus = ""
+        player.normalizationEnabled = normalization
         guard normalization, !closing else {
             player.gains = [:]
-            player.refreshGain()
             return
         }
         loudnessTask = Task(priority: .utility) {
@@ -17,7 +17,6 @@ extension Store {
                 player.gains = Dictionary(uniqueKeysWithValues: entries.compactMap { entry in
                     entry.gain.map { (entry.id, $0) }
                 })
-                player.refreshGain()
                 var pending = Dictionary(uniqueKeysWithValues: entries.filter { $0.gain == nil }.map { ($0.id, $0) })
                 var remaining = catalog.tracks.reversed().map(\.id)
                 var eta = LoudnessETA()
@@ -57,7 +56,6 @@ extension Store {
                     eta.finish(duration: track.duration, elapsed: gain == nil ? nil : elapsed)
                     if let gain {
                         player.gains[entry.id] = gain
-                        player.refreshGain(for: entry.id)
                     } else { failed += 1 }
                 }
                 loudnessStatus = "Проанализировано: \(player.gains.count) из \(entries.count)"

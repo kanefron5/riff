@@ -6,11 +6,14 @@ import Foundation
 /// obsolete loading task completes after the user has selected another track.
 final class PlayerAudio: @unchecked Sendable {
     let player: AVAudioPlayer
+    // Keep the correction paired with the decoded audio, including during crossfade.
+    let gain: Double
     let preamp: Double
     private let temporaryURL: URL?
     var converted: Bool { temporaryURL != nil }
 
-    fileprivate init(url: URL, temporary: Bool = false, preamp: Double = 1) throws {
+    fileprivate init(url: URL, temporary: Bool = false, gain: Double, preamp: Double = 1) throws {
+        self.gain = gain
         self.preamp = preamp
         player = try AVAudioPlayer(contentsOf: url)
         guard player.duration.isFinite, player.duration > 0 else { throw PlayerDecoder.Failure.unreadable }
@@ -47,16 +50,16 @@ final class PlayerDecoder: @unchecked Sendable {
     func open(_ url: URL, convert: Bool = false, gain: Double = 1) throws -> PlayerAudio {
         // AVAudioPlayer only attenuates. Apply positive gain during lossless PCM preparation.
         if gain > 1 {
-            do { return try decode(url, convert: true, preamp: gain) }
+            do { return try decode(url, convert: true, gain: gain, preamp: gain) }
             catch { try checkCancellation() }
         }
-        return try decode(url, convert: convert, preamp: 1)
+        return try decode(url, convert: convert, gain: gain, preamp: 1)
     }
 
-    private func decode(_ url: URL, convert: Bool, preamp: Double) throws -> PlayerAudio {
+    private func decode(_ url: URL, convert: Bool, gain: Double, preamp: Double) throws -> PlayerAudio {
         try checkCancellation()
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing }
-        if !convert, let file = try? PlayerAudio(url: url) { return file }
+        if !convert, let file = try? PlayerAudio(url: url, gain: gain) { return file }
         try checkCancellation()
         guard let executable = AudioTools.url("ffmpeg") else { throw Failure.noDecoder }
 
@@ -82,7 +85,7 @@ final class PlayerDecoder: @unchecked Sendable {
             lock.withLock { process = nil }
             try checkCancellation()
             guard ffmpeg.terminationStatus == 0 else { throw Failure.unreadable }
-            return try PlayerAudio(url: output, temporary: true, preamp: preamp)
+            return try PlayerAudio(url: output, temporary: true, gain: gain, preamp: preamp)
         } catch {
             try? FileManager.default.removeItem(at: output)
             throw error
