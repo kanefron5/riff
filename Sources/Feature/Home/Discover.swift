@@ -74,25 +74,3 @@ package struct Discover: View {
         }.onPreferenceChange(ShortcutTintKey.self) { tint = $0 }
     }
 }
-
-struct HomeHeading: View {
-    @Environment(Store.self) private var store
-    let title: String
-    let page: Page?
-
-    init(_ title: String, page: Page? = nil) {
-        self.title = title
-        self.page = page
-    }
-
-    var body: some View {
-        let label = Text(title).font(.system(size: 23, weight: .bold)).lineLimit(1)
-        Group {
-            if let page {
-                Button { store.go(page) } label: { label }
-            } else {
-                label
-            }
-        }.padding(.top, 30).padding(.bottom, 10)
-    }
-}
