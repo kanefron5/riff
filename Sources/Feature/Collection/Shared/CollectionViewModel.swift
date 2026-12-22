@@ -19,6 +19,30 @@ import RiffDomain
         let sort: TrackSortOrder
     }
 
+    private(set) var snapshot: (Key, HistoryStats, CollectionContent)?
+    private var requested: Key?
+
+    func update(page: Page, catalog: Catalog, history: [Listen], historyRevision: UUID,
+                search: [Track], revision: UUID) async {
+        let key = Key(catalog: catalog.revision, albumArtistsOnly: catalog.albumArtistsOnly, page: page,
+                      history: page == .replays || page.isArtist ? historyRevision : nil,
+                      search: revision, genre: genre, filter: filter, sort: sort)
+        requested = key
+        guard snapshot?.0 != key else { return }
+        let task = Task.detached(priority: .userInitiated) {
+            let stats = HistoryStats(key.history == nil ? [] : history)
+            let items = page == .search ? search : catalog.playbackItems(page, stats: stats)
+            guard !Task.isCancelled else { return nil as (Key, HistoryStats, CollectionContent)? }
+            return (key, stats, CollectionContent(items: items, page: page, genre: key.genre,
+                                                  filter: key.filter, sort: key.sort))
+        }
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: { task.cancel() }
+        guard !Task.isCancelled, requested == key, let result else { return }
+        snapshot = result
+    }
+
     private let cache = ListCache<Key, (HistoryStats, CollectionContent)>()
 
     func content(page: Page, catalog: Catalog, history: [Listen], historyRevision: UUID,

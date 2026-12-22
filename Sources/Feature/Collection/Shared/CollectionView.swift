@@ -56,15 +56,42 @@ package struct CollectionView<Supplement: View>: View {
 
     package var body: some View {
         let c = store.catalog
-        let (key, stats, content) = model.content(page: page, catalog: c, history: store.listens,
-                                                  historyRevision: store.historyRevision, search: searchResults,
-                                                  revision: searchRevision ?? c.revision)
+        let revision = searchRevision ?? c.revision
+        let request = Request(page: page, catalog: c.revision, artistsOnly: c.albumArtistsOnly,
+                              history: page == .replays || page.isArtist ? store.historyRevision : nil,
+                              search: revision, genre: model.genre, filter: model.filter, sort: model.sort)
+        Group {
+            if let snapshot = model.snapshot {
+                collection(snapshot)
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: request) {
+            await model.update(page: page, catalog: c, history: store.listens, historyRevision: store.historyRevision,
+                               search: searchResults, revision: revision)
+        }
+    }
+
+    private struct Request: Equatable {
+        let page: Page
+        let catalog: UUID
+        let artistsOnly: Bool
+        let history: UUID?
+        let search: UUID
+        let genre: String?
+        let filter: String
+        let sort: TrackSortOrder
+    }
+
+    private func collection(_ snapshot: (CollectionViewModel.Key, HistoryStats, CollectionContent)) -> some View {
+        let (key, stats, content) = snapshot
         let items = content.items
         let shown = content.shown
         let unavailableGenre = content.activeGenre == nil ? key.genre : nil
         let previewCount = content.previewCount
         let collapsible = content.collapsible
-        GeometryReader { geo in
+        return GeometryReader { geo in
             let width = geo.size.width
             let artworkSize = max(100, min(224, width * 0.214))
             ScrollView {

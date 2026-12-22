@@ -33,7 +33,12 @@ extension Catalog {
     func searchTracks(_ query: String) async -> [Track]? {
         try? await Task.sleep(for: .milliseconds(130))
         guard !Task.isCancelled else { return nil }
-        let result = await Task.detached(priority: .userInitiated) { self.matches(query) }.value
+        let task = Task.detached(priority: .userInitiated) { self.matches(query) }
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
         return Task.isCancelled ? nil : result
     }
 }

@@ -37,11 +37,14 @@ struct CollectionContent {
         genres = available.sorted()
         let selected = genre.flatMap { available.contains($0) ? $0 : nil }
         activeGenre = selected
-        shown = sort.sort(items.filter { track in
-            guard selected == nil || track.genre == selected else { return false }
-            return filter.isEmpty || (track.title + " " + track.artist + " " + track.album)
-                .localizedStandardContains(filter)
-        })
+        var filtered = [Track]()
+        for (index, track) in items.enumerated() {
+            if index.isMultiple(of: 128), Task.isCancelled { break }
+            guard selected == nil || track.genre == selected else { continue }
+            if filter.isEmpty || (track.title + " " + track.artist + " " + track.album)
+                .localizedStandardContains(filter) { filtered.append(track) }
+        }
+        shown = Task.isCancelled ? [] : sort.sort(filtered)
         let limit = 5
         previewCount = page.isArtist && filter.isEmpty && shown.count > limit ? limit : 0
     }

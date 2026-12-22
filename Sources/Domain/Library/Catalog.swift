@@ -73,9 +73,13 @@ package struct Catalog: Sendable {
     private var albumArtistTracks: [String:[Track]]
     package var albumArtistsOnly = false
     package var artistNames: [String] { albumArtistsOnly ? albumArtistNames : trackArtistNames }
+    private let searchFields: [String:String]
     package let sourceCounts: [String:Int]
 
     package init(_ tracks: [Track] = [], _ playlists: [Playlist] = []) {
+        searchFields = Dictionary(uniqueKeysWithValues: tracks.map {
+            ($0.id, [$0.title, $0.artist, $0.album, $0.albumArtist, $0.genre, $0.path].joined(separator: " "))
+        })
         self.tracks = tracks.sorted {
             $0.added == $1.added ? $0.path.localizedStandardCompare($1.path) == .orderedAscending : $0.added > $1.added
         }
@@ -190,12 +194,16 @@ package struct Catalog: Sendable {
     }
 
     package func matches(_ query: String) -> [Track] {
-        let words = query.split(whereSeparator: { $0.isWhitespace })
+        let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return tracks }
-        return tracks.filter { t in
-            let line = [t.title, t.artist, t.album, t.albumArtist, t.genre, t.path].joined(separator: " ")
-            return words.allSatisfy { line.localizedStandardContains(String($0)) }
+        var result = [Track]()
+        for (index, track) in tracks.enumerated() {
+            if index.isMultiple(of: 128), Task.isCancelled { return [] }
+            guard let line = searchFields[track.id],
+                  words.allSatisfy({ line.localizedStandardContains($0) }) else { continue }
+            result.append(track)
         }
+        return result
     }
 }
 

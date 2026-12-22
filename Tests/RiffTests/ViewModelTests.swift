@@ -70,6 +70,28 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(remaining.shown, [jazz])
     }
 
+    @MainActor
+    func testLatestCollectionAndSearchRequestsWin() async {
+        var path = track
+        path.id = "2"
+        path.path = "Музыка/Рок.flac"
+        let catalog = Catalog([track, path])
+        XCTAssertEqual(catalog.matches("Рок.flac Band").map(\.id), ["2"])
+        let model = CollectionViewModel()
+        model.filter = "missing"
+        let old = Task {
+            await model.update(page: .tracks, catalog: catalog, history: [], historyRevision: catalog.revision,
+                               search: [], revision: catalog.revision)
+        }
+        await Task.yield()
+        old.cancel()
+        model.filter = "Band"
+        await model.update(page: .tracks, catalog: catalog, history: [], historyRevision: catalog.revision,
+                           search: [], revision: catalog.revision)
+        await old.value
+        XCTAssertEqual(Set(model.snapshot?.2.shown.map(\.id) ?? []), ["1", "2"])
+    }
+
     func testHistoryRangeMovesAtMidnight() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
