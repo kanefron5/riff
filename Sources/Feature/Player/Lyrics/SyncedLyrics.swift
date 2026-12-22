@@ -24,7 +24,7 @@ struct SyncedLyrics: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(lyrics.lines.indices, id: \.self) { index in
                         let line = lyrics.lines[index]
                         if line.text.isEmpty {
@@ -46,7 +46,7 @@ struct SyncedLyrics: View {
                 .padding(.bottom, viewport.height * 0.5)
             }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting { following = false }
+                if phase == .interacting || phase == .tracking { following = false }
             }
             .onReceive(player.$elapsed.map(lyrics.index(at:)).removeDuplicates()) { index in
                 if active != index { active = index }
@@ -105,8 +105,6 @@ private struct LyricRow: View, Equatable {
                 .fixedSize(horizontal: false, vertical: true)
                 .underline(hovered)
                 .foregroundStyle(current || hovered ? Color.white : Color.lyricUpcoming.opacity(past ? 0.5 : 1))
-                .animation(.easeOut(duration: 0.15), value: hovered)
-                .animation(.easeInOut(duration: 0.22), value: current)
         }
         .buttonStyle(RiffButtonStyle())
         .onHover { hovered = $0 }
