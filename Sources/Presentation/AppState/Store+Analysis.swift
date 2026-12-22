@@ -2,10 +2,21 @@ import Foundation
 import RiffDomain
 
 extension Store {
+    func finishRecommendationAnalysis(_ id: String) {
+        pendingAnalysisIDs.remove(id)
+        if id == analyzingRadioID { radioWait?.signal.continuation.finish() }
+    }
+
     func runAnalysis(priorityID: String?) async {
         let rank = recommendations && !paused
         let levels = normalization
-        defer { if !Task.isCancelled { progress.running = false } }
+        defer {
+            if !Task.isCancelled {
+                pendingAnalysisIDs.removeAll()
+                progress.running = false
+                radioWait?.signal.continuation.finish()
+            }
+        }
         do {
             if recommendations && paused {
                 let saved = try await library.indexProgress()
@@ -23,10 +34,11 @@ extension Store {
             let rec = plan.recommendationIDs.intersection(online)
             var pending = loud.union(rec)
             let ids = catalog.tracks.map(\.id)
-            // Upcoming playback always wins. Then prefer work that produces both indexes.
+            // After radio and queued tracks, prefer work that produces both indexes.
             let shared = loud.intersection(rec)
             var order = AnalysisOrder(library: ids.filter(shared.contains) + ids.filter { !shared.contains($0) })
-            var priority = priorityID.flatMap { rec.contains($0) && !loud.contains($0) ? $0 : nil }
+            pendingAnalysisIDs = rec
+            if let seed = analyzingRadioID, !rec.contains(seed) { radioWait?.signal.continuation.finish() }
             var eta = LoudnessETA()
             for id in loud { if let track = tracks[id] { eta.add(duration: track.duration) } }
             var unavailable = plan.loudnessIDs.count - loud.count
@@ -41,12 +53,8 @@ extension Store {
             var last: Double?
             var completed = 0
             @MainActor func nextID() -> String? {
-                if let id = priority {
-                    priority = nil
-                    if let first = pending.remove(id) { return first }
-                }
-                return order.next(queue: player.queue, revision: player.queueRevision,
-                                  index: player.index, pending: &pending)
+                order.next(queue: player.queue, revision: player.queueRevision, index: player.index,
+                           priority: analyzingRadioID ?? priorityID, pending: &pending)
             }
             let modelLimit = min(4, max(1, ProcessInfo.processInfo.activeProcessorCount / 2))
             try await AnalysisPool.run(next: {
@@ -66,6 +74,7 @@ extension Store {
                     else { failed += 1 }
                 }
                 if rec.contains(id) {
+                    finishRecommendationAnalysis(id)
                     if result.indexed {
                         progress.indexed += 1
                         audioRevision += 1
@@ -150,7 +159,8 @@ struct AnalysisOrder {
     }
 
     mutating func next(queue: [Track], revision: UUID, index: Int,
-                       pending: inout Set<String>) -> String? {
+                       priority: String? = nil, pending: inout Set<String>) -> String? {
+        if let priority, let entry = pending.remove(priority) { return entry }
         // Resume at the next candidate unless playback moved or the queue changed.
         if self.revision != revision || position != index {
             self.revision = revision

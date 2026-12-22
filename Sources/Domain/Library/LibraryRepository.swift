@@ -34,9 +34,14 @@ package protocol LyricsRepository: Actor {
     func clearLyricsCache() throws
 }
 
+package enum RadioSeedState: Sendable {
+    case pending, ready, silent, unavailable
+}
+
 package protocol AudioIndexRepository: Actor {
     nonisolated func albumVectors() async throws -> [String: [Float]]
     func profileVectors(ids: Set<String>) throws -> [String: [Float]]
+    func radioSeedState(_ id: String) throws -> RadioSeedState
     func indexProgress() throws -> AudioProgress
     func resetAudio() throws
     func analysisPlan(loudness: Bool, recommendations: Bool) throws -> AudioAnalysisPlan

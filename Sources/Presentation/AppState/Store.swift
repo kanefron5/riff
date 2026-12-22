@@ -83,6 +83,15 @@ package final class Store {
         }
     }
 
+    final class RadioWait {
+        let id: String
+        let signal = AsyncStream<Void>.makeStream()
+        init(_ id: String) { self.id = id }
+    }
+
+    var radioWait: RadioWait?
+    package var analyzingRadioID: String? { radioWait?.id }
+    @ObservationIgnored var pendingAnalysisIDs = Set<String>()
     package var progress = AudioProgress()
     package var resetting = false
     @ObservationIgnored private var ranker: any TrackRanking
@@ -104,7 +113,7 @@ package final class Store {
             await self?.recommendationsFor(mode, recent: recent, limit: 1).first
         }
         player.radioTracks = { [weak self] seed, recent in
-            await self?.recommendationsFor(.radio(seed.id), recent: recent, limit: 24) ?? []
+            await self?.radioSelection(seed, recent: recent) ?? []
         }
         player.onListen = { [weak self] event in self?.record(event) }
         player.onError = { [weak self] message in self?.alert = message }
@@ -153,14 +162,50 @@ extension Store {
         player.autoContinue = recommendations && continuation
     }
 
+    func radioSelection(_ seed: Track, recent: [Track]) async -> [Track] {
+        do {
+            var state = try await library.radioSeedState(seed.id)
+            try Task.checkCancellation()
+            if state == .pending && !paused && !offline(seed) {
+                let wait = RadioWait(seed.id)
+                radioWait = wait
+                defer { if radioWait === wait { radioWait = nil } }
+                if !pendingAnalysisIDs.contains(seed.id) {
+                    // Recheck in case the worker finished while SQLite was answering.
+                    state = try await library.radioSeedState(seed.id)
+                    try Task.checkCancellation()
+                    if state == .pending && !paused { refreshAudio(priorityID: seed.id) }
+                }
+                if state == .pending && !paused {
+                    var iterator = wait.signal.stream.makeAsyncIterator()
+                    _ = await iterator.next()
+                    try Task.checkCancellation()
+                    state = try await library.radioSeedState(seed.id)
+                }
+            }
+            try Task.checkCancellation()
+            switch state {
+            case .ready:
+                return await recommendationsFor(.radio(seed.id), recent: recent, limit: 24)
+            case .silent: message("В треке тишина. Выберите другую песню для радио.")
+            case .unavailable: message("Трек недоступен для радио.")
+            case .pending:
+                if paused { message("Анализ на паузе. Возобновите его в настройках и запустите радио снова.") }
+                else if offline(seed) { message("Подключите диск с треком и запустите радио снова.") }
+                else { message("Не удалось проанализировать трек для радио.") }
+            }
+        } catch { if !Task.isCancelled { message(error.localizedDescription) } }
+        return []
+    }
+
     package func radio(_ track: Track) {
         guard recommendations, !resetting else { return }
-        if !paused && progress.running { refreshAudio(priorityID: track.id) }
         if panel != .queue { show(.queue) }
         player.radio(track)
     }
 
     package func refreshAudio(priorityID: String? = nil) {
+        if paused { radioWait?.signal.continuation.finish() }
         configurePlayer()
         audioRevision += 1
         let previous = audioTask

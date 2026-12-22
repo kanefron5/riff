@@ -1,4 +1,5 @@
 import Foundation
+import RiffDomain
 
 struct IndexItem: Sendable {
     let id: String
@@ -18,6 +19,17 @@ extension Library {
         FROM current_tracks t LEFT JOIN embeddings e ON e.track_id=t.id
         AND e.version=? AND e.stamp=(\(stampSQL))
         """
+
+    package func radioSeedState(_ id: String) throws -> RadioSeedState {
+        let lengths = try db.query("SELECT coalesce(length(e.vector),-1) \(Self.joinSQL) WHERE t.id=?",
+                                   [.text(Discogs.version), .text(id)]) { $0.integer(0) }
+        switch lengths.first {
+        case 5120: return .ready
+        case 0: return .silent
+        case nil: return .unavailable
+        default: return .pending
+        }
+    }
 
     func indexItems() throws -> [IndexItem] {
         try db.query("SELECT t.id,\(Self.stampSQL),coalesce(length(e.vector),-1) \(Self.joinSQL)", [.text(Discogs.version)]) {

@@ -375,6 +375,57 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(after.listens.map(\.seconds), [15])
     }
 
+    @MainActor
+    func testRadioWaitsForSeedAndHandlesSilentOrFailedAnalysis() async throws {
+        let defaults = UserDefaults.standard
+        let keys = ["mix.enabled", "mix.paused", "player.normalize"]
+        let saved = keys.map { defaults.object(forKey: $0) }
+        defer { for (key, value) in zip(keys, saved) { defaults.set(value, forKey: key) } }
+        for key in keys { defaults.set(key != "mix.paused", forKey: key) }
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        for name in ["Seed", "Next", "Silent", "Failed"] { try write(name + ".mp3", name) }
+        _ = try await db.scan(source.id) { _ in }
+        let state = try await db.snapshot()
+        let store = Store(library: db, systemIntegration: false)
+        store.catalog = Catalog(state.tracks, [])
+        store.sources = state.sources
+        store.player.resolve = { _ in nil }
+        let items = try await db.indexItems()
+        let seed = try XCTUnwrap(state.tracks.first { $0.title == "Seed" })
+        let next = try XCTUnwrap(state.tracks.first { $0.title == "Next" })
+        let silent = try XCTUnwrap(state.tracks.first { $0.title == "Silent" })
+        let failed = try XCTUnwrap(state.tracks.first { $0.title == "Failed" })
+        let vector = [Float](repeating: 0.025, count: 1280)
+        try await db.save(vector, for: XCTUnwrap(items.first { $0.id == next.id }))
+        try await db.save(nil, for: XCTUnwrap(items.first { $0.id == silent.id }))
+
+        // Hold the worker completion until the queue is visible.
+        store.pendingAnalysisIDs = [seed.id, failed.id]
+        store.radio(seed)
+        for _ in 0..<100 where store.analyzingRadioID == nil { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(store.analyzingRadioID, seed.id)
+        XCTAssertEqual(store.player.queue.map(\.id), [seed.id])
+        try await db.save(vector, for: XCTUnwrap(items.first { $0.id == seed.id }))
+        store.finishRecommendationAnalysis(seed.id)
+        for _ in 0..<100 where store.player.queue.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertEqual(store.player.queue.map(\.id), [seed.id, next.id])
+        XCTAssertNil(store.analyzingRadioID)
+
+        _ = await store.radioSelection(silent, recent: [silent])
+        XCTAssertTrue(store.toast?.contains("тишина") == true)
+        let request = Task { await store.radioSelection(failed, recent: [failed]) }
+        for _ in 0..<100 where store.analyzingRadioID == nil { try await Task.sleep(for: .milliseconds(5)) }
+        store.finishRecommendationAnalysis(failed.id)
+        _ = await request.value
+        XCTAssertTrue(store.toast?.contains("Не удалось") == true)
+        XCTAssertNil(store.analyzingRadioID)
+        store.paused = true
+        _ = await store.radioSelection(failed, recent: [failed])
+        XCTAssertTrue(store.toast?.contains("на паузе") == true)
+        await store.shutdown()
+    }
+
     func testOriginalHistoryWriterAndIncrementalAudioIndex() async throws {
         let first = try library()
         let source = try await first.add(music, automatic: false)

@@ -57,6 +57,16 @@ extension StoreTests {
 }
 
 extension StoreTests {
+    func testRadioTakesNextSharedAnalysisSlot() {
+        var order = AnalysisOrder(library: ["first", "other", "seed"])
+        var pending: Set<String> = ["first", "other", "seed"]
+        let revision = UUID()
+        XCTAssertEqual(order.next(queue: [], revision: revision, index: 0, pending: &pending), "first")
+        XCTAssertEqual(order.next(queue: [], revision: revision, index: 0, priority: "seed", pending: &pending), "seed")
+        XCTAssertEqual(order.next(queue: [], revision: revision, index: 0, priority: "seed", pending: &pending), "other")
+        XCTAssertTrue(pending.isEmpty)
+    }
+
     func testLoudnessFollowsUpcomingQueueBeforeLibrary() {
         let ids = ["other", "current", "next", "later", "inserted"]
         var pending = Set(ids)

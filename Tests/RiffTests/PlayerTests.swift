@@ -327,7 +327,7 @@ final class PlayerTests: XCTestCase {
         player.seek(2)
         let before = try XCTUnwrap(events.values.first)
         player.radio(seed)
-        for _ in 0..<80 where player.mix == nil { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<80 where player.queue.count != 2 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(player.queue.map(\.id), ["seed", "next"])
         XCTAssertEqual(player.index, 0)
         XCTAssertTrue(player.playing)

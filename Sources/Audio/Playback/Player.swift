@@ -53,6 +53,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     package func stopMix() {
+        cancelRadio()
         cancelFade()
         recommendations.cancel()
         if mix != nil {
@@ -69,13 +70,29 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
+    private var radioTask: Task<Void, Never>?
+
+    private func cancelRadio() {
+        radioTask?.cancel()
+        radioTask = nil
+    }
+
     package func radio(_ track: Track) {
         stopMix()
         let mode = Mix.radio(track.id)
-        recommendations.request(mode, current: track, suggest: { [radioTracks] _, recent in
-            await radioTracks(track, recent)
-        }) { [weak self] tracks in
-            self?.startMix(mode, [track] + tracks)
+        var recent = recommendations.recent
+        if recent.last?.id != track.id { recent.append(track) }
+        startMix(mode, [track])
+        radioTask = Task { [weak self, radioTracks] in
+            guard !Task.isCancelled else { return }
+            let tracks = await radioTracks(track, recent)
+            guard !Task.isCancelled, let self, mix == mode, current?.id == track.id else { return }
+            radioTask = nil
+            guard !tracks.isEmpty else { return }
+            cancelFade()
+            lineup.replace(with: [track] + tracks, at: 0)
+            remote?.publish(self)
+            savePlayback()
         }
     }
 
@@ -193,6 +210,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     package func enqueue(_ track: Track, next: Bool = false) {
+        cancelRadio()
         defer { savePlayback() }
         cancelFade()
         let pending = recommendations.pending && mix != nil
@@ -458,6 +476,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func endSession(skipped: Bool = false) {
+        cancelRadio()
         recommendations.cancel()
         releaseFile()
         if skipped, var event = session?.listen, event.seconds > 0, event.seconds < duration * 0.6 {

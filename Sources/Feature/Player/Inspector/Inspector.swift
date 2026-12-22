@@ -20,6 +20,10 @@ package struct Inspector: View {
                 Spacer()
                 Glyph("xmark", "Закрыть", size: 14) { store.show(panel) }
             }.padding(14)
+            if panel == .queue, store.analyzingRadioID != nil {
+                RiffProgressLabel("Анализируем трек для радио…")
+                    .padding(.horizontal, RiffLayout.panelInset).padding(.bottom, 10)
+            }
             InspectorContent(player: store.player, panel: panel)
         }
     }
