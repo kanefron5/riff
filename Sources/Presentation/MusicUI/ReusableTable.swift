@@ -3,6 +3,39 @@ import AppState
 import RiffUI
 import SwiftUI
 
+@MainActor private final class KeyboardTableView: NSTableView {
+    var activate: ((Int) -> Void)?
+    var firstSelectableRow = 0
+
+    func observeSearchFocus() {
+        NotificationCenter.default.addObserver(self, selector: #selector(focusResults(_:)),
+                                               name: .focusSearchResults, object: nil)
+    }
+
+    @objc private func focusResults(_ notification: Notification) {
+        guard let window, window.isKeyWindow, numberOfRows > 0 else { return }
+        window.makeFirstResponder(self)
+        if selectedRow < 0 { selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
+        scrollRowToVisible(selectedRow)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard let activate else { super.keyDown(with: event); return }
+        switch event.keyCode {
+        case 125, 126:
+            guard numberOfRows > 0 else { return }
+            guard numberOfRows > firstSelectableRow else { return }
+            let next = selectedRow < firstSelectableRow ? firstSelectableRow : min(numberOfRows - 1, max(firstSelectableRow, selectedRow + (event.keyCode == 125 ? 1 : -1)))
+            selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
+            scrollRowToVisible(next)
+        case 36, 76:
+            if selectedRow >= 0 { activate(selectedRow) }
+        default:
+            super.keyDown(with: event)
+        }
+    }
+}
+
 package struct TableRowUpdate: Equatable {
     let index: Int
     let revision: UUID
@@ -23,6 +56,9 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
                  automaticHeight: Bool = false,
                  initialRow: Int = 0,
                  bottomInset: CGFloat = 0,
+                 onActivate: ((Int) -> Void)? = nil,
+                 acceptsSearchFocus: Bool = false,
+                 firstSelectableRow: Int = 0,
                  @ViewBuilder content: @escaping (Int) -> Row) {
         self.version = version
         self.count = count
@@ -33,6 +69,9 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         self.automaticHeight = automaticHeight
         self.initialRow = initialRow
         self.bottomInset = bottomInset
+        self.onActivate = onActivate
+        self.acceptsSearchFocus = acceptsSearchFocus
+        self.firstSelectableRow = firstSelectableRow
         self.content = content
     }
 
@@ -47,6 +86,9 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     var automaticHeight = false
     var initialRow = 0
     var bottomInset: CGFloat = 0
+    let onActivate: ((Int) -> Void)?
+    let acceptsSearchFocus: Bool
+    let firstSelectableRow: Int
     @ViewBuilder let content: (Int) -> Row
 
     package func makeCoordinator() -> Coordinator {
@@ -54,14 +96,17 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     }
 
     package func makeNSView(context: Context) -> NSView {
-        let table = NSTableView()
+        let table = KeyboardTableView()
+        table.activate = onActivate
+        table.firstSelectableRow = firstSelectableRow
+        if acceptsSearchFocus { table.observeSearchFocus() }
         table.style = .plain
         table.usesAutomaticRowHeights = automaticHeight
         table.headerView = nil
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
-        table.selectionHighlightStyle = .none
-        table.focusRingType = .none
+        table.selectionHighlightStyle = onActivate == nil ? .none : .regular
+        table.focusRingType = onActivate == nil ? .none : .default
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: Coordinator.cellID)
         column.minWidth = 0
@@ -85,6 +130,8 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     package func updateNSView(_ view: NSView, context: Context) {
         guard let table = (view as? NSTableView) ?? ((view as? NSScrollView)?.documentView as? NSTableView) else { return }
         let source = context.coordinator
+        (table as? KeyboardTableView)?.activate = onActivate
+        (table as? KeyboardTableView)?.firstSelectableRow = firstSelectableRow
         let first = source.version == nil
         let layoutChanged = source.version != version || table.rowHeight != height || source.count != count
         guard layoutChanged || source.rowUpdate != rowUpdate else { return }
@@ -123,7 +170,10 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         var row: ((Int) -> AnyView)?
 
         package func numberOfRows(in tableView: NSTableView) -> Int { count }
-        package func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { false }
+        package func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+            guard let table = tableView as? KeyboardTableView else { return false }
+            return table.activate != nil && row >= table.firstSelectableRow
+        }
 
         package func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row index: Int) -> NSView? {
             guard let view = row?(index) else { return nil }
