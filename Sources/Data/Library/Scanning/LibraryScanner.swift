@@ -38,6 +38,7 @@ enum LibraryScanner {
         let root: URL
         let stamp: Stamp
         var changes: [Change] = []
+        var artworkOnly = Set<String>()
         var restored: [String] = []
         var missing: [String] = []
         var errors = 0
@@ -179,7 +180,13 @@ enum LibraryScanner {
             for _ in 0..<min(3, pending.count) { enqueue() }
             for try await result in group {
                 switch result {
-                case .success(let change): batch.changes.append(change)
+                case .success(let change):
+                    batch.changes.append(change)
+                    let item = change.item
+                    if let old = byPath[item.path], old.visible, old.identity == item.identity,
+                       old.signature.prefix(while: { $0 != "|" }) == item.signature.prefix(while: { $0 != "|" }) {
+                        batch.artworkOnly.insert(change.id)
+                    }
                 case .failed: batch.errors += 1
                 case .ignored: break
                 }

@@ -771,6 +771,96 @@ extension LibraryTests {
         XCTAssertNil(LoudnessScan.gain(from: "invalid"))
     }
 
+    @MainActor
+    func testExternalArtworkKeepsBothAudioIndexesAndLegacyGain() async throws {
+        guard let tool = AudioTools.url("ffmpeg") else { throw XCTSkip("FFmpeg") }
+        let db = try Library(directory: data)
+        let source = try await db.add(music, automatic: false)
+        let song = music.appendingPathComponent("song.flac")
+        let cover = music.appendingPathComponent("cover.jpg")
+        func generate(_ input: String, _ url: URL, options: [String] = []) throws {
+            let process = Process()
+            process.executableURL = tool
+            process.arguments = ["-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", input] + options + [url.path]
+            try process.run()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+        }
+        try generate("sine=duration=1", song)
+        _ = try await db.scan(source.id) { _ in }
+        let snapshot = try await db.snapshot()
+        let track = try XCTUnwrap(snapshot.tracks.first)
+        XCTAssertNil(track.artwork)
+        let items = try await db.indexItems()
+        let item = try XCTUnwrap(items.first)
+        let vector = [Float](repeating: 0.025, count: 1280)
+        try await db.save(vector, for: item)
+        let plan = try await db.analysisPlan(loudness: true, recommendations: false)
+        let result = try await plan.analyze(track, source, 0)
+        let gain = try XCTUnwrap(result.gain)
+        func checkIndexes(_ library: Library) async throws {
+            let current = try await library.analysisPlan(loudness: true, recommendations: true)
+            XCTAssertTrue(current.loudnessIDs.isEmpty)
+            XCTAssertTrue(current.recommendationIDs.isEmpty)
+            XCTAssertEqual(current.gains[track.id], gain)
+            let vectors = try await library.recommendationVectors()
+            XCTAssertEqual(vectors[track.id], vector)
+        }
+        try await checkIndexes(db)
+        let store = Store(library: db, systemIntegration: false)
+        store.catalog = Catalog(snapshot.tracks)
+        store.sources = snapshot.sources
+        store.player.enqueue(track)
+        store.player.enqueue(track)
+        let position = store.player.index
+        func changeCover(_ color: String?) async throws -> String? {
+            if let color {
+                try generate("color=c=\(color):s=64x64", cover, options: ["-frames:v", "1", "-update", "1"])
+            } else {
+                try files.removeItem(at: cover)
+            }
+            let scan = try await db.scan(source.id) { _ in }
+            XCTAssertEqual(scan.changedIDs, [track.id])
+            XCTAssertFalse(scan.audioChanged)
+            try await checkIndexes(db)
+            let updated = try await db.snapshot()
+            let artwork = updated.tracks.first?.artwork
+            try await store.applyScan(scan, sourceID: source.id)
+            XCTAssertEqual(store.catalog.byID[track.id]?.artwork, artwork)
+            XCTAssertEqual(store.player.queue.map(\.artwork), [artwork, artwork])
+            XCTAssertEqual(store.player.index, position)
+            return artwork
+        }
+        let red = try await changeCover("red")
+        XCTAssertNotNil(red)
+        // Older versions saved the picture identity, timestamps and name after the audio stamp.
+        let sqlite = try LibrarySQLite(url: data.appendingPathComponent("Library.sqlite"))
+        try sqlite.execute("""
+            UPDATE loudness SET stamp=(SELECT identity || ':' || signature FROM tracks WHERE id=track_id)
+            """)
+        let entries = try await db.loudnessEntries()
+        let pending = try XCTUnwrap(entries.first)
+        XCTAssertEqual(pending.stamp, item.stamp)
+        XCTAssertEqual(pending.gain, gain)
+        let blue = try await changeCover("blue")
+        XCTAssertNotNil(blue)
+        XCTAssertNotEqual(red, blue)
+        try await checkIndexes(Library(directory: data))
+        let removed = try await changeCover(nil)
+        XCTAssertNil(removed)
+        await store.shutdown()
+        let saved = try await db.saveGain(gain, for: pending)
+        XCTAssertEqual(saved, gain)
+        try generate("sine=duration=2", song)
+        let replacement = try await db.scan(source.id) { _ in }
+        XCTAssertTrue(replacement.audioChanged)
+        let changed = try await db.analysisPlan(loudness: true, recommendations: true)
+        XCTAssertEqual(changed.loudnessIDs, [track.id])
+        XCTAssertEqual(changed.recommendationIDs, [track.id])
+        let stale = try await db.saveGain(gain, for: pending)
+        XCTAssertNil(stale)
+    }
+
     func testLoudnessPersistenceAndReplacement() async throws {
         guard let tool = AudioTools.url("ffmpeg") else { throw XCTSkip("FFmpeg") }
         let db = try Library(directory: data)

@@ -34,6 +34,17 @@ struct PlayerQueue {
         if shuffled { mix() }
     }
 
+    mutating func refreshArtwork(from catalog: [String: Track]) {
+        var updated = tracks
+        var changed = false
+        for (index, track) in tracks.enumerated() {
+            guard let latest = catalog[track.id], latest.artwork != track.artwork else { continue }
+            updated[index].artwork = latest.artwork
+            changed = true
+        }
+        if changed { tracks = updated }
+    }
+
     mutating func select(_ position: Int) {
         guard tracks.indices.contains(position) else { return }
         index = position

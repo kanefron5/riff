@@ -4,11 +4,13 @@ package struct ScanResult: Sendable {
     package let errors: Int
     package let changedIDs: Set<String>
     package let date: Date
+    package let audioChanged: Bool
 
-    package init(errors: Int, changedIDs: Set<String>, date: Date) {
+    package init(errors: Int, changedIDs: Set<String>, date: Date, audioChanged: Bool) {
         self.errors = errors
         self.changedIDs = changedIDs
         self.date = date
+        self.audioChanged = audioChanged
     }
 }
 

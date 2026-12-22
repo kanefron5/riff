@@ -123,7 +123,8 @@ extension Store {
             }.value
             next.albumArtistsOnly = albumArtistsOnly
             catalog = next
-            refreshAudio(priorityID: player.current?.id)
+            player.refreshArtwork(from: next.byID)
+            if result.audioChanged { refreshAudio(priorityID: player.current?.id) }
             updateWeights()
             player.refreshAvailability()
         }.value

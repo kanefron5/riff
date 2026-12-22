@@ -11,9 +11,9 @@ struct LoudnessEntry: Sendable {
 extension Library {
     func loudnessEntries() throws -> [LoudnessEntry] {
         try db.query("""
-            SELECT t.id, t.identity || ':' || t.signature, l.gain
+            SELECT t.id, \(Self.audioStampSQL), l.gain
             FROM current_tracks t LEFT JOIN loudness l
-            ON l.track_id=t.id AND l.stamp=(t.identity || ':' || t.signature)
+            ON l.track_id=t.id AND \(Self.audioPartSQL("l.stamp"))=(\(Self.audioStampSQL))
             """) { row in
             LoudnessEntry(id: row.text(0), stamp: row.text(1), gain: row.isNull(2) ? nil : row.real(2))
         }
@@ -25,7 +25,7 @@ extension Library {
         // A rescan may have replaced the file while FFmpeg was reading it.
         return try db.query("""
             INSERT OR REPLACE INTO loudness(track_id,stamp,gain)
-            SELECT id,?,? FROM current_tracks WHERE id=? AND (identity || ':' || signature)=?
+            SELECT t.id,?,? FROM current_tracks t WHERE t.id=? AND (\(Self.audioStampSQL))=?
             RETURNING gain
             """, [.text(entry.stamp), .real(result), .text(entry.id), .text(entry.stamp)]) { $0.real(0) }.first
     }

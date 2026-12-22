@@ -38,8 +38,7 @@ private actor AudioIndexer {
             return result
         }
         let url = root.appendingPathComponent(track.path)
-        let stamp = item?.stamp ?? level?.stamp.components(separatedBy: "|").first
-        guard let stamp else { return result }
+        guard let stamp = item?.stamp ?? level?.stamp else { return result }
         let file = IndexItem(id: track.id, stamp: stamp, ready: false)
         do {
             guard file.matches(url) else { throw LibraryScanner.interrupted }

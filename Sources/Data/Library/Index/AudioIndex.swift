@@ -45,11 +45,17 @@ final class AudioVectorCache {
 }
 
 extension Library {
-    // Sidecar artwork changes must not invalidate audio.
-    private static let stampSQL = "t.identity || ':' || substr(t.signature,1,instr(t.signature || '|','|')-1)"
+    // The scanner appends external artwork metadata after the first pipe.
+    // Older loudness rows also contain that suffix.
+    static func audioPartSQL(_ column: String) -> String {
+        "substr(\(column),1,instr(\(column) || '|','|')-1)"
+    }
+
+    static let audioStampSQL = "t.identity || ':' || " + audioPartSQL("t.signature")
+
     fileprivate static let joinSQL = """
         FROM current_tracks t LEFT JOIN embeddings e ON e.track_id=t.id
-        AND e.version=? AND e.stamp=(\(stampSQL))
+        AND e.version=? AND e.stamp=(\(audioStampSQL))
         """
 
     package func radioSeedState(_ id: String) throws -> RadioSeedState {
@@ -64,7 +70,7 @@ extension Library {
     }
 
     func indexItems() throws -> [IndexItem] {
-        try db.query("SELECT t.id,\(Self.stampSQL),coalesce(length(e.vector),-1) \(Self.joinSQL)", [.text(Discogs.version)]) {
+        try db.query("SELECT t.id,\(Self.audioStampSQL),coalesce(length(e.vector),-1) \(Self.joinSQL)", [.text(Discogs.version)]) {
             IndexItem(id: $0.text(0), stamp: $0.text(1), ready: [0, 5120].contains($0.integer(2)))
         }
     }
@@ -74,7 +80,7 @@ extension Library {
         try Task.checkCancellation()
         let written = try db.query("""
             INSERT OR REPLACE INTO embeddings(track_id,version,stamp,vector)
-            SELECT t.id,?,?,coalesce(?, X'') FROM current_tracks t WHERE t.id=? AND (\(Self.stampSQL))=? RETURNING track_id
+            SELECT t.id,?,?,coalesce(?, X'') FROM current_tracks t WHERE t.id=? AND (\(Self.audioStampSQL))=? RETURNING track_id
             """, [.text(Discogs.version), .text(item.stamp), vector.map { .blob($0.withUnsafeBytes { Data($0) }) } ?? .null,
                   .text(item.id), .text(item.stamp)]) { $0.text(0) }
         if let id = written.first { vectorCache?.saved(vector, for: id) }

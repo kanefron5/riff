@@ -313,6 +313,15 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     /// The library resolves a track only on the correct volume. A drive can
     /// return under a different mount point, so never reuse a stale file handle.
+    package func refreshArtwork(from catalog: [String: Track]) {
+        var updated = lineup
+        updated.refreshArtwork(from: catalog)
+        guard updated.revision != lineup.revision else { return }
+        let currentChanged = current?.artwork != updated.current?.artwork
+        lineup = updated
+        if currentChanged { remote?.publish(self) }
+    }
+
     package func refreshAvailability() {
         guard let track = current else { return }
         guard let url = resolve(track) else { waitForSource(); return }

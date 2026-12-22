@@ -147,10 +147,12 @@ package actor Library: LibraryRepository {
         }
         var ids = Set(batch.changes.map(\.id))
         ids.formUnion(batch.restored)
-        vectorCache?.invalidate(ids)
+        let audioIDs = ids.subtracting(batch.artworkOnly)
+        vectorCache?.invalidate(audioIDs)
         vectorCache?.invalidate(batch.missing, removed: true)
         ids.formUnion(batch.missing)
-        return ScanResult(errors: batch.errors, changedIDs: ids, date: date)
+        return ScanResult(errors: batch.errors, changedIDs: ids, date: date,
+                          audioChanged: !audioIDs.isEmpty || !batch.missing.isEmpty)
     }
 
     package func scanChanges(ids: Set<String>) throws -> (tracks: [Track], playlists: [String: Playlist]) {
