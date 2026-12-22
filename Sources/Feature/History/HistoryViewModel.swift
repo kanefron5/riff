@@ -2,7 +2,7 @@ import Foundation
 import AppState
 import RiffDomain
 
-final class HistoryViewModel: ListeningReport {
+final class HistoryViewModel: ListeningReport, @unchecked Sendable {
     struct SessionHeader {
         let start: Date
         let ids: [String]

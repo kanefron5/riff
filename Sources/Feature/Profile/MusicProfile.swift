@@ -3,7 +3,7 @@ import Observation
 import AppState
 import RiffDomain
 
-@Observable final class MusicProfile: ListeningReport {
+@Observable final class MusicProfile: ListeningReport, @unchecked Sendable {
     struct Entry: Identifiable, Equatable {
         let id: String
         let seconds: Double

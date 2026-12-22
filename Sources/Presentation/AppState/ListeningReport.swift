@@ -45,7 +45,7 @@ package struct ReportKey: Equatable, Sendable {
     }
 }
 
-package protocol ListeningReport: AnyObject {
+package protocol ListeningReport: AnyObject, Sendable {
     init(history: [Listen], catalog: Catalog, days: Int, now: Date, calendar: Calendar)
     func apply(_ progress: ListeningProgress, catalog: Catalog, calendar: Calendar)
 }

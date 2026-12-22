@@ -22,6 +22,7 @@ import RiffDomain
     private(set) var snapshot: (Key, HistoryStats, CollectionContent)?
     private var requested: Key?
 
+    @MainActor
     func update(page: Page, catalog: Catalog, history: [Listen], historyRevision: UUID,
                 search: [Track], revision: UUID) async {
         let key = Key(catalog: catalog.revision, albumArtistsOnly: catalog.albumArtistsOnly, page: page,

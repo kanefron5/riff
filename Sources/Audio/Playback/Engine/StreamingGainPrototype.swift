@@ -67,7 +67,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
         node.scheduleSegment(file, startingFrame: startFrame,
                              frameCount: AVAudioFrameCount(min(remaining, Int64(UInt32.max))),
                              at: nil, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            DispatchQueue.main.async {
+            Task { @MainActor [weak self] in
                 guard let self, self.generation == token else { return }
                 self.node.stop()
                 self.startFrame = 0

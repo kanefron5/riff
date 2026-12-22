@@ -7,7 +7,7 @@ final class PlayerAudioSession {
     private(set) var sourceURL: URL?
     private(set) var audio: PlayerAudio?
 
-    func load(_ url: URL, convert: Bool, gain: Double?, streaming: Bool, completion: @escaping (Result<PlayerAudio, Error>) -> Void) {
+    func load(_ url: URL, convert: Bool, gain: Double?, streaming: Bool, completion: @escaping @MainActor @Sendable (Result<PlayerAudio, Error>) -> Void) {
         let worker = PlayerDecoder()
         decoder = worker
         sourceURL = url

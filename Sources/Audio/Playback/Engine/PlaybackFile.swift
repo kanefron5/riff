@@ -10,7 +10,7 @@ final class PlaybackFile: @unchecked Sendable {
         didSet {
             native?.delegate = delegate
             stream?.onFinish = { [weak self] in
-                DispatchQueue.main.async {
+                Task { @MainActor [weak self] in
                     guard let self else { return }
                     (self.delegate as? Player)?.streamFinished(self)
                 }

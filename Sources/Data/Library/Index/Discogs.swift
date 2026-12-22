@@ -4,11 +4,18 @@ import CoreML
 import Foundation
 import RiffDomain
 
+// The setup is immutable after creation and owned until the worker is released.
+private final class FFTStorage: @unchecked Sendable {
+    let setup: FFTSetup
+    init(_ setup: FFTSetup) { self.setup = setup }
+    deinit { vDSP_destroy_fftsetup(setup) }
+}
+
 /// One instance per worker. Model and FFT buffers stay off the main actor.
 actor Discogs {
     static let version = "discogs-bsdynamic-1/coreml16/mel-v1/adaptive-v1"
     private let model: MLModel
-    private let fft: FFTSetup
+    private let fft: FFTStorage
     private let window = (0..<512).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / 511)) }
 
     init() throws {
@@ -32,10 +39,9 @@ actor Discogs {
         guard let setup = vDSP_create_fftsetup(9, FFTRadix(kFFTRadix2)) else {
             throw LibraryError("Не удалось подготовить FFT.")
         }
-        fft = setup
+        fft = FFTStorage(setup)
     }
 
-    deinit { vDSP_destroy_fftsetup(fft) }
 
     // Essentia TensorflowInputMusiCNN: Slaney scale, linear triangles of unit area.
     private static let filters: [[(Int, Float)]] = {
@@ -68,7 +74,7 @@ actor Discogs {
             real.withUnsafeMutableBufferPointer { r in
                 imaginary.withUnsafeMutableBufferPointer { im in
                     var split = DSPSplitComplex(realp: r.baseAddress!, imagp: im.baseAddress!)
-                    vDSP_fft_zip(fft, &split, 1, 9, FFTDirection(FFT_FORWARD))
+                    vDSP_fft_zip(fft.setup, &split, 1, 9, FFTDirection(FFT_FORWARD))
                     vDSP_zvmags(&split, 1, &power, 1, 257)
                 }
             }

@@ -4,16 +4,21 @@ import RiffDomain
 import RiffUI
 import SwiftUI
 
-private enum ImageCache {
-    static let cache: NSCache<NSString,NSImage> = {
-        let result = NSCache<NSString,NSImage>()
+// NSCache supports concurrent access. Keep the shared cache behind one owner.
+private final class ImageCacheStorage: @unchecked Sendable {
+    let cache: NSCache<NSString, NSImage> = {
+        let result = NSCache<NSString, NSImage>()
         result.totalCostLimit = 92 * 1024 * 1024
         return result
     }()
+}
+
+private enum ImageCache {
+    private static let storage = ImageCacheStorage()
 
     static func load(_ url: URL, pixels: Int) -> NSImage? {
         let key = (url.path + "@\(pixels)") as NSString
-        if let hit = cache.object(forKey: key) { return hit }
+        if let hit = storage.cache.object(forKey: key) { return hit }
         let options: [CFString:Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -22,7 +27,7 @@ private enum ImageCache {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let result = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-        cache.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
+        storage.cache.setObject(result, forKey: key, cost: image.bytesPerRow * image.height)
         return result
     }
 }
