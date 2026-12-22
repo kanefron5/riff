@@ -7,14 +7,18 @@ import RiffNetwork
 final class ReleaseFeed {
     static let shared = ReleaseFeed()
     private(set) var releases: [NewRelease] = []
+    private(set) var visible: [NewRelease] = []
     private(set) var loading = false
     private(set) var checked = 0
     private(set) var total = 0
     private(set) var failure: String?
+    private(set) var remaining = 0
     private(set) var refreshing = false
     private(set) var updated = 0
     private(set) var updateTotal = 0
     private var artists: [String] = []
+    private var searchYears = ReleaseSearchDepth.standard
+    private var depths: [String: Int] = [:]
     private var completed: [String: [NewRelease]] = [:]
     private var dates: [String: Date] = [:]
     private var libraryRevision: UUID?
@@ -25,14 +29,19 @@ final class ReleaseFeed {
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var nextScan = Date.distantFuture
 
+    var failureTitle: String {
+        checked == total ? "Не удалось обновить: \(remaining)" : "Не удалось проверить: \(remaining)"
+    }
+
     var progressValue: Int { refreshing ? updated : checked }
     var progressTotal: Int { refreshing ? updateTotal : total }
     var progressTitle: String {
         "\(refreshing ? "Обновлено" : "Проверено"): \(progressValue) из \(progressTotal)"
     }
 
-    func start(catalog: Catalog, retry: Bool = false) {
-        if libraryRevision != catalog.revision {
+    func start(catalog: Catalog, years: Int, retry: Bool = false) {
+        let catalogChanged = libraryRevision != catalog.revision
+        if catalogChanged {
             var albums = Set<String>()
             var singles = Set<String>()
             for track in catalog.tracks {
@@ -54,7 +63,11 @@ final class ReleaseFeed {
                 }
             }
         }
-        guard retry || names != artists else { return }
+        let depth = ReleaseSearchDepth.validated(years)
+        let depthChanged = depth != searchYears
+        searchYears = depth
+        if catalogChanged || depthChanged { updateVisible() }
+        guard retry || names != artists || depthChanged else { return }
         if names != artists {
             task?.cancel()
             generation = UUID()
@@ -62,6 +75,7 @@ final class ReleaseFeed {
             let valid = Set(names)
             completed = completed.filter { valid.contains($0.key) }
             dates = dates.filter { valid.contains($0.key) }
+            depths = depths.filter { valid.contains($0.key) }
             total = names.count
             checked = completed.count
             publish()
@@ -70,36 +84,47 @@ final class ReleaseFeed {
     }
 
     private func scan() {
-        guard !artists.isEmpty else { loading = false; nextScan = .distantFuture; return }
+        guard !artists.isEmpty else {
+            loading = false
+            refreshing = false
+            remaining = 0
+            failure = nil
+            nextScan = .distantFuture
+            return
+        }
         task?.cancel()
         generation = UUID()
         let current = generation
         let names = artists
         loading = true
         failure = nil
+        remaining = 0
         task = Task {
             let cache = await NewReleaseProvider.shared.cached(artists: names)
             guard generation == current else { return }
             for (artist, entry) in cache where entry.date > (dates[artist] ?? .distantPast) {
                 completed[artist] = entry.releases
                 dates[artist] = entry.date
+                depths[artist] = entry.years
             }
             checked = completed.count
             publish()
             let now = Date()
+            let depth = searchYears
             let pending = names.filter {
-                guard let date = dates[$0] else { return true }
+                guard let date = dates[$0], (depths[$0] ?? 0) >= depth else { return true }
                 return now.timeIntervalSince(date) >= NewReleaseProvider.refreshInterval
             }
             refreshing = checked == total
             updated = 0
             updateTotal = pending.count
             if !pending.isEmpty {
-                await NewReleaseProvider.shared.fetch(artists: pending, success: { artist, entry in
+                await NewReleaseProvider.shared.fetch(artists: pending, years: depth, success: { artist, entry in
                     await MainActor.run {
                         guard self.generation == current else { return }
                         self.completed[artist] = entry.releases
                         self.dates[artist] = entry.date
+                        self.depths[artist] = entry.years
                         self.checked = self.completed.count
                         self.updated += 1
                     }
@@ -112,10 +137,16 @@ final class ReleaseFeed {
             }
             guard generation == current else { return }
             publish()
+            let finished = Date()
+            remaining = names.filter {
+                guard let date = dates[$0], (depths[$0] ?? 0) >= depth else { return true }
+                return finished.timeIntervalSince(date) >= NewReleaseProvider.refreshInterval
+            }.count
+            if remaining == 0 { failure = nil }
             loading = false
             refreshing = false
             let interval = NewReleaseProvider.refreshInterval
-            if failure != nil {
+            if remaining > 0 {
                 nextScan = Date().addingTimeInterval(interval)
             } else {
                 nextScan = dates.values.min()?.addingTimeInterval(interval) ?? Date().addingTimeInterval(interval)
@@ -130,6 +161,7 @@ final class ReleaseFeed {
             if $0.title != $1.title { return $0.title < $1.title }
             return $0.id < $1.id
         }
+        updateVisible()
     }
 
     private static func key(_ artist: String, _ title: String) -> String {
@@ -137,9 +169,20 @@ final class ReleaseFeed {
     }
 
     func isAvailable(_ release: NewRelease) -> Bool {
+        let now = Date()
+        let cutoff = Calendar.current.date(byAdding: .year, value: -searchYears, to: now) ?? now
+        return isAvailable(release, since: cutoff, through: now)
+    }
+
+    private func isAvailable(_ release: NewRelease, since cutoff: Date, through now: Date) -> Bool {
+        guard ReleaseDate.includes(release.date, since: cutoff, through: now) else { return false }
         let key = Self.key(release.artist, release.title)
         return !albumKeys.contains(key) && !(release.type == "Single" && singleKeys.contains(key))
     }
 
-    var visible: [NewRelease] { releases.filter(isAvailable) }
+    private func updateVisible() {
+        let now = Date()
+        let cutoff = Calendar.current.date(byAdding: .year, value: -searchYears, to: now) ?? now
+        visible = releases.filter { isAvailable($0, since: cutoff, through: now) }
+    }
 }

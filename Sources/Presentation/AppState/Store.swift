@@ -66,6 +66,15 @@ package final class Store {
     }
     package private(set) var libraryLaunchState: LibraryLaunchState = .loading
     @ObservationIgnored private var started = false
+    package var releaseSearchYears = ReleaseSearchDepth.validated(
+        UserDefaults.standard.integer(forKey: "releases.searchYears")
+    ) {
+        didSet {
+            let valid = ReleaseSearchDepth.validated(releaseSearchYears)
+            if releaseSearchYears != valid { releaseSearchYears = valid }
+            UserDefaults.standard.set(valid, forKey: "releases.searchYears")
+        }
+    }
     package var recommendations = UserDefaults.standard.bool(forKey: "mix.enabled") {
         didSet {
             UserDefaults.standard.set(recommendations, forKey: "mix.enabled")

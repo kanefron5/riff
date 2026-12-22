@@ -15,6 +15,8 @@ package struct NewRelease: Codable, Identifiable, Hashable, Sendable {
         self.type = type
     }
 
+    package var kind: ReleaseKind? { ReleaseKind(rawValue: type) }
+
     package var artworkURL: URL? { URL(string: "https://coverartarchive.org/release-group/\(id)/front-250") }
 
     package var url: URL? { URL(string: "https://musicbrainz.org/release-group/\(id)") }
