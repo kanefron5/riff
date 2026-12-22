@@ -41,7 +41,7 @@ final class CatalogTests: XCTestCase {
             return view.subviews.flatMap(carousels)
         }
         for width: CGFloat in [649, 940] {
-            let root = Discover().environment(store).frame(width: width, height: 500)
+            let root = Discover(entry: store.navigation).environment(store).frame(width: width, height: 500)
             let host = NSHostingView(rootView: root)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 500),
                                   styleMask: .borderless, backing: .buffered, defer: false)

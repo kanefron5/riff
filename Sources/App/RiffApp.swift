@@ -16,6 +16,7 @@ import PlaylistFeature
 import PlaylistsFeature
 import ReplaysFeature
 import RiffData
+import RiffDomain
 import RiffUI
 import SearchFeature
 import SettingsFeature
@@ -275,9 +276,38 @@ struct MainPage: View {
     }
 
     private var page: some View {
+        ZStack {
+            ForEach(retainedEntries) { entry in
+                let visible = entry.id == store.navigation.id
+                retainedPage(entry)
+                    .opacity(visible ? 1 : 0)
+                    .allowsHitTesting(visible)
+                    .accessibilityHidden(!visible)
+            }
+            if !retainsView(store.page) { destination }
+        }
+    }
+
+    private func retainsView(_ page: Page) -> Bool {
+        page == .home || page == .releaseNews
+    }
+
+    private var retainedEntries: [NavigationEntry] {
+        (store.back + [store.navigation] + store.forward).filter { retainsView($0.page) }
+    }
+
+    @ViewBuilder private func retainedPage(_ entry: NavigationEntry) -> some View {
+        if entry.page == .home {
+            Discover(entry: entry)
+        } else {
+            ReleaseNewsView()
+        }
+    }
+
+    private var destination: some View {
         Group {
             switch store.page {
-            case .home: Discover()
+            case .home: EmptyView()
             case .releaseNews: ReleaseNewsView()
             case .settings: SettingsPage()
             case .history, .profile: MusicProfileView()

@@ -6,10 +6,34 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
     @MainActor
+    func testReleaseNewsRemainsInHistoryAcrossSettings() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        let home = store.navigation
+        store.go(.releaseNews)
+        let releases = store.navigation
+        store.go(.settings)
+        store.goBack()
+        XCTAssertTrue(store.navigation === releases)
+        store.goBack()
+        XCTAssertTrue(store.navigation === home)
+        store.goForward()
+        XCTAssertTrue(store.navigation === releases)
+    }
+
+    @MainActor
     func testHistoryKeepsIndependentEntriesAndRestoresSearch() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        let home = store.navigation
+        home.horizontalOffsets["recent"] = 320
+        home.horizontalOffsets["artists"] = 160
+        store.go(.tracks)
+        XCTAssertTrue(store.navigation.horizontalOffsets.isEmpty)
+        store.goBack()
+        XCTAssertEqual(store.navigation.horizontalOffsets, ["recent": 320, "artists": 160])
         store.go(.tracks)
         let first = store.navigation
         first.filter = "Jazz"

@@ -17,6 +17,7 @@ package final class NavigationEntry: Identifiable {
     package var profileDays = 0
     // Scroll updates do not need to invalidate the entire navigation hierarchy.
     @ObservationIgnored package var scroll = NavigationScroll()
+    @ObservationIgnored package var horizontalOffsets: [String: CGFloat] = [:]
 
     package init(_ page: Page) { self.page = page }
 }

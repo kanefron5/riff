@@ -5,7 +5,10 @@ import SwiftUI
 
 package struct CatalogTabs: View {
     @Environment(Store.self) private var store
-    package init() {}
+    package init(initialOffset: CGFloat = 0) {
+        _position = State(initialValue: ScrollPosition(x: initialOffset))
+    }
+    @State private var position: ScrollPosition
 
     package var body: some View {
         ScrollView(.horizontal) {
@@ -14,6 +17,9 @@ package struct CatalogTabs: View {
                     Chip(title: page == .home ? "Все" : page == .tracks ? "Треки" : page.name, active: page == store.page) { store.go(page) }
                 }
             }
-        }.scrollIndicators(.hidden).padding(.bottom, 16)
+        }
+        .scrollPosition($position)
+        .modifier(HomeHorizontalRestoration(section: "tabs"))
+        .scrollIndicators(.hidden).padding(.bottom, 16)
     }
 }

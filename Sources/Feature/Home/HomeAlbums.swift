@@ -38,12 +38,12 @@ struct HomeAlbums: View {
             if recentFirst { spotlight }
             if !suggested.isEmpty {
                 HomeHeading("Музыка для вас")
-                CatalogGrid(pages: suggested.map(Page.album), width: width, layout: .carousel)
+                CatalogGrid(pages: suggested.map(Page.album), width: width, layout: .carousel, carouselID: "suggested")
             }
             if !recentFirst { spotlight }
             if !recent.isEmpty {
                 HomeHeading("Недавно добавленные альбомы", page: .albums)
-                CatalogGrid(pages: recent.map(Page.album), width: width, layout: .carousel)
+                CatalogGrid(pages: recent.map(Page.album), width: width, layout: .carousel, carouselID: "recent")
             }
         }
         .task(id: request) {
