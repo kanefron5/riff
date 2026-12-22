@@ -182,6 +182,14 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if systemIntegration { remote = PlayerRemote() }
     }
 
+    package var currentTracks: AnyPublisher<Track?, Never> {
+        $lineup.map(\.current).removeDuplicates { $0?.id == $1?.id }.eraseToAnyPublisher()
+    }
+
+    package var waitingStates: AnyPublisher<Bool, Never> {
+        $waiting.removeDuplicates().eraseToAnyPublisher()
+    }
+
     package var queueRevisions: AnyPublisher<UUID, Never> {
         $lineup.map(\.revision).removeDuplicates().eraseToAnyPublisher()
     }

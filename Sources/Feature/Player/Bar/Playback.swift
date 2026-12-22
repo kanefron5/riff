@@ -20,10 +20,7 @@ package struct PlaybackBar: View {
                 options.frame(width: side, alignment: .trailing)
             }.frame(height: 88)
         }
-        .task(id: player.current?.id) {
-            await store.loadLyrics()
-        }
-        .onChange(of: player.current?.id, initial: true) { _, value in store.currentID = value }
+
     }
 
     private var gainIndicator: some View {

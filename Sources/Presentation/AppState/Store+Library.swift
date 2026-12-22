@@ -82,6 +82,7 @@ extension Store {
         }
         updateWeights()
         player.refreshAvailability()
+        syncPlayerLyrics(player.current)
     }
 
     private func updateWeights() {
@@ -127,6 +128,7 @@ extension Store {
             if result.audioChanged { refreshAudio(priorityID: player.current?.id) }
             updateWeights()
             player.refreshAvailability()
+        syncPlayerLyrics(player.current)
         }.value
     }
 

@@ -7,6 +7,30 @@ import XCTest
 
 final class StoreTests: XCTestCase {
     @MainActor
+    func testPlayerStateUpdatesWithoutPlaybackBar() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = Store(library: try Library(directory: directory), systemIntegration: false)
+        func track(_ id: String) -> Track {
+            Track(id: id, sourceID: "offline", path: id, title: id, artist: "", album: "",
+                  albumArtist: "", genre: "", year: 0, disc: 1, number: 1,
+                  duration: 180, artwork: nil, added: .distantPast, liked: nil)
+        }
+        let a = track("a"), b = track("b")
+        store.player.play([a, b], at: 0)
+        XCTAssertEqual(store.currentID, a.id)
+        XCTAssertTrue(store.isPlaying)
+        XCTAssertFalse(store.currentFileAvailable)
+        store.player.pause()
+        XCTAssertFalse(store.isPlaying)
+        store.player.play(at: 1)
+        XCTAssertEqual(store.currentID, b.id)
+        XCTAssertNil(store.lyrics)
+        XCTAssertFalse(store.currentFileAvailable)
+        await store.shutdown()
+    }
+
+    @MainActor
     func testCollectionControlMatchesWholeQueueAndRechecksOnClick() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let defaults = UserDefaults.standard

@@ -2,6 +2,18 @@ import Foundation
 import RiffDomain
 
 extension Store {
+    func syncPlayerLyrics(_ track: Track?) {
+        let available = track.flatMap { player.resolve($0) } != nil
+        let changed = currentFileAvailable != available
+        currentFileAvailable = available
+        if !changed && lyricsTask != nil && lyricsTrackID == track?.id { return }
+        lyricsTask?.cancel()
+        lyricsTrackID = track?.id
+        lyrics = nil
+        guard available else { showingLyrics = false; lyricsTask = nil; return }
+        lyricsTask = Task { [weak self] in await self?.loadLyrics() }
+    }
+
     package func loadLyrics() async {
         lyrics = nil
         guard let track = player.current, let url = player.resolve(track) else {

@@ -42,7 +42,11 @@ package final class Store {
     package var wide = false
     package var lyrics: SongLyrics?
     package var showingLyrics = false
-    package var currentID: String?
+    package private(set) var currentID: String?
+    package private(set) var playerWaiting = false
+    package internal(set) var currentFileAvailable = false
+    @ObservationIgnored var lyricsTrackID: String?
+    @ObservationIgnored var lyricsTask: Task<Void, Never>?
     package private(set) var isPlaying = false
     private var queueRevision = UUID()
     @ObservationIgnored private var playbackSubscriptions = Set<AnyCancellable>()
@@ -128,6 +132,15 @@ package final class Store {
         ranker = library.makeRanker()
         player = Player(systemIntegration: systemIntegration)
         player.streamingGain = streamingGain
+        player.currentTracks.sink { [weak self] track in
+            self?.currentID = track?.id
+            self?.syncPlayerLyrics(track)
+        }.store(in: &playbackSubscriptions)
+        player.waitingStates.sink { [weak self] waiting in
+            guard let self else { return }
+            self.playerWaiting = waiting
+            self.syncPlayerLyrics(self.player.current)
+        }.store(in: &playbackSubscriptions)
         player.queueRevisions.sink { [weak self] in self?.queueRevision = $0 }
             .store(in: &playbackSubscriptions)
         player.$willResume.removeDuplicates().sink { [weak self] in self?.isPlaying = $0 }
@@ -167,6 +180,7 @@ package final class Store {
 
     package func shutdown() async {
         closing = true
+        lyricsTask?.cancel()
         audioTask?.cancel()
         stopMonitoring()
         player.shutdown()

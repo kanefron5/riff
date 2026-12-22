@@ -54,6 +54,7 @@ extension Store {
                 sources = found
                 if availabilityChanged { refreshAudio() }
                 if availabilityChanged || player.waiting { player.refreshAvailability() }
+                syncPlayerLyrics(player.current)
             } else if player.waiting {
                 player.refreshAvailability()
             }
