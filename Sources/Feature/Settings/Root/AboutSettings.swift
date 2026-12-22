@@ -47,6 +47,7 @@ struct AboutSettings: View {
                 Text("Zabolotskikh Dev")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
         .task {
             let versions = await Task.detached {
                 (AudioTools.version(of: "ffmpeg"), AudioTools.version(of: "ffprobe"))
