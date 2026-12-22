@@ -15,11 +15,17 @@ package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioI
     func record(_ listen: Listen) throws
 }
 
+package enum PlaylistEdit: Sendable {
+    case append([String])
+    case remove(String)
+    case move(String, offset: Int)
+}
+
 package protocol PlaylistRepository: Actor {
     func createPlaylist(_ name: String) throws -> String
     func renamePlaylist(_ id: String, _ name: String) throws
     func deletePlaylist(_ id: String) throws
-    func setTracks(_ playlistID: String, _ trackIDs: [String]) throws
+    @discardableResult func editPlaylist(_ playlistID: String, _ edit: PlaylistEdit) throws -> Int
 }
 
 package protocol LyricsRepository: Actor {

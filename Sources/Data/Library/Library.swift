@@ -192,24 +192,43 @@ package actor Library: LibraryRepository {
         try db.execute("DELETE FROM playlists WHERE id=?", [.text(id)])
     }
 
-    package func setTracks(_ playlistID: String, _ trackIDs: [String]) throws {
+    /// Returns the number of tracks affected by the command.
+    @discardableResult
+    package func editPlaylist(_ playlistID: String, _ edit: PlaylistEdit) throws -> Int {
         try db.transaction {
-            // Hidden members were absent from the editable list. Preserve their
-            // original slots when editing a playlist with a removed source.
-            let hidden = try db.query("""
-                SELECT position,track_id FROM playlist_items p WHERE playlist_id=?
-                AND NOT EXISTS (SELECT 1 FROM current_tracks WHERE id=p.track_id) ORDER BY position
-                """, [.text(playlistID)]) { (Int($0.integer(0)), $0.text(1)) }
-            var seen = Set<String>()
-            var ids = trackIDs.filter { seen.insert($0).inserted }
-            for (position, id) in hidden where seen.insert(id).inserted {
-                ids.insert(id, at: min(position, ids.count))
+            let rows = try db.query("""
+                SELECT p.track_id, t.id IS NOT NULL FROM playlist_items p
+                LEFT JOIN current_tracks t ON t.id=p.track_id
+                WHERE p.playlist_id=? ORDER BY p.position
+                """, [.text(playlistID)]) { (id: $0.text(0), visible: $0.integer(1) != 0) }
+            var ids = rows.map(\.id)
+            let count: Int
+            switch edit {
+            case .append(let additions):
+                var seen = Set(ids)
+                ids.append(contentsOf: additions.filter { seen.insert($0).inserted })
+                count = ids.count - rows.count
+                guard count > 0 else { return 0 }
+            case .remove(let id):
+                guard let index = ids.firstIndex(of: id) else { return 0 }
+                ids.remove(at: index)
+                count = 1
+            case .move(let id, let offset):
+                // Swap visible neighbours without moving unavailable tracks.
+                let visible = rows.indices.filter { rows[$0].visible }
+                guard let index = visible.firstIndex(where: { ids[$0] == id }),
+                      let target = visible.index(index, offsetBy: offset,
+                          limitedBy: offset < 0 ? visible.startIndex : visible.endIndex),
+                      target != visible.endIndex, target != index else { return 0 }
+                ids.swapAt(visible[index], visible[target])
+                count = 1
             }
             try db.execute("DELETE FROM playlist_items WHERE playlist_id=?", [.text(playlistID)])
             for (position, id) in ids.enumerated() {
                 try db.execute("INSERT INTO playlist_items(playlist_id,position,track_id) VALUES(?,?,?)",
                                [.text(playlistID), .integer(Int64(position)), .text(id)])
             }
+            return count
         }
     }
 

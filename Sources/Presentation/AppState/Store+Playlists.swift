@@ -5,17 +5,14 @@ extension Store {
     package func create(_ name: String, with trackIDs: [String]) {
         edit { db in
             let id = try await db.createPlaylist(name)
-            if !trackIDs.isEmpty { try await db.setTracks(id, trackIDs) }
+            if !trackIDs.isEmpty { try await db.editPlaylist(id, .append(trackIDs)) }
             self.go(.playlist(id))
         }
     }
     package func append(_ tracks: [Track], to list: Playlist) {
         edit { db in
-            guard let ids = self.catalog.playlists.first(where: { $0.id == list.id })?.trackIDs else { return }
-            let present = Set(ids)
-            let additions = tracks.map(\.id).filter { !present.contains($0) }
-            try await db.setTracks(list.id, ids + additions)
-            self.message("Добавлено в «\(list.name)» • " + trackCount(additions.count))
+            let count = try await db.editPlaylist(list.id, .append(tracks.map(\.id)))
+            self.message("Добавлено в «\(list.name)» • " + trackCount(count))
         }
     }
     package func rename(_ list: Playlist, to name: String) {
@@ -28,16 +25,15 @@ extension Store {
         }
     }
     package func change(_ t: Track, in list: Playlist, move: Int? = nil) {
+        let removing = list.trackIDs.contains(t.id)
         edit { db in
-            guard var ids = self.catalog.playlists.first(where: { $0.id == list.id })?.trackIDs else { return }
-            if let i = ids.firstIndex(of: t.id) {
-                if let move {
-                    guard ids.indices.contains(i+move) else { return }
-                    ids.swapAt(i,i+move)
-                } else { ids.remove(at: i) }
-            } else { ids.append(t.id) }
-            try await db.setTracks(list.id, ids)
-            if move == nil { self.message(ids.contains(t.id) ? "Добавлено в «\(list.name)»" : "Удалено из «\(list.name)»") }
+            if let move {
+                try await db.editPlaylist(list.id, .move(t.id, offset: move))
+                return
+            }
+            let command: PlaylistEdit = removing ? .remove(t.id) : .append([t.id])
+            guard try await db.editPlaylist(list.id, command) > 0 else { return }
+            self.message(removing ? "Удалено из «\(list.name)»" : "Добавлено в «\(list.name)»")
         }
     }
 }

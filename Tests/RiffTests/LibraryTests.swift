@@ -84,6 +84,53 @@ final class LibraryTests: XCTestCase {
         return url
     }
 
+    @MainActor
+    func testPlaylistEditsAfterRescanWithStaleCatalog() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        try write("a.mp3", "A")
+        let file = try write("b.mp3", "B")
+        try write("c.mp3", "C")
+        _ = try await db.scan(source.id) { _ in }
+        let tracks = try await db.snapshot().tracks
+        let a = try XCTUnwrap(tracks.first { $0.title == "A" })
+        let b = try XCTUnwrap(tracks.first { $0.title == "B" })
+        let c = try XCTUnwrap(tracks.first { $0.title == "C" })
+        let id = try await db.createPlaylist("Mix")
+        try await db.editPlaylist(id, .append([a.id, b.id]))
+
+        let parked = root.appendingPathComponent("b.mp3")
+        try files.moveItem(at: file, to: parked)
+        _ = try await db.scan(source.id) { _ in }
+        let store = try Store(library: db, systemIntegration: false)
+        try await store.reload(index: false)
+        let stale = try XCTUnwrap(store.catalog.playlists.first)
+        XCTAssertEqual(stale.trackIDs, [a.id])
+
+        try files.moveItem(at: parked, to: file)
+        _ = try await db.scan(source.id) { _ in }
+        store.append([c, c], to: stale)
+        await store.finishWrites()
+        let reopened = try await library().snapshot()
+        XCTAssertEqual(reopened.playlists.first?.trackIDs, [a.id, b.id, c.id])
+
+        store.change(a, in: stale)
+        store.change(a, in: stale)
+        await store.shutdown()
+        let removed = try await db.snapshot()
+        XCTAssertEqual(removed.playlists.first?.trackIDs, [b.id, c.id])
+
+        try await db.editPlaylist(id, .append([a.id]))
+        try await db.editPlaylist(id, .move(c.id, offset: -1))
+        try files.moveItem(at: file, to: parked)
+        _ = try await db.scan(source.id) { _ in }
+        try await db.editPlaylist(id, .move(c.id, offset: 1))
+        try files.moveItem(at: parked, to: file)
+        _ = try await db.scan(source.id) { _ in }
+        let restored = try await library().snapshot()
+        XCTAssertEqual(restored.playlists.first?.trackIDs, [a.id, b.id, c.id])
+    }
+
     func testSQLiteRelationshipsPersistAcrossLaunches() async throws {
         let first = try library()
         let source = try await first.add(music, automatic: true)
@@ -103,9 +150,9 @@ final class LibraryTests: XCTestCase {
         try await first.like(two.id, true)
         let list = try await first.createPlaylist("Избранное")
         try await first.renamePlaylist(list, "  На USB  ")
-        try await first.setTracks(list, [two.id, one.id, one.id])
+        try await first.editPlaylist(list, .append([two.id, one.id, one.id]))
         do {
-            try await first.setTracks(list, ["unknown-id"])
+            try await first.editPlaylist(list, .append(["unknown-id"]))
             XCTFail("Foreign key violation should roll back the playlist edit")
         } catch { }
         var play = Listen(id: "first", trackID: two.id, started: Date(), seconds: 7.5, repeated: false)
@@ -143,7 +190,7 @@ final class LibraryTests: XCTestCase {
         let initial = try await db.snapshot()
         let track = try XCTUnwrap(initial.tracks.first)
         let list = try await db.createPlaylist("Mix")
-        try await db.setTracks(list, [track.id])
+        try await db.editPlaylist(list, .append([track.id]))
         try await db.like(track.id, true)
         _ = try await db.scan(source.id) { _ in }
         let count = await reader.count
@@ -194,7 +241,7 @@ final class LibraryTests: XCTestCase {
         let track = try XCTUnwrap(state.tracks.first)
         try await db.like(track.id, true)
         let playlist = try await db.createPlaylist("Проверка")
-        try await db.setTracks(playlist, [track.id])
+        try await db.editPlaylist(playlist, .append([track.id]))
         try await db.record(.init(id: "1", trackID: track.id, started: Date(), seconds: 12, repeated: false))
         let before = try await db.snapshot()
         try write("new.mp3", "Второй")
