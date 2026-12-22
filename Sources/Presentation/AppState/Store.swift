@@ -149,7 +149,6 @@ package final class Store {
         guard !ready else { return }
         ready = true
         do {
-            sources = try await library.refreshSources()
             try await reload()
         } catch { alert = error.localizedDescription }
         startMonitoring()

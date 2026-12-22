@@ -1,5 +1,17 @@
 import Foundation
 
+package struct ScanResult: Sendable {
+    package let errors: Int
+    package let changedIDs: Set<String>
+    package let date: Date
+
+    package init(errors: Int, changedIDs: Set<String>, date: Date) {
+        self.errors = errors
+        self.changedIDs = changedIDs
+        self.date = date
+    }
+}
+
 package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioIndexRepository {
     nonisolated var directory: URL { get }
     nonisolated func resolve(_ source: Source) -> URL?
@@ -8,9 +20,11 @@ package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioI
     func add(_ url: URL, automatic: Bool) throws -> Source
     func setAutomatic(_ id: String, _ enabled: Bool) throws
     func removeSource(_ id: String) throws
-    func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int
-    func snapshot() throws -> Snapshot
-    func like(_ trackID: String, _ liked: Bool) throws
+    func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> ScanResult
+    func scanChanges(ids: Set<String>) throws -> (tracks: [Track], playlists: [String: Playlist])
+    func playlist(id: String) throws -> Playlist?
+    func snapshot(includingHistory: Bool) throws -> Snapshot
+    @discardableResult func like(_ trackID: String, _ liked: Bool) throws -> Date?
     func deleteListens(_ ids: Set<String>) throws
     func record(_ listen: Listen) throws
 }

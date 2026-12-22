@@ -102,7 +102,7 @@ final class LibraryTests: XCTestCase {
         let parked = root.appendingPathComponent("b.mp3")
         try files.moveItem(at: file, to: parked)
         _ = try await db.scan(source.id) { _ in }
-        let store = try Store(library: db, systemIntegration: false)
+        let store = Store(library: db, systemIntegration: false)
         try await store.reload(index: false)
         let stale = try XCTUnwrap(store.catalog.playlists.first)
         XCTAssertEqual(stale.trackIDs, [a.id])
@@ -129,6 +129,86 @@ final class LibraryTests: XCTestCase {
         _ = try await db.scan(source.id) { _ in }
         let restored = try await library().snapshot()
         XCTAssertEqual(restored.playlists.first?.trackIDs, [a.id, b.id, c.id])
+    }
+
+    @MainActor
+    func testIncrementalEditsAndScansMatchFreshCatalog() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        let file = try write("a.mp3", "A")
+        try write("b.mp3", "B")
+        _ = try await db.scan(source.id) { _ in }
+        let store = Store(library: db, systemIntegration: false)
+        try await store.reload()
+        let a = try XCTUnwrap(store.catalog.tracks.first { $0.title == "A" })
+        let b = try XCTUnwrap(store.catalog.tracks.first { $0.title == "B" })
+        let history = store.historyRevision
+        func verify() async throws {
+            let state = try await db.snapshot()
+            var full = Catalog(state.tracks, state.playlists)
+            let current = store.catalog
+            XCTAssertEqual(current.tracks, full.tracks)
+            XCTAssertEqual(current.byID, full.byID)
+            XCTAssertEqual(current.favorites, full.favorites)
+            XCTAssertEqual(current.albums, full.albums)
+            XCTAssertEqual(current.albumKeys, full.albumKeys)
+            XCTAssertEqual(current.artists, full.artists)
+            XCTAssertEqual(current.sourceCounts, full.sourceCounts)
+            XCTAssertEqual(current.playlists, full.playlists)
+            full.albumArtistsOnly = true
+            var grouped = current
+            grouped.albumArtistsOnly = true
+            for name in full.artistNames {
+                XCTAssertEqual(grouped.items(.artist(name)), full.items(.artist(name)))
+            }
+            XCTAssertEqual(store.historyRevision, history)
+            XCTAssertNil(store.alert)
+        }
+        let analysis = store.audioRevision
+        store.favorite(a)
+        store.create("Mix", with: [a.id, b.id])
+        await store.finishWrites()
+        let list = try XCTUnwrap(store.catalog.playlists.first)
+        store.rename(list, to: "Renamed")
+        store.create("Unaffected", with: [b.id])
+        await store.finishWrites()
+        try await verify()
+        let revision = store.catalog.revision
+        let date = store.sources.first?.lastScan
+        let unchanged = try await db.scan(source.id) { _ in }
+        XCTAssertTrue(unchanged.changedIDs.isEmpty)
+        try await store.applyScan(unchanged, sourceID: source.id)
+        XCTAssertNotEqual(store.sources.first?.lastScan, date)
+        XCTAssertEqual(store.catalog.revision, revision)
+        XCTAssertEqual(store.audioRevision, analysis)
+
+        let parked = root.appendingPathComponent("a.mp3")
+        try files.moveItem(at: file, to: parked)
+        try write("c.mp3", "New")
+        let delta = try await db.scan(source.id) { _ in }
+        XCTAssertTrue(delta.changedIDs.contains(a.id))
+        XCTAssertFalse(delta.changedIDs.contains(b.id))
+        let affected = try await db.scanChanges(ids: delta.changedIDs)
+        XCTAssertEqual(Set(affected.playlists.keys), [list.id])
+        async let applying: Void = store.applyScan(delta, sourceID: source.id)
+        store.favorite(b)
+        await store.finishWrites()
+        try await applying
+        XCTAssertEqual(store.catalog.playlists.last?.trackIDs, [b.id])
+        try await verify()
+
+        try files.moveItem(at: parked, to: file)
+        try write("b.mp3", "Updated title")
+        let restored = try await db.scan(source.id) { _ in }
+        try await store.applyScan(restored, sourceID: source.id)
+        XCTAssertEqual(store.catalog.playlists.last?.trackIDs, [a.id, b.id])
+        XCTAssertEqual(store.catalog.byID[b.id]?.title, "Updated title")
+        try await verify()
+        store.favorite(a)
+        store.favorite(a)
+        await store.finishWrites()
+        try await verify()
+        await store.shutdown()
     }
 
     func testSQLiteRelationshipsPersistAcrossLaunches() async throws {
@@ -212,8 +292,8 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(moved.tracks.first?.path, renamed.lastPathComponent)
 
         try write(renamed.lastPathComponent, "corrupt")
-        let errors = try await db.scan(source.id) { _ in }
-        XCTAssertEqual(errors, 1)
+        let result = try await db.scan(source.id) { _ in }
+        XCTAssertEqual(result.errors, 1)
         let damaged = try await db.snapshot()
         XCTAssertEqual(damaged.tracks.first?.title, track.title)
         try files.removeItem(at: renamed)
@@ -328,8 +408,8 @@ final class LibraryTests: XCTestCase {
         }
         let db = try Library(directory: data)
         let source = try await db.add(music, automatic: true)
-        let errors = try await db.scan(source.id) { _ in }
-        XCTAssertEqual(errors, 0)
+        let result = try await db.scan(source.id) { _ in }
+        XCTAssertEqual(result.errors, 0)
         let scanned = try await db.snapshot()
         XCTAssertEqual(Set(scanned.tracks.map(\.title)), Set(["Трек mp3", "Трек m4a", "Трек flac"]))
         for track in scanned.tracks {

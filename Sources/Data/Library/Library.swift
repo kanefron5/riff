@@ -83,7 +83,7 @@ package actor Library: LibraryRepository {
         jobs.removeValue(forKey: id)?.task.cancel()
     }
 
-    package func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> Int {
+    package func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> ScanResult {
         guard jobs[id] == nil else { throw LibraryError("Папка уже сканируется.") }
         guard let source = try sources().first(where: { $0.id == id }), source.online else {
             throw LibraryScanner.interrupted
@@ -135,41 +135,76 @@ package actor Library: LibraryRepository {
             // Also covers an eject during a large transaction. Throwing here rolls it all back.
             try batch.validate(source)
         }
-        return batch.errors
+        var ids = Set(batch.changes.map(\.id))
+        ids.formUnion(batch.restored)
+        ids.formUnion(batch.missing)
+        return ScanResult(errors: batch.errors, changedIDs: ids, date: date)
     }
 
-    package func snapshot() throws -> Snapshot {
-        let folders = try sources()
-        let tracks = try db.query("""
+    package func scanChanges(ids: Set<String>) throws -> (tracks: [Track], playlists: [String: Playlist]) {
+        // One bound parameter also handles scans larger than SQLite's variable limit.
+        let json = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let tracks = try readTracks(condition: " WHERE id IN (SELECT value FROM json_each(?))", values: [.text(json)])
+        // Include hidden members when identifying lists affected by removals.
+        let affected = try db.query("""
+            SELECT DISTINCT playlist_id FROM playlist_items WHERE track_id IN (SELECT value FROM json_each(?))
+            """, [.text(json)]) { $0.text(0) }
+        var lists = [String: Playlist]()
+        for id in affected { lists[id] = try playlist(id: id) }
+        return (tracks, lists)
+    }
+
+    private func readTracks(condition: String = "", values: [SQLValue] = []) throws -> [Track] {
+        try db.query("""
             SELECT id,source_id,path,title,artist,album,album_artist,genre,year,disc,number,duration,
-                   artwork,added,liked FROM current_tracks ORDER BY added DESC,path
-            """) { row in
+                   artwork,added,liked FROM current_tracks\(condition) ORDER BY added DESC,path
+            """, values) { row in
             Track(id: row.text(0), sourceID: row.text(1), path: row.text(2), title: row.text(3),
                   artist: row.text(4), album: row.text(5), albumArtist: row.text(6), genre: row.text(7),
                   year: Int(row.integer(8)), disc: Int(row.integer(9)), number: Int(row.integer(10)),
                   duration: row.real(11), artwork: row.string(12), added: row.date(13),
                   liked: row.isNull(14) ? nil : row.date(14))
         }
+    }
+
+    package func playlist(id: String) throws -> Playlist? {
+        try playlists(id: id).first
+    }
+
+    private func playlists(id: String?) throws -> [Playlist] {
+        let values = id.map { [SQLValue.text($0)] } ?? []
+        let itemFilter = id == nil ? "" : " WHERE p.playlist_id=?"
+        let listFilter = id == nil ? "" : " WHERE id=?"
         var entries: [String: [String]] = [:]
         _ = try db.query("""
             SELECT p.playlist_id,p.track_id FROM playlist_items p
-            JOIN current_tracks t ON t.id=p.track_id ORDER BY p.playlist_id,p.position
-            """) { row in
+            JOIN current_tracks t ON t.id=p.track_id\(itemFilter) ORDER BY p.playlist_id,p.position
+            """, values) { row in
             entries[row.text(0), default: []].append(row.text(1))
         }
-        let playlists = try db.query("SELECT id,name FROM playlists ORDER BY rowid DESC") { row in
+        return try db.query("SELECT id,name FROM playlists\(listFilter) ORDER BY rowid DESC", values) { row in
             Playlist(id: row.text(0), name: row.text(1), trackIDs: entries[row.text(0)] ?? [])
         }
-        let listens = try db.query("""
+    }
+
+    package func snapshot(includingHistory: Bool = true) throws -> Snapshot {
+        let folders = try sources()
+        let tracks = try readTracks()
+        let playlists = try playlists(id: nil)
+        let listens = includingHistory ? try db.query("""
             SELECT id,track_id,started,seconds,repeated,manual,skipped FROM listens ORDER BY started DESC,rowid DESC
             """) { row in
             Listen(id: row.text(0), trackID: row.text(1), started: row.date(2), seconds: row.real(3), repeated: row.flag(4), manual: row.flag(5), skipped: row.flag(6))
-        }
+        } : []
         return Snapshot(sources: folders, tracks: tracks, playlists: playlists, listens: listens)
     }
 
-    package func like(_ trackID: String, _ liked: Bool) throws {
-        try db.execute("UPDATE tracks SET liked=? WHERE id=?", [liked ? .date(Date()) : .null, .text(trackID)])
+    @discardableResult
+    package func like(_ trackID: String, _ liked: Bool) throws -> Date? {
+        let value = liked ? SQLValue.date(Date()) : .null
+        return try db.query("UPDATE tracks SET liked=? WHERE id=? RETURNING liked", [value, .text(trackID)]) {
+            $0.isNull(0) ? nil : $0.date(0)
+        }.first ?? nil
     }
 
     private func playlistName(_ input: String) throws -> String {

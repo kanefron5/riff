@@ -47,9 +47,13 @@ extension Store {
                     scanning.tasks[s.id]?.cancel()
                     message("«\(s.name)» отключена. Медиатека сохранена.")
                 }
+                // lastScan and automatic do not affect playback or analysis.
+                let availabilityChanged = !sources.elementsEqual(found) {
+                    $0.id == $1.id && $0.online == $1.online && $0.path == $1.path
+                }
                 sources = found
-                refreshAudio()
-                player.refreshAvailability()
+                if availabilityChanged { refreshAudio() }
+                if availabilityChanged || player.waiting { player.refreshAvailability() }
             } else if player.waiting {
                 player.refreshAvailability()
             }
@@ -103,11 +107,11 @@ extension Store {
         scanning.tasks[id] = Task { [self] in
             defer { scans[id] = nil; scanning.tasks[id] = nil }
             do {
-                let failures = try await library.scan(id) { n in
+                let result = try await library.scan(id) { n in
                     Task { @MainActor [weak self] in if self?.scans[id] != nil { self?.scans[id] = n } }
                 }
-                try await reload()
-                if failures > 0 { report[id] = "Не удалось прочитать файлов: \(failures)" }
+                try await applyScan(result, sourceID: id)
+                if result.errors > 0 { report[id] = "Не удалось прочитать файлов: \(result.errors)" }
                 else if page == .settings { message("Медиатека обновлена") }
             } catch {
                 if !Task.isCancelled { report[id] = error.localizedDescription }

@@ -60,17 +60,17 @@ extension Track {
 }
 
 package struct Catalog: Sendable {
-    package let revision = UUID()
-    package let tracks: [Track]
-    package let byID: [String:Track]
-    package let favorites: [Track]
-    package let playlists: [Playlist]
-    package let albums: [String:[Track]]
-    package let artists: [String:[Track]]
+    package private(set) var revision = UUID()
+    package private(set) var tracks: [Track]
+    package private(set) var byID: [String:Track]
+    package private(set) var favorites: [Track]
+    package private(set) var playlists: [Playlist]
+    package private(set) var albums: [String:[Track]]
+    package private(set) var artists: [String:[Track]]
     package let albumKeys: [String]
     private let trackArtistNames: [String]
     private let albumArtistNames: [String]
-    private let albumArtistTracks: [String:[Track]]
+    private var albumArtistTracks: [String:[Track]]
     package var albumArtistsOnly = false
     package var artistNames: [String] { albumArtistsOnly ? albumArtistNames : trackArtistNames }
     package let sourceCounts: [String:Int]
@@ -112,6 +112,38 @@ package struct Catalog: Sendable {
         self.albumArtistTracks = albumArtistTracks
         self.albumKeys = albumKeys
         self.sourceCounts = counts
+    }
+
+    package mutating func updatePlaylist(_ id: String, with list: Playlist?) {
+        if let index = playlists.firstIndex(where: { $0.id == id }) {
+            if let list { playlists[index] = list }
+            else { playlists.remove(at: index) }
+        } else if let list {
+            playlists.insert(list, at: 0)
+        }
+        revision = UUID()
+    }
+
+    package mutating func updateLike(_ id: String, liked: Date?) {
+        guard var track = byID[id], track.liked != liked else { return }
+        track.liked = liked
+        byID[id] = track
+        func replace(in items: inout [Track]) {
+            if let index = items.firstIndex(where: { $0.id == id }) { items[index] = track }
+        }
+        replace(in: &tracks)
+        replace(in: &albums[track.albumKey, default: []])
+        let names = track.artists
+        for name in Set(names) { replace(in: &artists[name, default: []]) }
+        let credit = track.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let owner = credit.isEmpty ? (names.first ?? track.artist) : credit
+        replace(in: &albumArtistTracks[owner, default: []])
+        favorites.removeAll { $0.id == id }
+        if let liked {
+            let index = favorites.firstIndex { ($0.liked ?? .distantPast) < liked } ?? favorites.endIndex
+            favorites.insert(track, at: index)
+        }
+        revision = UUID()
     }
 
     package func title(_ page: Page) -> String {

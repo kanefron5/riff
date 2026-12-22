@@ -4,15 +4,14 @@ import RiffDomain
 extension Store {
     final class LibraryState {
         fileprivate var lastSave: Task<Void, Never>?
-        fileprivate var libraryWrite: Task<Void, Never>?
-        fileprivate var reloadID = 0
+        fileprivate var libraryWrite: Task<Void, Error>?
         fileprivate var loadedHistory = false
         fileprivate var deletedListens = Set<String>()
     }
 
     package func finishWrites() async {
         await writes.lastSave?.value
-        await writes.libraryWrite?.value
+        _ = await writes.libraryWrite?.result
     }
 
     package func artURL(_ key: String?) -> URL? {
@@ -61,11 +60,12 @@ extension Store {
     }
 
     package func reload(index: Bool = true) async throws {
-        writes.reloadID += 1
-        let revision = writes.reloadID
-        let state = try await library.snapshot()
+        try await serialized { try await self.loadCatalog(index: index) }.value
+    }
+
+    private func loadCatalog(index: Bool) async throws {
+        let state = try await library.snapshot(includingHistory: !writes.loadedHistory)
         var next = await Task.detached(priority: .userInitiated) { Catalog(state.tracks, state.playlists) }.value
-        guard revision == writes.reloadID else { return }
         next.albumArtistsOnly = albumArtistsOnly
         catalog = next
         let changed = sources != state.sources
@@ -86,26 +86,86 @@ extension Store {
         refreshWeightLog()
     }
 
-    // Serialize writes so two quick edits to the same playlist cannot race.
-    func edit(_ body: @escaping @MainActor (any LibraryRepository) async throws -> Void) {
+    // Scanning files stays concurrent. Publish committed changes in the same
+    // sequence as edits so a background catalog build cannot undo a later like.
+    @discardableResult
+    private func serialized(_ body: @escaping @MainActor () async throws -> Void) -> Task<Void, Error> {
         let previous = writes.libraryWrite
-        writes.libraryWrite = Task {
-            await previous?.value
-            do { try await body(library); try await reload(index: false) }
+        let task = Task {
+            _ = await previous?.result
+            try await body()
+        }
+        writes.libraryWrite = task
+        return task
+    }
+
+    func applyScan(_ result: ScanResult, sourceID: String) async throws {
+        try await serialized { [self] in
+            guard let index = sources.firstIndex(where: { $0.id == sourceID }) else { return }
+            sources[index].lastScan = result.date
+            guard !result.changedIDs.isEmpty else { return }
+            let changes: (tracks: [Track], playlists: [String: Playlist])
+            do {
+                changes = try await library.scanChanges(ids: result.changedIDs)
+            } catch {
+                // SQLite already committed the scan. The next scan may have no changes.
+                try await loadCatalog(index: true)
+                return
+            }
+            let previous = catalog
+            var next = await Task.detached(priority: .userInitiated) {
+                let retained = previous.tracks.filter { !result.changedIDs.contains($0.id) }
+                let lists = previous.playlists.map { changes.playlists[$0.id] ?? $0 }
+                return Catalog(retained + changes.tracks, lists)
+            }.value
+            next.albumArtistsOnly = albumArtistsOnly
+            catalog = next
+            refreshAudio(priorityID: player.current?.id)
+            updateWeights()
+            player.refreshAvailability()
+        }.value
+    }
+
+    func edit(_ body: @escaping @MainActor (any LibraryRepository) async throws -> Void) {
+        serialized { [self] in
+            do { try await body(library) }
             catch { alert = error.localizedDescription }
         }
     }
 
+    func editPlaylist(_ id: String, _ body: @escaping @MainActor (any LibraryRepository) async throws -> Void) {
+        edit { db in
+            try await body(db)
+            try await self.refreshPlaylist(id)
+        }
+    }
+
+    func refreshPlaylist(_ id: String) async throws {
+        let list = try await library.playlist(id: id)
+        catalog.updatePlaylist(id, with: list)
+        updateWeights()
+    }
+
     package func automatic(_ source: Source, enabled: Bool) {
-        edit { db in try await db.setAutomatic(source.id, enabled) }
+        edit { db in
+            try await db.setAutomatic(source.id, enabled)
+            if let index = self.sources.firstIndex(where: { $0.id == source.id }) {
+                self.sources[index].automatic = enabled
+            }
+        }
     }
     package func remove(_ source: Source) {
-        edit { db in try await db.removeSource(source.id) }
+        edit { db in
+            try await db.removeSource(source.id)
+            try await self.loadCatalog(index: true)
+        }
     }
     package func favorite(_ t: Track) {
         edit { db in
             let add = !self.liked(t)
-            try await db.like(t.id, add)
+            let liked = try await db.like(t.id, add)
+            self.catalog.updateLike(t.id, liked: liked)
+            self.updateWeights()
             self.message(add ? "Добавлено в любимые треки" : "Удалено из любимых треков")
         }
     }

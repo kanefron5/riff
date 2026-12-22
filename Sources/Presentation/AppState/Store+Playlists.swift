@@ -6,27 +6,28 @@ extension Store {
         edit { db in
             let id = try await db.createPlaylist(name)
             if !trackIDs.isEmpty { try await db.editPlaylist(id, .append(trackIDs)) }
+            try await self.refreshPlaylist(id)
             self.go(.playlist(id))
         }
     }
     package func append(_ tracks: [Track], to list: Playlist) {
-        edit { db in
+        editPlaylist(list.id) { db in
             let count = try await db.editPlaylist(list.id, .append(tracks.map(\.id)))
             self.message("Добавлено в «\(list.name)» • " + trackCount(count))
         }
     }
     package func rename(_ list: Playlist, to name: String) {
-        edit { db in try await db.renamePlaylist(list.id, name) }
+        editPlaylist(list.id) { db in try await db.renamePlaylist(list.id, name) }
     }
     package func delete(_ list: Playlist) {
-        edit { db in
+        editPlaylist(list.id) { db in
             try await db.deletePlaylist(list.id)
             self.removeFromNavigation(.playlist(list.id))
         }
     }
     package func change(_ t: Track, in list: Playlist, move: Int? = nil) {
         let removing = list.trackIDs.contains(t.id)
-        edit { db in
+        editPlaylist(list.id) { db in
             if let move {
                 try await db.editPlaylist(list.id, .move(t.id, offset: move))
                 return
