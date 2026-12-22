@@ -2,11 +2,13 @@ import Accelerate
 import Foundation
 
 package enum Mix: Equatable, Codable {
-    case wave, radio(String), continuation
+    case wave, waveDiscovery, radio(String), continuation
+
+    package var isWave: Bool { self == .wave || self == .waveDiscovery }
 
     package var title: String {
         switch self {
-        case .wave: return "Моя волна"
+        case .wave, .waveDiscovery: return "Моя волна"
         case .radio: return "Радио по треку"
         case .continuation: return "Музыка без остановки"
         }
@@ -106,6 +108,10 @@ package enum Taste {
         let artists = Set(recent.suffix(3).map { $0.artist.lowercased() })
         let candidates = catalog.tracks.filter { online.contains($0.sourceID) && vectors[$0.id] != nil }
         let cooldown = min(60, max(1, candidates.count * 2 / 3))
+        let playCounts: [String: Int] = mode == .waveDiscovery
+            ? history.prefix(5000).reduce(into: [:]) { counts, event in
+                if !event.skipped && event.seconds >= 30 { counts[event.trackID, default: 0] += 1 }
+            } : [:]
         var scores = [(Track,Float)]()
         var alternatives = [(track: Track, similarity: Float)]()
         for t in candidates {
@@ -116,15 +122,24 @@ package enum Taste {
             } else {
                 let affinity = groups.reduce(Float.zero) { max($0,vDSP.dot($1.center,v)) }
                 let context = session.reduce(Float.zero) { $0 + vDSP.dot($1.0,v) * $1.1 }
-                if discover, (last[t.id] ?? cooldown) >= cooldown,
+                if discover, mode != .waveDiscovery, (last[t.id] ?? cooldown) >= cooldown,
                    weights[t.id, default: 0] >= 0, t.liked == nil,
                    !artists.contains(t.artist.lowercased()) {
                     let similarity = groups.isEmpty ? context : affinity
                     alternatives.append((t, similarity))
                 }
                 let profile = affinity * 0.4 + (focus.map { vDSP.dot($0.center,v) } ?? 0) * 0.6
-                score = mode == .wave ? profile + context * 0.35 : context * 1.6 + profile * 0.35
-                score += 0.18 * jitter() + min(0.15, max(-0.5, weights[t.id, default: 0] * 0.05))
+                score = mode.isWave ? profile + context * 0.35 : context * 1.6 + profile * 0.35
+                score += 0.18 * jitter()
+                if mode == .waveDiscovery {
+                    let weight = weights[t.id, default: 0]
+                    score += min(0, max(-0.5, weight * 0.05))
+                    if t.liked != nil { score -= 0.35 }
+                    let plays = playCounts[t.id, default: 0]
+                    score -= min(0.45, Float(plays) * 0.06)
+                } else {
+                    score += min(0.15, max(-0.5, weights[t.id, default: 0] * 0.05))
+                }
             }
             if artists.contains(t.artist.lowercased()) { score -= 0.18 }
             score -= agePenalty[t.id, default: 0]

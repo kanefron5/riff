@@ -22,3 +22,30 @@ public struct GreenButton: View {
         }.buttonStyle(HoverButton(base: .greenRI, radius: 24, light: 0.18))
     }
 }
+
+public struct WaveButton: View {
+    private let start: (Bool) -> Void
+
+    public init(start: @escaping (Bool) -> Void) {
+        self.start = start
+    }
+
+    public var body: some View {
+        HStack(spacing: 2) {
+            GreenButton(title: "Моя волна", icon: "waveform") { start(false) }
+            Menu {
+                Button("Моя волна") { start(false) }
+                Button("Открывать новое") { start(true) }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .frame(width: 36, height: 40)
+                    .background(Color.greenRI, in: Capsule())
+            }
+            .riffMenu()
+            .help("Выбрать характер волны")
+            .accessibilityLabel("Выбрать характер волны")
+        }
+    }
+}
