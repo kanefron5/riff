@@ -29,6 +29,7 @@ package struct Discover: View {
                         TimelineView(.everyMinute) { clock in
                             HomeAlbums(first: first, width: geo.size.width - 2 * inset, now: clock.date)
                         }
+                        HomeNewReleases(width: geo.size.width - 2 * inset)
                         if !catalog.artists.isEmpty {
                             HomeHeading("Исполнители", page: .artists)
                             CatalogGrid(pages: catalog.artistNames.prefix(10).map(Page.artist),

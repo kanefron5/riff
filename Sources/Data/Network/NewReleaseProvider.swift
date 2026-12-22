@@ -1,0 +1,129 @@
+import Foundation
+import RiffDomain
+
+package actor NewReleaseProvider {
+    package static let shared = NewReleaseProvider()
+    private struct Response: Decodable { let `release-groups`: [Group]? }
+    private struct Group: Decodable {
+        let id: String
+        let title: String
+        let `primary-type`: String?
+        let `first-release-date`: String?
+        let `artist-credit`: [Credit]?
+    }
+    private struct Credit: Decodable { let name: String? }
+    private struct Entry: Codable { let date: Date; let releases: [NewRelease] }
+    private var nextRequest = Date()
+    private let defaults = UserDefaults.standard
+
+    package static let refreshInterval: TimeInterval = 24 * 60 * 60
+
+    package struct Cached: Sendable {
+        package let date: Date
+        package let releases: [NewRelease]
+    }
+
+    private func entry(for artist: String) -> Entry? {
+        let key = "newReleases.mb.v3." + NewRelease.normalized(artist)
+        return defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Entry.self, from: $0) }
+    }
+
+    package func cached(artists: [String]) -> [String: Cached] {
+        var result = [String: Cached]()
+        for artist in artists {
+            if let entry = entry(for: artist) {
+                result[artist] = Cached(date: entry.date, releases: entry.releases)
+            }
+        }
+        return result
+    }
+
+    package func fetch(
+        artists: [String],
+        success: @Sendable (String, Cached) async -> Void,
+        failure: @Sendable (String, String) async -> Void
+    ) async {
+        var consecutiveFailures = 0
+        for artist in artists {
+            if Task.isCancelled { break }
+            let previous = entry(for: artist)
+            if let previous, Date().timeIntervalSince(previous.date) < Self.refreshInterval {
+                consecutiveFailures = 0
+                await success(artist, Cached(date: previous.date, releases: previous.releases))
+                continue
+            }
+            do {
+                let found = try await request(artist)
+                try Task.checkCancellation()
+                // Keep discoveries even after they leave the search window.
+                var byID = Dictionary((previous?.releases ?? []).map { ($0.id, $0) },
+                                      uniquingKeysWith: { first, _ in first })
+                for release in found { byID[release.id] = release }
+                let updated = Entry(date: Date(), releases: Array(byID.values))
+                let key = "newReleases.mb.v3." + NewRelease.normalized(artist)
+                if let data = try? JSONEncoder().encode(updated) { defaults.set(data, forKey: key) }
+                consecutiveFailures = 0
+                await success(artist, Cached(date: updated.date, releases: updated.releases))
+            } catch {
+                if Task.isCancelled { break }
+                await failure(artist, error.localizedDescription)
+                consecutiveFailures += 1
+                if consecutiveFailures >= 3 { break }
+            }
+        }
+    }
+
+    private func request(_ artist: String) async throws -> [NewRelease] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let cutoff = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+        let minimum = formatter.string(from: cutoff)
+        let maximum = formatter.string(from: Date())
+        let escaped = artist.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        var url = URLComponents(string: "https://musicbrainz.org/ws/2/release-group/")!
+        url.queryItems = [
+            .init(name: "query", value: "artist:\"\(escaped)\" AND (primarytype:album OR primarytype:single) AND firstreleasedate:[\(minimum) TO \(maximum)]"),
+            .init(name: "fmt", value: "json"), .init(name: "limit", value: "100")
+        ]
+        guard let endpoint = url.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: endpoint, timeoutInterval: 15)
+        request.setValue("Riff/5.1.1 (https://musicbrainz.org/doc/MusicBrainz_API)", forHTTPHeaderField: "User-Agent")
+        let data = try await send(request)
+        let groups = try JSONDecoder().decode(Response.self, from: data).`release-groups` ?? []
+        return groups.compactMap { group -> NewRelease? in
+            guard let date = group.`first-release-date`, date >= minimum, date <= maximum,
+                  let type = group.`primary-type`, ["Album", "Single"].contains(type),
+                  let credit = group.`artist-credit`?.first?.name,
+                  NewRelease.normalized(credit) == NewRelease.normalized(artist) else { return nil }
+            return NewRelease(id: group.id, artist: credit, title: group.title, date: date, type: type)
+        }
+    }
+
+    private func send(_ request: URLRequest) async throws -> Data {
+        for attempt in 0..<3 {
+            let slot = max(Date(), nextRequest)
+            nextRequest = slot.addingTimeInterval(1.1)
+            let delay = slot.timeIntervalSinceNow
+            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+            try Task.checkCancellation()
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200 { return data }
+            if (status == 503 || status == 429), attempt < 2 {
+                try await Task.sleep(for: .seconds(2 * (attempt + 1)))
+                continue
+            }
+            throw CatalogHTTPError(status: status)
+        }
+        throw CatalogHTTPError(status: 503)
+    }
+
+    private struct CatalogHTTPError: LocalizedError {
+        let status: Int
+        var errorDescription: String? { "HTTP \(status)" }
+    }
+
+}
