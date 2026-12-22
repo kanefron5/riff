@@ -7,6 +7,7 @@ import SwiftUI
 struct AboutSettings: View {
     let version: String
     @State private var ffmpegVersion = "Проверка…"
+    @State private var ffprobeVersion = "Проверка…"
 
     private static let releases = URL(string: "https://github.com/kanefron5/riff/releases")!
     private static let logo: NSImage? = {
@@ -25,6 +26,15 @@ struct AboutSettings: View {
             Text("FFmpeg")
             Text(ffmpegVersion).foregroundStyle(Color.muted)
         }
+        VStack(alignment: .leading, spacing: 5) {
+            Text("ffprobe")
+            Text(ffprobeVersion).foregroundStyle(Color.muted)
+        }
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Discogs-EffNet")
+            Text("bsdynamic-1")
+                .foregroundStyle(Color.muted)
+        }
         HStack(spacing: 12) {
             if let logo = Self.logo {
                 Image(nsImage: logo)
@@ -38,7 +48,11 @@ struct AboutSettings: View {
             }
         }
         .task {
-            ffmpegVersion = await Task.detached { AudioTools.ffmpegVersion() }.value ?? "Недоступна"
+            let versions = await Task.detached {
+                (AudioTools.version(of: "ffmpeg"), AudioTools.version(of: "ffprobe"))
+            }.value
+            ffmpegVersion = versions.0 ?? "Недоступна"
+            ffprobeVersion = versions.1 ?? "Недоступна"
         }
     }
 }

@@ -8,8 +8,8 @@ package enum AudioTools {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    package static func ffmpegVersion() -> String? {
-        guard let executable = url("ffmpeg") else { return nil }
+    package static func version(of tool: String) -> String? {
+        guard ["ffmpeg", "ffprobe"].contains(tool), let executable = url(tool) else { return nil }
         let process = Process()
         let output = Pipe()
         process.executableURL = executable
@@ -23,7 +23,7 @@ package enum AudioTools {
             guard process.terminationStatus == 0,
                   let line = String(data: data, encoding: .utf8)?.split(separator: "\n").first else { return nil }
             let words = line.split(whereSeparator: \.isWhitespace)
-            guard words.count >= 3, words[0] == "ffmpeg", words[1] == "version" else { return nil }
+            guard words.count >= 3, words[0] == tool, words[1] == "version" else { return nil }
             return String(words[2])
         } catch {
             return nil
