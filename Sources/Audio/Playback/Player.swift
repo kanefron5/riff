@@ -6,6 +6,7 @@ import RiffDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    package var streamingGain = false
     package var gains: [String: Double] = [:]
     @Published package var normalizationEnabled = false {
         didSet {
@@ -406,7 +407,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private func load(_ url: URL, convert: Bool = false) {
         loading = true
-        output.load(url, convert: convert, gain: gain(current)) { [weak self] result in
+        output.load(url, convert: convert, gain: gain(current), streaming: streamingGain) { [weak self] result in
             guard let self else { return }
             self.loading = false
             guard let track = self.current, let resolved = self.resolve(track) else {
@@ -530,19 +531,28 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         onError("Не удалось воспроизвести «\(current?.title ?? "")». \(message)")
     }
 
-    package func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    func streamFinished(_ player: PlaybackFile) {
         guard player === audio?.player, playing else { return }
+        finishCurrentPlayback(success: true)
+    }
+
+    package func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        guard audio?.player.matches(player) == true, playing else { return }
+        finishCurrentPlayback(success: flag)
+    }
+
+    private func finishCurrentPlayback(success: Bool) {
         guard let track = current, let url = resolve(track), FileManager.default.fileExists(atPath: url.path) else {
             waitForSource()
             return
         }
-        guard flag else { decodingFailed(); return }
+        guard success else { decodingFailed(); return }
         checkpoint(completed: true)
         advance(automatic: true)
     }
 
     package func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        guard player === audio?.player else { return }
+        guard audio?.player.matches(player) == true else { return }
         decodingFailed()
     }
 }

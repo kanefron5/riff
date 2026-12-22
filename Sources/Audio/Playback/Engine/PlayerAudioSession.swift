@@ -7,13 +7,13 @@ final class PlayerAudioSession {
     private(set) var sourceURL: URL?
     private(set) var audio: PlayerAudio?
 
-    func load(_ url: URL, convert: Bool, gain: Double?, completion: @escaping (Result<PlayerAudio, Error>) -> Void) {
+    func load(_ url: URL, convert: Bool, gain: Double?, streaming: Bool, completion: @escaping (Result<PlayerAudio, Error>) -> Void) {
         let worker = PlayerDecoder()
         decoder = worker
         sourceURL = url
         // Process.waitUntilExit and potentially slow reads on USB never block UI.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try worker.open(url, convert: convert, gain: gain) }
+            let result = Result { try worker.open(url, convert: convert, gain: gain, streaming: streaming) }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.decoder === worker else { return }
                 self.decoder = nil

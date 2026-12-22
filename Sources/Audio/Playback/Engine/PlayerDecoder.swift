@@ -5,17 +5,17 @@ import Foundation
 /// A temporary decode belongs to one open file. It also gets cleaned up when an
 /// obsolete loading task completes after the user has selected another track.
 final class PlayerAudio: @unchecked Sendable {
-    let player: AVAudioPlayer
+    let player: PlaybackFile
     // Keep the correction paired with the decoded audio, including during crossfade.
     let gain: Double?
     let preamp: Double
     private let temporaryURL: URL?
     var converted: Bool { temporaryURL != nil }
 
-    fileprivate init(url: URL, temporary: Bool = false, gain: Double?, preamp: Double = 1) throws {
+    fileprivate init(url: URL, temporary: Bool = false, gain: Double?, preamp: Double = 1, streaming: Bool = false) throws {
         self.gain = gain
         self.preamp = preamp
-        player = try AVAudioPlayer(contentsOf: url)
+        player = try PlaybackFile(url: url, streamingGain: streaming ? (gain ?? 1) : nil)
         guard player.duration.isFinite, player.duration > 0 else { throw PlayerDecoder.Failure.unreadable }
         temporaryURL = temporary ? url : nil
     }
@@ -53,7 +53,11 @@ final class PlayerDecoder: @unchecked Sendable {
 
     // Only called on a background worker. The AVAudioPlayer is handed off to
     // the main actor once, before playback, delegate or timer setup.
-    func open(_ url: URL, convert: Bool = false, gain: Double? = nil) throws -> PlayerAudio {
+    func open(_ url: URL, convert: Bool = false, gain: Double? = nil, streaming: Bool = false) throws -> PlayerAudio {
+        if streaming && !convert {
+            try checkCancellation()
+            if let file = try? PlayerAudio(url: url, gain: gain, preamp: gain ?? 1, streaming: true) { return file }
+        }
         // AVAudioPlayer only attenuates. Apply positive gain during lossless PCM preparation.
         if let gain, gain > 1 {
             do { return try decode(url, convert: true, gain: gain, preamp: gain) }

@@ -86,6 +86,12 @@ package final class Store {
         try await library.profileVectors(ids: ids)
     }
 
+    package var streamingGain = UserDefaults.standard.bool(forKey: "developer.streamingGain") {
+        didSet {
+            UserDefaults.standard.set(streamingGain, forKey: "developer.streamingGain")
+            player.streamingGain = streamingGain
+        }
+    }
     package var showGainIndicator = UserDefaults.standard.bool(forKey: "developer.showGain") {
         didSet { UserDefaults.standard.set(showGainIndicator, forKey: "developer.showGain") }
     }
@@ -121,6 +127,7 @@ package final class Store {
         directory = library.directory
         ranker = library.makeRanker()
         player = Player(systemIntegration: systemIntegration)
+        player.streamingGain = streamingGain
         player.queueRevisions.sink { [weak self] in self?.queueRevision = $0 }
             .store(in: &playbackSubscriptions)
         player.$willResume.removeDuplicates().sink { [weak self] in self?.isPlaying = $0 }

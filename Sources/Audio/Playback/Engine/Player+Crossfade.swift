@@ -87,8 +87,9 @@ extension Player {
                 }
                 guard !Task.isCancelled, let track = candidate, let url = resolve(track) else { return }
                 let boost = gain(track)
+                let streaming = streamingGain
                 let file = await Task.detached(priority: .userInitiated) {
-                    try? worker.open(url, gain: boost)
+                    try? worker.open(url, gain: boost, streaming: streaming)
                 }.value
                 guard !Task.isCancelled, let file else { return }
                 fade.incoming = Incoming(track: track, url: url, file: file, target: target)

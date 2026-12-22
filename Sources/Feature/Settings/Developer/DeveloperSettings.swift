@@ -13,6 +13,10 @@ package struct DeveloperSettings: View {
     package var body: some View {
         @Bindable var settings = store
         @Bindable var log = store.weightLog
+        SettingRow(title: "Потоковое усиление",
+                   detail: "Экспериментальный движок Core Audio. Применяется при загрузке следующего трека.") {
+            Toggle("Потоковое усиление", isOn: $settings.streamingGain).handCursor()
+        }
         SettingRow(title: "Индикатор выравнивания громкости",
                    detail: "Показывать над ползунком громкости поправку для текущего трека в дБ.") {
             Toggle("Индикатор выравнивания громкости", isOn: $settings.showGainIndicator).handCursor()
