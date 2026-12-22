@@ -58,7 +58,11 @@ package final class Store {
         return isPlaying && player.queueMatches(tracks)
     }
 
-    package var ready = false
+    package enum LibraryLaunchState {
+        case loading, loaded, failed
+    }
+    package private(set) var libraryLaunchState: LibraryLaunchState = .loading
+    @ObservationIgnored private var started = false
     package var recommendations = UserDefaults.standard.bool(forKey: "mix.enabled") {
         didSet {
             UserDefaults.standard.set(recommendations, forKey: "mix.enabled")
@@ -171,11 +175,15 @@ package final class Store {
     }
 
     package func start() async {
-        guard !ready else { return }
-        ready = true
+        guard !started else { return }
+        started = true
         do {
             try await reload()
-        } catch { alert = error.localizedDescription }
+            libraryLaunchState = .loaded
+        } catch {
+            libraryLaunchState = .failed
+            alert = error.localizedDescription
+        }
         startMonitoring()
     }
 

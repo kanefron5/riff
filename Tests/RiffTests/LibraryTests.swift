@@ -10,6 +10,27 @@ import XCTest
 @testable import RiffPlayback
 
 final class LibraryTests: XCTestCase {
+    @MainActor
+    func testLaunchLoadsCatalogBeforeShowingEmptyState() async throws {
+        let db = try library()
+        let empty = Store(library: db, systemIntegration: false)
+        XCTAssertEqual(empty.libraryLaunchState, .loading)
+        await empty.start()
+        XCTAssertEqual(empty.libraryLaunchState, .loaded)
+        XCTAssertTrue(empty.catalog.tracks.isEmpty)
+        await empty.shutdown()
+
+        let source = try await db.add(music, automatic: true)
+        try write("song.mp3", "Песня")
+        _ = try await db.scan(source.id) { _ in }
+        let populated = Store(library: db, systemIntegration: false)
+        XCTAssertEqual(populated.libraryLaunchState, .loading)
+        await populated.start()
+        XCTAssertEqual(populated.libraryLaunchState, .loaded)
+        XCTAssertEqual(populated.catalog.tracks.count, 1)
+        await populated.shutdown()
+    }
+
     private let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("RiffLibrary-\(UUID().uuidString)", isDirectory: true)
     private var music: URL { root.appendingPathComponent("Новая музыка", isDirectory: true) }

@@ -63,7 +63,12 @@ package struct Sidebar: View {
                 filters
                 searchAndSort
             }
-            if pages.isEmpty || (!compact && catalog.tracks.isEmpty && query.isEmpty) {
+            if store.libraryLaunchState != .loaded {
+                if !compact && store.libraryLaunchState == .loading {
+                    RiffProgressLabel("Загружаем медиатеку").padding(20)
+                }
+                Spacer()
+            } else if pages.isEmpty || (!compact && catalog.tracks.isEmpty && query.isEmpty) {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(pages) { page in

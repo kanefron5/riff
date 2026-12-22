@@ -260,6 +260,20 @@ struct Shell: View {
 struct MainPage: View {
     @Environment(Store.self) private var store
     var body: some View {
+        switch store.libraryLaunchState {
+        case .loading:
+            RiffProgressLabel("Загружаем медиатеку")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .failed:
+            Text("Не удалось загрузить медиатеку")
+                .foregroundStyle(Color.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .loaded:
+            page
+        }
+    }
+
+    private var page: some View {
         Group {
             switch store.page {
             case .home: Discover()
