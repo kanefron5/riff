@@ -21,24 +21,32 @@ extension Store {
         page == .profile && !recommendations ? .history : page
     }
 
+    private func activate(_ entry: NavigationEntry) {
+        entry.page = resolved(entry.page)
+        navigation = entry
+        if entry.page == .search { query = entry.searchQuery }
+    }
+
     package func go(_ destination: Page) {
         let destination = resolved(destination)
         showingLyrics = false
         guard destination != page else { return }
-        back.append(page)
+        back.append(navigation)
         if back.count > 150 { back.removeFirst() }
         forward.removeAll()
-        page = destination
+        let entry = NavigationEntry(destination)
+        if destination == .search { entry.searchQuery = query }
+        activate(entry)
     }
     package func goBack() {
         if showingLyrics { showingLyrics = false; return }
-        if let p = back.popLast() { forward.append(page); page = resolved(p) }
+        if let entry = back.popLast() { forward.append(navigation); activate(entry) }
     }
     package func goForward() {
-        if let p = forward.popLast() {
+        if let entry = forward.popLast() {
             showingLyrics = false
-            back.append(page)
-            page = resolved(p)
+            back.append(navigation)
+            activate(entry)
         }
     }
     package func focusSearch() { searchFocus += 1 }
@@ -49,7 +57,7 @@ extension Store {
 
     package func removeFromNavigation(_ destination: Page) {
         if page == destination { go(.home) }
-        back.removeAll { $0 == destination }
-        forward.removeAll { $0 == destination }
+        back.removeAll { $0.page == destination }
+        forward.removeAll { $0.page == destination }
     }
 }

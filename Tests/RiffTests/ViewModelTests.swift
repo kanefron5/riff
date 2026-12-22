@@ -11,6 +11,7 @@ final class ViewModelTests: XCTestCase {
                               album: "Record", albumArtist: "", genre: "Jazz", year: 2020, disc: 1,
                               number: 1, duration: 80, artwork: nil, added: .distantPast, liked: nil)
 
+    @MainActor
     func testCollectionFilterInvalidatesCachedRows() {
         let model = CollectionViewModel()
         let catalog = Catalog([track])
@@ -28,6 +29,7 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(displayed(), [track])
     }
 
+    @MainActor
     func testSearchDropsMissingGenreAndKeepsResetForSingleActiveGenre() {
         var rock = track
         rock.id = "2"
@@ -50,6 +52,7 @@ final class ViewModelTests: XCTestCase {
         XCTAssertNil(results([]).activeGenre)
     }
 
+    @MainActor
     func testFavoritesRemainVisibleWhenLastSongOfGenreIsUnliked() {
         var jazz = track
         jazz.liked = .now

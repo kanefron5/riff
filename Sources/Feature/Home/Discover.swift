@@ -17,7 +17,7 @@ package struct Discover: View {
         GeometryReader { geo in
             let inset: CGFloat = geo.size.width < 600 ? 22 : 40
             let cols = geo.size.width > 860 ? 4 : 2
-            ScrollView {
+            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     CatalogTabs()
                     if store.recommendations {

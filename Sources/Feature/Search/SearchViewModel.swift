@@ -6,6 +6,7 @@ import RiffDomain
     private(set) var results = [Track]()
     private(set) var revision = UUID()
     private(set) var loading = false
+    private(set) var completedQuery: String?
 
     private var request = UUID()
 
@@ -16,6 +17,7 @@ import RiffDomain
         defer { if request == id { loading = false } }
         guard let matches = await catalog.searchTracks(query), !Task.isCancelled, request == id else { return }
         results = matches
+        completedQuery = query
         revision = UUID()
     }
 }

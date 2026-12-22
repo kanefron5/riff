@@ -6,14 +6,33 @@ import SwiftUI
 import WelcomeFeature
 
 package struct CollectionView<Supplement: View>: View {
+    @Environment(Store.self) private var store
+    private let make: (NavigationEntry) -> CollectionContentView<Supplement>
+
+    package init(page: Page, colors: (Color, Color), emptyTitle: String = "Треки не найдены",
+                 emptyHint: String = "Попробуйте другой запрос или фильтр.",
+                 @ViewBuilder footer: @escaping (CGFloat) -> Supplement = { _ in EmptyView() }) {
+        make = { CollectionContentView(entry: $0, page: page, colors: colors, emptyTitle: emptyTitle,
+                                       emptyHint: emptyHint, footer: footer) }
+    }
+
+    package init(results: [Track], revision: UUID, loading: Bool, @ViewBuilder header: @escaping () -> Supplement) {
+        make = { CollectionContentView(entry: $0, results: results, revision: revision, loading: loading, header: header) }
+    }
+
+    package var body: some View { make(store.navigation) }
+}
+
+private struct CollectionContentView<Supplement: View>: View {
     private let colors: (Color, Color)
     private let emptyTitle: String
     private let emptyHint: String
     private let supplement: (CGFloat) -> Supplement
 
-    package init(page: Page, colors: (Color, Color), emptyTitle: String = "Треки не найдены",
+    init(entry: NavigationEntry, page: Page, colors: (Color, Color), emptyTitle: String = "Треки не найдены",
                  emptyHint: String = "Попробуйте другой запрос или фильтр.",
                  @ViewBuilder footer: @escaping (CGFloat) -> Supplement = { _ in EmptyView() }) {
+        _model = State(initialValue: CollectionViewModel(entry: entry))
         self.page = page
         self.colors = colors
         self.emptyTitle = emptyTitle
@@ -24,7 +43,8 @@ package struct CollectionView<Supplement: View>: View {
         supplement = footer
     }
 
-    package init(results: [Track], revision: UUID, loading: Bool, @ViewBuilder header: @escaping () -> Supplement) {
+    init(entry: NavigationEntry, results: [Track], revision: UUID, loading: Bool, @ViewBuilder header: @escaping () -> Supplement) {
+        _model = State(initialValue: CollectionViewModel(entry: entry))
         page = .search
         searchResults = results
         searchRevision = revision
@@ -38,13 +58,18 @@ package struct CollectionView<Supplement: View>: View {
     private let searchResults: [Track]
     private let searchRevision: UUID?
     private let searchingNow: Bool
-    @State private var model = CollectionViewModel()
+    @State private var model: CollectionViewModel
     @Environment(Store.self) var store
     let page: Page
     @State private var scrollPosition = ScrollPosition()
-    @State private var tracksExpanded = false
-    @State private var searching = false
+    @State private var restored = false
+    @State private var tableTop: CGFloat = 0
+    @State private var offset: CGFloat = 0
     @FocusState private var focused: Bool
+    private struct RestoreKey: Equatable {
+        let search: UUID?
+        let loading: Bool
+    }
     private struct TableVersion: Equatable {
         let key: CollectionViewModel.Key
         let width: CGFloat
@@ -103,7 +128,7 @@ package struct CollectionView<Supplement: View>: View {
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         CollectionControls(page: page, playlist: playlist, tracks: shown, width: width,
-                                           sort: $model.sort, filter: $model.filter, searching: $searching, focused: $focused)
+                                           sort: $model.sort, filter: $model.filter, searching: Bindable(store.navigation).searching, focused: $focused)
                         if !page.isArtist && !page.isAlbum && content.showsGenres {
                             HStack(spacing: 8) {
                                 if content.activeGenre != nil {
@@ -127,7 +152,7 @@ package struct CollectionView<Supplement: View>: View {
                         }
                         if shown.isEmpty { empty }
                         if !shown.isEmpty {
-                            let count = collapsible && !tracksExpanded ? previewCount : shown.count
+                            let count = collapsible && !store.navigation.expanded ? previewCount : shown.count
                             let list = playlist
                             ReusableTable(version: TableVersion(key: key, width: width), count: count,
                                           height: 56, embedded: true) { index in
@@ -137,11 +162,16 @@ package struct CollectionView<Supplement: View>: View {
                                     store.player.play(shown, at: index)
                                 }.id(track.id)
                             }.frame(height: CGFloat(count) * 56)
+                                .onGeometryChange(for: CGFloat.self) {
+                                    $0.frame(in: .named("collectionScroll")).minY
+                                } action: { y in
+                                    tableTop = y + offset
+                                }
                         }
                         if collapsible {
-                            Button(tracksExpanded ? "Свернуть" : "Ещё") {
-                                if tracksExpanded { scrollPosition.scrollTo(edge: .top) }
-                                tracksExpanded.toggle()
+                            Button(store.navigation.expanded ? "Свернуть" : "Ещё") {
+                                if store.navigation.expanded { scrollPosition.scrollTo(edge: .top) }
+                                store.navigation.expanded.toggle()
                             }
                             .buttonStyle(.plain).handCursor()
                             .font(.riffBold)
@@ -159,7 +189,42 @@ package struct CollectionView<Supplement: View>: View {
                     }
                 }
             }
+            .coordinateSpace(name: "collectionScroll")
             .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.y + $0.contentInsets.top) } action: { _, y in
+                offset = y
+                guard restored else { return }
+                var saved = NavigationScroll()
+                saved.offset = y
+                let index = Int(max(0, y - tableTop) / 56)
+                if y >= tableTop, index < shown.count {
+                    saved.row = index
+                    saved.trackID = shown[index].id
+                    for distance in 1...4 {
+                        for delta in [distance, -distance] {
+                            let neighbor = index + delta
+                            if shown.indices.contains(neighbor) {
+                                saved.neighbors.append(.init(id: shown[neighbor].id, distance: delta))
+                            }
+                        }
+                    }
+                }
+                store.navigation.scroll = saved
+            }
+            .onChange(of: model.snapshot?.0.catalog) { old, new in
+                guard restored, old != nil, old != new else { return }
+                let saved = store.navigation.scroll
+                scrollPosition.scrollTo(y: saved.restoredOffset(ids: shown.map(\.id)))
+            }
+            .task(id: RestoreKey(search: model.snapshot?.0.search, loading: searchingNow)) {
+                guard !restored, !searchingNow, model.snapshot?.0.search == (searchRevision ?? store.catalog.revision) else { return }
+                let saved = store.navigation.scroll
+                if saved.offset > 0 {
+                    scrollPosition.scrollTo(y: saved.restoredOffset(ids: shown.map(\.id)))
+                }
+                await Task.yield()
+                restored = true
+            }
         }
         .onChange(of: unavailableGenre, initial: true) { _, missing in
             if let missing, model.genre == missing { model.genre = nil }

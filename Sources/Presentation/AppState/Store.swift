@@ -32,10 +32,13 @@ package final class Store {
     package var dialog: Dialog?
     package var alert: String?
     package var toast: String?
-    package var page: Page = .home
-    package var back: [Page] = []
-    package var forward: [Page] = []
-    package var query = ""
+    package var navigation = NavigationEntry(.home)
+    package var page: Page { navigation.page }
+    package var back: [NavigationEntry] = []
+    package var forward: [NavigationEntry] = []
+    package var query = "" {
+        didSet { if page == .search { navigation.searchQuery = query } }
+    }
     package var searchFocus = 0
     package var panel: Panel?
     package var collapsed = false
@@ -67,7 +70,7 @@ package final class Store {
         didSet {
             UserDefaults.standard.set(recommendations, forKey: "mix.enabled")
             if !recommendations {
-                if page == .profile { page = .history }
+                if page == .profile { navigation.page = .history }
                 player.stopMix()
                 Task { [library] in await library.releaseVectors() }
             }
