@@ -24,6 +24,42 @@ final class PlayerTests: XCTestCase {
         XCTAssertFalse(queue.matches([a, b]))
     }
 
+    func testReorderPreservesCurrentOccurrenceAndSnapshot() throws {
+        var queue = PlayerQueue()
+        let a = track("a"), b = track("b"), c = track("c")
+        queue.replace(with: [a, b, a, c], at: 2)
+        let revision = queue.revision
+        XCTAssertFalse(queue.move(from: 2, to: 3))
+        XCTAssertFalse(queue.move(from: -1, to: 0))
+        XCTAssertEqual(queue.revision, revision)
+        XCTAssertTrue(queue.move(from: 0, to: 4))
+        XCTAssertEqual(queue.tracks.map(\.id), ["b", "a", "c", "a"])
+        XCTAssertEqual(queue.index, 1)
+        XCTAssertEqual(queue.current?.id, "a")
+        XCTAssertEqual(queue.nextIndex(repeating: .off, automatic: true), 2)
+        XCTAssertTrue(queue.move(from: 1, to: 4))
+        XCTAssertEqual(queue.index, 3)
+        XCTAssertEqual(queue.current?.id, "a")
+        let restored = try XCTUnwrap(PlayerQueue(queue.snapshot, catalog: ["a": a, "b": b, "c": c]))
+        XCTAssertEqual(restored.tracks.map(\.id), ["b", "c", "a", "a"])
+        XCTAssertEqual(restored.index, 3)
+        var copy = restored
+        copy.toggleShuffle()
+        copy.toggleShuffle()
+        XCTAssertEqual(copy.tracks.map(\.id), restored.tracks.map(\.id))
+    }
+
+    func testReorderKeepsManualRequestsWithOccurrences() {
+        var queue = PlayerQueue()
+        queue.replace(with: [track("a"), track("b")], at: 0)
+        queue.append(track("b"), manual: true)
+        XCTAssertTrue(queue.move(from: 2, to: 1))
+        queue.select(1)
+        XCTAssertTrue(queue.consumeManualRequest())
+        queue.select(2)
+        XCTAssertFalse(queue.consumeManualRequest())
+    }
+
     @MainActor
     func testCrossfade() async throws {
         let suite = "RiffFade-\(UUID().uuidString)"

@@ -85,6 +85,26 @@ struct PlayerQueue {
         if index > position || index == tracks.count { index -= 1 }
     }
 
+    /// Move an occurrence before the destination row (or to the end).
+    @discardableResult
+    mutating func move(from source: Int, to destination: Int) -> Bool {
+        guard tracks.indices.contains(source), (0...tracks.count).contains(destination),
+              destination != source, destination != source + 1 else { return false }
+        let target = destination > source ? destination - 1 : destination
+        let track = tracks.remove(at: source)
+        let offset = offsets.remove(at: source)
+        tracks.insert(track, at: target)
+        offsets.insert(offset, at: target)
+        if index == source { index = target }
+        else if source < index && index <= target { index -= 1 }
+        else if target <= index && index < source { index += 1 }
+        if !shuffled {
+            for i in offsets.indices { offsets[i].order = i }
+            nextOffset = offsets.count
+        }
+        return true
+    }
+
     mutating func toggleShuffle() {
         shuffled.toggle()
         guard current != nil else { return }

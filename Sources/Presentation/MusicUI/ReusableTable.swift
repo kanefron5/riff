@@ -23,6 +23,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
                  automaticHeight: Bool = false,
                  initialRow: Int = 0,
                  bottomInset: CGFloat = 0,
+                 reorder: TableReorder? = nil,
                  @ViewBuilder content: @escaping (Int) -> Row) {
         self.version = version
         self.count = count
@@ -33,6 +34,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         self.automaticHeight = automaticHeight
         self.initialRow = initialRow
         self.bottomInset = bottomInset
+        self.reorder = reorder
         self.content = content
     }
 
@@ -47,6 +49,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     var automaticHeight = false
     var initialRow = 0
     var bottomInset: CGFloat = 0
+    let reorder: TableReorder?
     @ViewBuilder let content: (Int) -> Row
 
     package func makeCoordinator() -> Coordinator {
@@ -54,7 +57,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     }
 
     package func makeNSView(context: Context) -> NSView {
-        let table = NSTableView()
+        let table = reorder == nil ? NSTableView() : ReorderTableView()
         table.style = .plain
         table.usesAutomaticRowHeights = automaticHeight
         table.headerView = nil
@@ -85,6 +88,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     package func updateNSView(_ view: NSView, context: Context) {
         guard let table = (view as? NSTableView) ?? ((view as? NSScrollView)?.documentView as? NSTableView) else { return }
         let source = context.coordinator
+        (table as? ReorderTableView)?.reorder = reorder
         let first = source.version == nil
         let layoutChanged = source.version != version || table.rowHeight != height || source.count != count
         guard layoutChanged || source.rowUpdate != rowUpdate else { return }
