@@ -3,10 +3,22 @@ import AppState
 import Observation
 import RiffDomain
 
-@Observable final class CollectionViewModel {
-    var genre: String?
-    var sort = TrackSortOrder.original
-    var filter = ""
+@MainActor @Observable final class CollectionViewModel {
+    private let entry: NavigationEntry
+    init(entry: NavigationEntry) { self.entry = entry }
+    convenience init() { self.init(entry: NavigationEntry(.home)) }
+    var genre: String? {
+        get { entry.genre }
+        set { entry.genre = newValue }
+    }
+    var sort: TrackSortOrder {
+        get { entry.sort }
+        set { entry.sort = newValue }
+    }
+    var filter: String {
+        get { entry.filter }
+        set { entry.filter = newValue }
+    }
 
     struct Key: Equatable {
         let catalog: UUID

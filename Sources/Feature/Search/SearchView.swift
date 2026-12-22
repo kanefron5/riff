@@ -13,7 +13,7 @@ package struct SearchView: View {
     package var body: some View {
         let catalog = store.catalog
         let query = store.query
-        CollectionView(results: model.results, revision: model.revision, loading: model.loading) {
+        CollectionView(results: model.results, revision: model.revision, loading: model.loading || model.completedQuery != query) {
             Text(query.isEmpty ? "Поиск по медиатеке" : "Результаты поиска")
                 .font(.system(size: 28, weight: .bold)).padding(.horizontal, 20).padding(.top, 24)
             searchMatches

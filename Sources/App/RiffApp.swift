@@ -290,6 +290,6 @@ struct MainPage: View {
             case .albums: AlbumsView()
             case .playlists: PlaylistsView()
             }
-        }.id(store.page == .history ? .profile : store.page)
+        }.id(store.navigation.id)
     }
 }

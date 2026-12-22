@@ -18,7 +18,7 @@ package struct CatalogPage<Action: View>: View {
     package var body: some View {
         GeometryReader { geo in
             let inset: CGFloat = geo.size.width < 600 ? 22 : 40
-            ScrollView {
+            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     CatalogTabs()
                     HStack {

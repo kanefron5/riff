@@ -15,21 +15,23 @@ package struct SettingsPage: View {
     @FocusState private var focused: Bool
 
     package var body: some View {
-        let sections = model.sections(sources: store.sources)
+        let entry = store.navigation
+        let sections = SettingsSection.allCases.filter { $0.matches(entry.settingsQuery, sources: store.sources) }
         GeometryReader { geo in
-            ScrollView {
+            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text("Настройки").font(.system(size: 32, weight: .bold))
                         Spacer()
-                        Glyph(model.searching ? "xmark" : "magnifyingglass", model.searching ? "Закрыть поиск" : "Поиск по настройкам") {
-                            model.toggleSearch()
+                        Glyph(entry.settingsSearching ? "xmark" : "magnifyingglass", entry.settingsSearching ? "Закрыть поиск" : "Поиск по настройкам") {
+                            entry.settingsSearching.toggle()
+                            if !entry.settingsSearching { entry.settingsQuery = "" }
                         }
                     }
-                    if model.searching {
-                        SearchField("Поиск по настройкам", text: $model.query)
+                    if entry.settingsSearching {
+                        SearchField("Поиск по настройкам", text: Bindable(entry).settingsQuery)
                             .focused($focused).onAppear { focused = true }
-                            .onExitCommand { model.closeSearch() }.padding(.top, 16)
+                            .onExitCommand { entry.settingsQuery = ""; entry.settingsSearching = false }.padding(.top, 16)
                     }
                     if sections.isEmpty {
                         Text("Настройки не найдены").foregroundStyle(Color.muted).padding(.top, 32)

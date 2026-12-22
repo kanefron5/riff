@@ -8,16 +8,16 @@ import SwiftUI
 package struct MusicProfileView: View {
     package init() {}
     @Environment(Store.self) private var store
-    @State private var days = 0
+    private var days: Int { store.navigation.profileDays }
     @State private var model = ReportModel<MusicProfile>()
     @State private var day = Date()
     package var body: some View {
-        ScrollView {
+        NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     Text(store.profileDestination.name).font(.system(size: 30, weight: .heavy))
                     Spacer()
-                    Picker("Период", selection: $days) {
+                    Picker("Период", selection: Bindable(store.navigation).profileDays) {
                         Text("За всё время").tag(0)
                         Text("7 дней").tag(7)
                         Text("30 дней").tag(30)

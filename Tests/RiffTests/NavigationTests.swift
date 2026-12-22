@@ -1,0 +1,57 @@
+import AppState
+import Foundation
+import RiffData
+import RiffDomain
+import XCTest
+
+final class NavigationTests: XCTestCase {
+    @MainActor
+    func testHistoryKeepsIndependentEntriesAndRestoresSearch() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        store.go(.tracks)
+        let first = store.navigation
+        first.filter = "Jazz"
+        first.genre = "Jazz"
+        first.sort = .title
+        first.scroll.offset = 420
+        store.query = "Miles"
+        store.go(.search)
+        store.go(.album("album"))
+        store.go(.tracks)
+        let second = store.navigation
+        XCTAssertNotEqual(first.id, second.id)
+        XCTAssertEqual(second.filter, "")
+        store.goBack()
+        store.goBack()
+        XCTAssertEqual(store.page, .search)
+        XCTAssertEqual(store.query, "Miles")
+        store.goBack()
+        XCTAssertEqual(store.navigation.id, first.id)
+        XCTAssertEqual(store.navigation.filter, "Jazz")
+        XCTAssertEqual(store.navigation.genre, "Jazz")
+        XCTAssertEqual(store.navigation.sort, .title)
+        XCTAssertEqual(store.navigation.scroll.offset, 420)
+        store.goForward()
+        XCTAssertEqual(store.page, .search)
+        store.goForward()
+        store.goForward()
+        XCTAssertEqual(store.navigation.id, second.id)
+        store.goBack()
+        store.go(.settings)
+        XCTAssertTrue(store.forward.isEmpty)
+    }
+
+    func testScrollFollowsTrackOrNearestRemainingRow() {
+        var scroll = NavigationScroll()
+        scroll.offset = 300
+        scroll.row = 3
+        scroll.trackID = "d"
+        XCTAssertEqual(scroll.restoredOffset(ids: ["a", "d", "b", "c"]), 188)
+        XCTAssertEqual(scroll.restoredOffset(ids: ["a", "b"]), 188)
+        scroll.neighbors = [.init(id: "e", distance: 1), .init(id: "c", distance: -1)]
+        XCTAssertEqual(scroll.restoredOffset(ids: ["e", "a", "c"]), 76)
+        XCTAssertEqual(scroll.restoredOffset(ids: []), 0)
+    }
+}
