@@ -20,10 +20,54 @@ final class ViewModelTests: XCTestCase {
         }
         XCTAssertEqual(displayed(), [track])
         model.genre = "Rock"
-        XCTAssertTrue(displayed().isEmpty)
+        XCTAssertEqual(displayed(), [track])
         model.genre = nil
+        model.filter = "missing"
+        XCTAssertTrue(displayed().isEmpty)
         model.filter = "band"
         XCTAssertEqual(displayed(), [track])
+    }
+
+    func testSearchDropsMissingGenreAndKeepsResetForSingleActiveGenre() {
+        var rock = track
+        rock.id = "2"
+        rock.genre = "Rock"
+        let model = CollectionViewModel()
+        let catalog = Catalog([rock, track])
+        func results(_ tracks: [Track]) -> CollectionContent {
+            model.content(page: .search, catalog: catalog, history: [], historyRevision: catalog.revision,
+                          search: tracks, revision: UUID()).2
+        }
+        model.genre = "Rock"
+        XCTAssertEqual(results([rock, track]).shown, [rock])
+        let onlyRock = results([rock])
+        XCTAssertEqual(onlyRock.activeGenre, "Rock")
+        XCTAssertTrue(onlyRock.showsGenres)
+        let jazz = results([track])
+        XCTAssertNil(jazz.activeGenre)
+        XCTAssertEqual(jazz.shown, [track])
+        XCTAssertFalse(jazz.showsGenres)
+        XCTAssertNil(results([]).activeGenre)
+    }
+
+    func testFavoritesRemainVisibleWhenLastSongOfGenreIsUnliked() {
+        var jazz = track
+        jazz.liked = .now
+        var rock = jazz
+        rock.id = "2"
+        rock.genre = "Rock"
+        let model = CollectionViewModel()
+        model.genre = "Rock"
+        func favorites() -> CollectionContent {
+            let catalog = Catalog([jazz, rock])
+            return model.content(page: .favorites, catalog: catalog, history: [], historyRevision: catalog.revision,
+                                 search: [], revision: catalog.revision).2
+        }
+        XCTAssertEqual(favorites().shown, [rock])
+        rock.liked = nil
+        let remaining = favorites()
+        XCTAssertNil(remaining.activeGenre)
+        XCTAssertEqual(remaining.shown, [jazz])
     }
 
     func testHistoryRangeMovesAtMidnight() {

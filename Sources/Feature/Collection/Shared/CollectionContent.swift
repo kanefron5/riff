@@ -25,15 +25,20 @@ enum TrackSortOrder: String, CaseIterable {
 struct CollectionContent {
     let items: [Track]
     let genres: [String]
+    let activeGenre: String?
+    var showsGenres: Bool { genres.count > 1 || activeGenre != nil }
     let shown: [Track]
     let previewCount: Int
     var collapsible: Bool { previewCount > 0 }
 
     init(items: [Track], page: Page, genre: String?, filter: String, sort: TrackSortOrder) {
         self.items = items
-        genres = Set(items.map(\.genre).filter { !$0.isEmpty }).sorted()
+        let available = Set(items.map(\.genre).filter { !$0.isEmpty })
+        genres = available.sorted()
+        let selected = genre.flatMap { available.contains($0) ? $0 : nil }
+        activeGenre = selected
         shown = sort.sort(items.filter { track in
-            guard genre == nil || track.genre == genre else { return false }
+            guard selected == nil || track.genre == selected else { return false }
             return filter.isEmpty || (track.title + " " + track.artist + " " + track.album)
                 .localizedStandardContains(filter)
         })

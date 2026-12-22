@@ -61,7 +61,7 @@ package struct CollectionView<Supplement: View>: View {
                                                   revision: searchRevision ?? c.revision)
         let items = content.items
         let shown = content.shown
-        let genres = content.genres
+        let unavailableGenre = content.activeGenre == nil ? key.genre : nil
         let previewCount = content.previewCount
         let collapsible = content.collapsible
         GeometryReader { geo in
@@ -77,15 +77,21 @@ package struct CollectionView<Supplement: View>: View {
                     VStack(alignment: .leading, spacing: 0) {
                         CollectionControls(page: page, playlist: playlist, tracks: shown, width: width,
                                            sort: $model.sort, filter: $model.filter, searching: $searching, focused: $focused)
-                        if !page.isArtist && !page.isAlbum && genres.count > 1 {
-                            ScrollView(.horizontal) {
-                                HStack(spacing: 8) {
-                                    if model.genre != nil { Glyph("xmark", "Все жанры", size: 14, background: .raised) { model.genre = nil } }
-                                    ForEach(genres, id: \.self) { tag in
-                                        Chip(title: tag, active: model.genre == tag) { model.genre = model.genre == tag ? nil : tag }
-                                    }
+                        if !page.isArtist && !page.isAlbum && content.showsGenres {
+                            HStack(spacing: 8) {
+                                if content.activeGenre != nil {
+                                    Glyph("xmark", "Все жанры", size: 14, background: .raised) { model.genre = nil }
                                 }
-                            }.scrollIndicators(.hidden).padding(.top, 7).padding(.bottom, 11)
+                                ScrollView(.horizontal) {
+                                    HStack(spacing: 8) {
+                                        ForEach(content.genres, id: \.self) { tag in
+                                            Chip(title: tag, active: content.activeGenre == tag) {
+                                                model.genre = model.genre == tag ? nil : tag
+                                            }
+                                        }
+                                    }
+                                }.scrollIndicators(.hidden)
+                            }.padding(.top, 7).padding(.bottom, 11)
                         }
                         if page.isArtist {
                             Text("Треки").font(.riffHeading).padding(.top, 8).padding(.bottom, 16)
@@ -127,6 +133,9 @@ package struct CollectionView<Supplement: View>: View {
                 }
             }
             .scrollPosition($scrollPosition)
+        }
+        .onChange(of: unavailableGenre, initial: true) { _, missing in
+            if let missing, model.genre == missing { model.genre = nil }
         }
     }
 
