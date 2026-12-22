@@ -224,8 +224,7 @@ package struct HistoryStats {
     package var topIDs: [String] = []
     package var days = [Date:Double]()
 
-    package init(_ listens: [Listen]) {
-        let calendar = Calendar.current
+    package init(_ listens: [Listen], calendar: Calendar = .current) {
         var order = [String:Int]()
         for (i, event) in listens.enumerated() {
             if order[event.trackID] == nil { order[event.trackID] = i }

@@ -9,6 +9,8 @@ package struct MusicProfileView: View {
     package init() {}
     @Environment(Store.self) private var store
     @State private var days = 0
+    @State private var model = ReportModel<MusicProfile>()
+    @State private var day = Date()
     package var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -31,34 +33,46 @@ package struct MusicProfileView: View {
                 if !store.recommendations || store.page == .history {
                     HistoryView(days: days)
                 } else {
-                    let data = MusicProfile(history: store.listens, catalog: store.catalog, days: days)
-                    if data.total > 0 {
-                        ListeningBanner(duration: durationText(data.total), artist: data.artists.first?.id,
-                                        artwork: data.tracks.first?.artwork)
-                        SoundProfileView(data: data).id(days)
-                        rhythm(data)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
-                            ranking("Исполнители", data.artists, .profileLime, data.total)
-                            ranking("Жанры", data.genres, .profileLilac, data.total)
+                    let key = ReportKey(store: store, days: days, now: day)
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let data = model.value {
+                            overview(data)
+                        } else {
+                            ProgressView()
                         }
-                        if data.tagged < data.total {
-                            Text("Без жанра · " + durationText(data.total - data.tagged))
-                                .foregroundStyle(Color.muted)
-                        }
-                        if !data.tracks.isEmpty {
-                            Text("Топ треков по времени").font(.title2.bold())
-                            ForEach(Array(data.tracks.enumerated()), id: \.element.id) { index, track in
-                                RankedTrackRow(track: track, rank: index + 1) {
-                                    store.player.play(data.tracks, at: index)
-                                }
-                            }
-                        }
-                    } else {
-                        ContentUnavailableView("Нет прослушиваний", systemImage: "waveform",
-                            description: Text("Включи музыку или выбери другой период."))
                     }
+                    .task(id: key) { await model.update(key, store: store) }
                 }
             }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in day = Date() }
+    }
+
+    @ViewBuilder private func overview(_ data: MusicProfile) -> some View {
+        if data.total > 0 {
+            ListeningBanner(duration: durationText(data.total), artist: data.artists.first?.id,
+                            artwork: data.tracks.first?.artwork)
+            SoundProfileView(data: data).id(ObjectIdentifier(data))
+            rhythm(data)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
+                ranking("Исполнители", data.artists, .profileLime, data.total)
+                ranking("Жанры", data.genres, .profileLilac, data.total)
+            }
+            if data.tagged < data.total {
+                Text("Без жанра · " + durationText(data.total - data.tagged))
+                    .foregroundStyle(Color.muted)
+            }
+            if !data.tracks.isEmpty {
+                Text("Топ треков по времени").font(.title2.bold())
+                ForEach(Array(data.tracks.enumerated()), id: \.element.id) { index, track in
+                    RankedTrackRow(track: track, rank: index + 1) {
+                        store.player.play(data.tracks, at: index)
+                    }
+                }
+            }
+        } else {
+            ContentUnavailableView("Нет прослушиваний", systemImage: "waveform",
+                description: Text("Включи музыку или выбери другой период."))
         }
     }
 

@@ -3,6 +3,15 @@ import AppState
 import RiffUI
 import SwiftUI
 
+package struct TableRowUpdate: Equatable {
+    let index: Int
+    let revision: UUID
+    package init(index: Int, revision: UUID) {
+        self.index = index
+        self.revision = revision
+    }
+}
+
 // AppKit owns scrolling and recycling. SwiftUI keeps the existing row interactions.
 package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable {
     package init(version: Version,
@@ -10,6 +19,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
                  height: CGFloat,
                  embedded: Bool = false,
                  heights: [CGFloat]? = nil,
+                 rowUpdate: TableRowUpdate? = nil,
                  automaticHeight: Bool = false,
                  initialRow: Int = 0,
                  bottomInset: CGFloat = 0,
@@ -19,6 +29,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         self.height = height
         self.embedded = embedded
         self.heights = heights
+        self.rowUpdate = rowUpdate
         self.automaticHeight = automaticHeight
         self.initialRow = initialRow
         self.bottomInset = bottomInset
@@ -32,6 +43,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     // Embedded tables share the outer scroll view with headers and footers.
     var embedded = false
     var heights: [CGFloat]? = nil
+    var rowUpdate: TableRowUpdate?
     var automaticHeight = false
     var initialRow = 0
     var bottomInset: CGFloat = 0
@@ -74,13 +86,21 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         guard let table = (view as? NSTableView) ?? ((view as? NSScrollView)?.documentView as? NSTableView) else { return }
         let source = context.coordinator
         let first = source.version == nil
-        guard source.version != version || table.rowHeight != height || source.count != count else { return }
+        let layoutChanged = source.version != version || table.rowHeight != height || source.count != count
+        guard layoutChanged || source.rowUpdate != rowUpdate else { return }
+        source.rowUpdate = rowUpdate
         source.version = version
         source.count = count
         source.heights = heights
         source.row = { [store, content] index in
             AnyView(content(index).id(index).environment(store).buttonStyle(RiffButtonStyle())
                 .font(.riffBody).foregroundStyle(.white).environment(\.colorScheme, .dark))
+        }
+        if !layoutChanged {
+            if let rowUpdate, (0..<count).contains(rowUpdate.index) {
+                table.reloadData(forRowIndexes: IndexSet(integer: rowUpdate.index), columnIndexes: IndexSet(integer: 0))
+            }
+            return
         }
         table.rowHeight = height
         table.reloadData()
@@ -96,6 +116,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     @MainActor package class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         static var cellID: NSUserInterfaceItemIdentifier { .init("row") }
         var version: Version?
+        var rowUpdate: TableRowUpdate?
         var count = 0
         var heights: [CGFloat]?
 

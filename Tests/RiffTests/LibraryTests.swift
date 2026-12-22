@@ -3,6 +3,7 @@ import XCTest
 @testable import AppState
 @testable import AudioSupport
 @testable import HistoryFeature
+@testable import ProfileFeature
 @testable import RiffData
 @testable import RiffDomain
 @testable import RiffNetwork
@@ -60,6 +61,71 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(store.listens.map(\.id), ["old"])
         let saved = try await library().snapshot()
         XCTAssertEqual(saved.listens.map(\.id), ["old"])
+    }
+
+    @MainActor
+    func testReportInvalidationForDeletePeriodAndMidnight() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        try write("song.mp3", "Song")
+        _ = try await db.scan(source.id) { _ in }
+        let store = Store(library: db, systemIntegration: false)
+        try await store.reload()
+        let track = try XCTUnwrap(store.catalog.tracks.first)
+        let calendar = Calendar.current
+        let now = calendar.startOfDay(for: Date()).addingTimeInterval(3600)
+        let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: now))
+        let first = try XCTUnwrap(calendar.date(byAdding: .day, value: -6, to: now))
+        let old = Listen(id: "old", trackID: track.id, started: first, seconds: 20, repeated: false)
+        var latest = Listen(id: "new", trackID: track.id, started: now, seconds: 5, repeated: true)
+        let history = ReportModel<HistoryViewModel>()
+        let profile = ReportModel<MusicProfile>()
+        func check(_ days: Int, _ date: Date) async throws {
+            let key = ReportKey(store: store, days: days, now: date)
+            await history.update(key, store: store, now: date)
+            await profile.update(key, store: store, now: date)
+            let current = try XCTUnwrap(history.value)
+            let reference = HistoryViewModel(history: store.listens, catalog: store.catalog,
+                                             days: days, now: date, calendar: calendar)
+            func order(_ report: HistoryViewModel) -> [String] {
+                report.rows.map {
+                    switch $0 {
+                    case .session(let group): return group.ids.joined(separator: ",")
+                    case .event(let event): return event.id + String(event.seconds)
+                    }
+                }
+            }
+            XCTAssertEqual(order(current), order(reference))
+            XCTAssertEqual(current.stats.totalSeconds, reference.stats.totalSeconds)
+            XCTAssertEqual(current.stats.days, reference.stats.days)
+            XCTAssertEqual(profile.value?.total, reference.stats.totalSeconds)
+        }
+        store.record(old)
+        store.record(latest)
+        try await check(7, now)
+        let firstLayout = history.value?.layoutID
+        let before = profile.value
+        latest.seconds += 5
+        store.record(latest)
+        try await check(7, now)
+        XCTAssertEqual(history.value?.layoutID, firstLayout)
+        XCTAssertTrue(profile.value === before)
+        let olderRequest = Task {
+            await history.update(ReportKey(store: store, days: 0, now: now), store: store, now: now)
+        }
+        await Task.yield()
+        olderRequest.cancel()
+        try await check(7, tomorrow)
+        await olderRequest.value
+        XCTAssertEqual(history.key, ReportKey(store: store, days: 7, now: tomorrow))
+        XCTAssertEqual(history.value?.count, 1)
+        try await check(0, tomorrow)
+        XCTAssertEqual(history.value?.count, 2)
+        store.deleteListens([latest.id])
+        await store.finishWrites()
+        try await check(0, tomorrow)
+        XCTAssertEqual(profile.value?.total, 20)
+        await store.shutdown()
     }
 
     private let reader = Reader()

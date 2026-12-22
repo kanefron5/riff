@@ -1,72 +1,61 @@
 import Foundation
 import AppState
-import Observation
 import RiffDomain
 
-@Observable final class HistoryViewModel {
-    var range = 0
-
-    struct Key: Equatable {
-        let history: UUID
-        let catalog: UUID
-        let range: Int
-        let day: Date
+final class HistoryViewModel: ListeningReport {
+    struct SessionHeader {
+        let start: Date
+        let ids: [String]
+        var label: String {
+            "\(start.formatted(date: .abbreviated, time: .shortened)) • Запусков: \(ids.count)"
+        }
     }
 
     enum Row {
-        case session(HistorySession)
+        case session(SessionHeader)
         case event(Listen)
     }
 
-    struct Snapshot {
-        let history: [Listen]
-        let stats: HistoryStats
-        let tracks: [Track]
-        var rows = [Row]()
-        var heights = [CGFloat]()
-        var height: CGFloat = 0
+    let layoutID = UUID()
+    private(set) var stats: HistoryStats
+    private(set) var rows = [Row]()
+    private(set) var heights = [CGFloat]()
+    private(set) var height: CGFloat = 0
+    private var positions = [String: Int]()
+    private(set) var changedRow: Int?
+    var count: Int { positions.count }
 
-        init(_ history: [Listen], catalog: Catalog) {
-            self.history = history
-            stats = HistoryStats(history)
-            tracks = stats.topIDs.compactMap { catalog.byID[$0] }
-            for session in HistorySession.group(history) {
-                rows.append(.session(session))
-                heights.append(session.events.count > 1 ? 43 : 31)
-                for event in session.events {
-                    rows.append(.event(event))
-                    heights.append(catalog.byID[event.trackID] == nil ? 40 : 57)
-                }
+    init(history: [Listen], catalog: Catalog, days: Int, now: Date, calendar: Calendar) {
+        let start = calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: now))
+        let events = days > 0 ? history.filter { $0.started >= (start ?? .distantPast) } : history
+        stats = HistoryStats(events, calendar: calendar)
+        for session in HistorySession.group(events) {
+            guard let first = session.events.last else { continue }
+            rows.append(.session(SessionHeader(start: first.started, ids: session.events.map(\.id))))
+            heights.append(session.events.count > 1 ? 43 : 31)
+            for event in session.events {
+                positions[event.id] = rows.count
+                rows.append(.event(event))
+                heights.append(catalog.byID[event.trackID] == nil ? 40 : 57)
             }
-            height = heights.reduce(0, +)
         }
+        height = heights.reduce(0, +)
     }
 
-    private let cache = ListCache<Key, Snapshot>()
-
-    func content(history: [Listen], revision: UUID, catalog: Catalog, selectedRange: Int? = nil,
-                 now: Date = Date(), calendar: Calendar = .current) -> (Key, Snapshot) {
-        let range = selectedRange ?? self.range
-        let day = calendar.startOfDay(for: now)
-        let key = Key(history: revision, catalog: catalog.revision, range: range, day: day)
-        let snapshot = cache.value(for: key) {
-            guard range > 0, let start = calendar.date(byAdding: .day, value: 1 - range, to: day) else {
-                return Snapshot(history, catalog: catalog)
-            }
-            return Snapshot(history.filter { $0.started >= start }, catalog: catalog)
-        }
-        return (key, snapshot)
+    func apply(_ progress: ListeningProgress, catalog: Catalog, calendar: Calendar) {
+        let event = progress.event
+        changedRow = positions[event.id]
+        guard let index = changedRow else { return }
+        rows[index] = .event(event)
+        stats.totalSeconds += progress.seconds
+        stats.perTrack[event.trackID]?.seconds += progress.seconds
+        stats.days[calendar.startOfDay(for: event.started), default: 0] += progress.seconds
     }
 }
 
 struct HistorySession: Identifiable {
     let id: String
     private(set) var events: [Listen]
-
-    var label: String {
-        let start = events.last!.started.formatted(date: .abbreviated, time: .shortened)
-        return "\(start) • Запусков: \(events.count)"
-    }
 
     // History is newest first. Only the time spent playing is persisted.
     static func group(_ history: [Listen]) -> [HistorySession] {

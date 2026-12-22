@@ -20,8 +20,12 @@ package final class Store {
     }
     package var sources: [Source] = []
     package private(set) var historyRevision = UUID()
+    @ObservationIgnored var listeningProgress: ListeningProgress?
     package var listens: [Listen] = [] {
-        didSet { historyRevision = UUID() }
+        didSet {
+            historyRevision = UUID()
+            listeningProgress = nil
+        }
     }
     package var scans: [String:Int] = [:]
     package var report: [String:String] = [:]

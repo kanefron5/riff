@@ -9,7 +9,8 @@ package struct HistoryView: View {
     package init(days: Int) { self.days = days }
 
     @Environment(Store.self) var store
-    @State private var model = HistoryViewModel()
+    @State private var day = Date()
+    @State private var model = ReportModel<HistoryViewModel>()
 
     private struct Removal {
         let ids: Set<String>
@@ -18,16 +19,27 @@ package struct HistoryView: View {
     @State private var removal: Removal?
 
     package var body: some View {
-        let (key, snapshot) = model.content(history: store.listens, revision: store.historyRevision, catalog: store.catalog, selectedRange: days)
-        let history = snapshot.history
+        let key = ReportKey(store: store, days: days, now: day)
+        Group {
+            if let snapshot = model.value, let revision = model.key {
+                content(snapshot, revision: revision)
+            } else {
+                ProgressView()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in day = Date() }
+        .task(id: key) { await model.update(key, store: store) }
+    }
+
+    private func content(_ snapshot: HistoryViewModel, revision: ReportKey) -> some View {
         let stats = snapshot.stats
-        VStack(alignment: .leading, spacing: 18) {
-            if !history.isEmpty {
+        return VStack(alignment: .leading, spacing: 18) {
+            if snapshot.count > 0 {
                 HStack(spacing: 10) {
                     if !store.recommendations {
                         MetricCard("Прослушано", durationText(stats.totalSeconds))
                     }
-                    MetricCard("Запуски", history.count.formatted())
+                    MetricCard("Запуски", snapshot.count.formatted())
                     MetricCard("Повторы", stats.loops.formatted())
                     Button { store.go(.replays) } label: {
                         Label("На повторе", systemImage: "repeat")
@@ -35,15 +47,16 @@ package struct HistoryView: View {
                 }
                 week(stats)
                 Text("Последние прослушивания").font(.system(size: 22, weight: .bold)).padding(.top, 5)
-                ReusableTable(version: key, count: snapshot.rows.count, height: 57,
-                              embedded: true, heights: snapshot.heights) { index in
+                ReusableTable(version: snapshot.layoutID, count: snapshot.rows.count, height: 57,
+                              embedded: true, heights: snapshot.heights,
+                              rowUpdate: snapshot.changedRow.map { TableRowUpdate(index: $0, revision: revision.history) }) { index in
                     switch snapshot.rows[index] {
                     case .session(let session):
                         HStack {
                             Text(session.label).font(.headline)
                             Spacer()
-                            if session.events.count > 1 {
-                                trash(session.events, label: session.label)
+                            if session.ids.count > 1 {
+                                trash(session.ids, label: session.label)
                             }
                         }.padding(.top, 12).foregroundStyle(Color.muted)
                     case .event(let event):
@@ -70,9 +83,9 @@ package struct HistoryView: View {
         }
     }
 
-    private func trash(_ events: [Listen], label: String) -> some View {
-        Glyph("trash", events.count == 1 ? "Удалить прослушивание" : "Удалить сессию", side: 30) {
-            removal = Removal(ids: Set(events.map(\.id)), label: label)
+    private func trash(_ ids: [String], label: String) -> some View {
+        Glyph("trash", ids.count == 1 ? "Удалить прослушивание" : "Удалить сессию", side: 30) {
+            removal = Removal(ids: Set(ids), label: label)
         }
     }
 
@@ -90,7 +103,7 @@ package struct HistoryView: View {
                     Text(clockText(event.seconds))
                 }.foregroundStyle(Color.muted).padding(10)
             }
-            trash([event], label: (track?.title ?? "Трек вне медиатеки") + " • " + date)
+            trash([event.id], label: (track?.title ?? "Трек вне медиатеки") + " • " + date)
         }
     }
 

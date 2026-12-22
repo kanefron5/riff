@@ -10,9 +10,32 @@ struct SoundProfile: Sendable {
         let catalog: UUID
 
         init(time: [String: Double], indexed: Int, catalog: UUID) {
-            ids = Set(time.keys)
+            self.init(ids: Set(time.keys), indexed: indexed, catalog: catalog)
+        }
+
+        init(ids: Set<String>, indexed: Int, catalog: UUID) {
+            self.ids = ids
             self.indexed = indexed
             self.catalog = catalog
+        }
+    }
+
+    struct Card: Sendable {
+        let title: String
+        let artists: String
+        let tracks: [Track]
+
+        init(group: Group, catalog: Catalog) {
+            tracks = group.ids.compactMap { catalog.byID[$0] }
+            let tags = tracks.flatMap { MusicProfile.tags($0.genre) }
+            let counts = Dictionary(grouping: tags, by: { $0 }).mapValues(\.count)
+            let labels = counts.sorted {
+                $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
+            }.prefix(2).map(\.key)
+            title = labels.isEmpty ? "Без жанра" : labels.joined(separator: " / ")
+            var seen = Set<String>()
+            artists = tracks.map(\.artist).filter { !$0.isEmpty && seen.insert($0).inserted }
+                .prefix(3).joined(separator: " · ")
         }
     }
 

@@ -44,7 +44,10 @@ extension Store {
     package func record(_ event: Listen) {
         guard !writes.deletedListens.contains(event.id) else { return }
         if let index = listens.firstIndex(where: { $0.id == event.id }) {
+            let progress = ListeningProgress(previous: historyRevision, old: listens[index], event: event,
+                                             newer: index > 0 ? listens[index - 1].started : nil)
             listens[index] = event
+            listeningProgress = progress
         } else {
             listens.insert(event, at: 0)
         }

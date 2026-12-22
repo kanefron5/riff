@@ -75,12 +75,10 @@ final class ViewModelTests: XCTestCase {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let event = Listen(id: "a", trackID: track.id, started: Date(timeIntervalSince1970: 0),
                            seconds: 30, repeated: false)
-        let model = HistoryViewModel()
         let catalog = Catalog([track])
-        model.range = 7
         func count(_ seconds: TimeInterval) -> Int {
-            model.content(history: [event], revision: catalog.revision, catalog: catalog,
-                          now: Date(timeIntervalSince1970: seconds), calendar: calendar).1.history.count
+            HistoryViewModel(history: [event], catalog: catalog, days: 7,
+                             now: Date(timeIntervalSince1970: seconds), calendar: calendar).count
         }
         XCTAssertEqual(count(7 * 86400 - 1), 1)
         XCTAssertEqual(count(7 * 86400), 0)
