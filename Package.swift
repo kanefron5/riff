@@ -90,6 +90,7 @@ let package = Package(
         .target(name: "RecommendationSettingsFeature", dependencies: ["AppState", "RiffDomain", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Recommendation"),
         .target(name: "SettingsFeature", dependencies: [
             "AppState",
+            "AudioSupport",
             "CrossfadeSettingsFeature",
             "DeveloperSettingsFeature",
             "LibrarySettingsFeature",

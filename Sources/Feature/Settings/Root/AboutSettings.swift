@@ -1,10 +1,12 @@
 import AppKit
+import AudioSupport
 import RiffUI
 import SettingsUI
 import SwiftUI
 
 struct AboutSettings: View {
     let version: String
+    @State private var ffmpegVersion = "Проверка…"
 
     private static let releases = URL(string: "https://github.com/kanefron5/riff/releases")!
     private static let logo: NSImage? = {
@@ -13,13 +15,16 @@ struct AboutSettings: View {
     }()
 
     var body: some View {
-        SettingRow(title: "Версия Riff", detail: version) {
+        SettingRow(title: "Версия", detail: version) {
             Button("Проверить обновления") {
                 NSWorkspace.shared.open(Self.releases)
             }
             .buttonStyle(SettingsButton())
         }
-        Divider()
+        VStack(alignment: .leading, spacing: 5) {
+            Text("FFmpeg")
+            Text(ffmpegVersion).foregroundStyle(Color.muted)
+        }
         HStack(spacing: 12) {
             if let logo = Self.logo {
                 Image(nsImage: logo)
@@ -31,6 +36,9 @@ struct AboutSettings: View {
                 Text("Разработчик").foregroundStyle(Color.muted)
                 Text("Zabolotskikh Dev")
             }
+        }
+        .task {
+            ffmpegVersion = await Task.detached { AudioTools.ffmpegVersion() }.value ?? "Недоступна"
         }
     }
 }
