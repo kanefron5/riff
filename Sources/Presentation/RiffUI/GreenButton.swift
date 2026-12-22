@@ -24,6 +24,7 @@ public struct GreenButton: View {
 }
 
 public struct WaveButton: View {
+    @State private var menuHovered = false
     private let start: (Bool) -> Void
 
     public init(start: @escaping (Bool) -> Void) {
@@ -31,21 +32,38 @@ public struct WaveButton: View {
     }
 
     public var body: some View {
-        HStack(spacing: 2) {
-            GreenButton(title: "Моя волна", icon: "waveform") { start(false) }
+        HStack(spacing: 0) {
+            Button { start(false) } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "waveform")
+                    Text("Моя волна")
+                }
+                .font(.riffBold).lineLimit(1)
+                .padding(.leading, 19).padding(.trailing, 15).frame(height: 40)
+            }
+            .buttonStyle(HoverButton(radius: 0, light: 0.18))
             Menu {
                 Button("Моя волна") { start(false) }
                 Button("Открывать новое") { start(true) }
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.black)
-                    .frame(width: 36, height: 40)
-                    .background(Color.greenRI, in: Capsule())
+                    .padding(.trailing, 3)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Rectangle())
             }
             .riffMenu()
+            .background(Color.white.opacity(menuHovered ? 0.18 : 0))
+            .onHover { menuHovered = $0 }
+            .overlay(alignment: .leading) {
+                Rectangle().fill(.black.opacity(0.25))
+                    .frame(width: 1, height: 20).allowsHitTesting(false)
+            }
             .help("Выбрать характер волны")
             .accessibilityLabel("Выбрать характер волны")
         }
+        .foregroundStyle(.black)
+        .background(Color.greenRI)
+        .clipShape(Capsule())
     }
 }
