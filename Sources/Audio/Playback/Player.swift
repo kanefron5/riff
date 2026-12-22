@@ -39,7 +39,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package var autoContinue = false {
         didSet {
             if !autoContinue && mix == .continuation { stopMix() }
-            else if !autoContinue && mix != .wave && index == queue.count - 1 { cancelFade() }
+            else if !autoContinue && mix?.isWave != true && index == queue.count - 1 { cancelFade() }
         }
     }
     @Published package private(set) var mix: Mix?
@@ -64,10 +64,11 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         savePlayback()
     }
 
-    package func wave() {
+    package func wave(discovery: Bool = false) {
+        let mode: Mix = discovery ? .waveDiscovery : .wave
         stopMix()
-        recommendations.request(.wave, suggest: suggest) { [weak self] track in
-            if let track { self?.startMix(.wave, [track]) }
+        recommendations.request(mode, suggest: suggest) { [weak self] track in
+            if let track { self?.startMix(mode, [track]) }
         }
     }
 
@@ -109,7 +110,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             play(tracks, at: 0)
         }
         recommendations.accept(mode)
-        manual = mode != .wave
+        manual = !mode.isWave
         mix = mode
         repeatMode = .off
     }

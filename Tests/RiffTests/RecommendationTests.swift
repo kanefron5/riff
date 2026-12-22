@@ -85,6 +85,21 @@ final class RecommendationTests: XCTestCase {
         XCTAssertEqual(first(.radio("a"), true), "d")
     }
 
+    func testWaveDiscoveryPrefersUnfamiliarTracksWithinTaste() {
+        var favorite = song("a")
+        favorite.liked = .now
+        let tracks = [favorite, song("b"), song("c")]
+        let catalog = Catalog(tracks)
+        let audio: [String: [Float]] = ["a": [1, 0], "b": [1, 0], "c": [0, 1]]
+        func rank(_ mode: Mix) -> [String] {
+            Taste.rank(mode, catalog: catalog, vectors: audio, online: ["local"],
+                       history: [], recent: [], jitter: { 0 }).map(\.id)
+        }
+        XCTAssertEqual(rank(.wave).first, "a")
+        XCTAssertEqual(rank(.waveDiscovery).first, "b")
+        XCTAssertEqual(Set(rank(.waveDiscovery)), Set(tracks.map(\.id)))
+    }
+
     func testManualRepeatAndSkip() {
         let events = [
             Listen(id: "1", trackID: "a", started: .now, seconds: 5, repeated: false, skipped: true),

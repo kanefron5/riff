@@ -21,7 +21,7 @@ package struct Discover: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CatalogTabs()
                     if store.recommendations {
-                        GreenButton(title: "Моя волна", icon: "waveform") { store.player.wave() }
+                        WaveButton(start: { discovery in store.player.wave(discovery: discovery) })
                             .padding(.bottom, 16)
                     }
                     shortcuts(columns: cols, width: geo.size.width - 2 * inset)

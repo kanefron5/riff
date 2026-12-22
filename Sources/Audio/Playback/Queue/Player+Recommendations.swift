@@ -42,7 +42,7 @@ extension Player {
 
         // A cancelled prefetch must not advance the discovery counter.
         func accept(_ mode: Mix) {
-            if mode == .wave || mode == .continuation {
+            if mode.isWave || mode == .continuation {
                 mixProgress = (mixProgress + 1) % 5
             }
         }
@@ -53,7 +53,7 @@ extension Player {
             return .queued(position)
         }
         guard current != nil, repeatMode == .off else { return nil }
-        if mix == .wave { return .recommendation(.wave) }
+        if let mix, mix.isWave { return .recommendation(mix) }
         return autoContinue && !recommendations.suppressContinuation ? .recommendation(.continuation) : nil
     }
 }
