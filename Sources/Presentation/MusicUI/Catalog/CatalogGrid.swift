@@ -6,18 +6,21 @@ import SwiftUI
 package struct CatalogGrid: View {
     package enum Layout { case grid, carousel }
 
-    package init(pages: [Page], width: CGFloat, layout: Layout = .grid, discography: Bool = false) {
+    package init(pages: [Page], width: CGFloat, layout: Layout = .grid, discography: Bool = false, carouselID: String? = nil) {
         self.pages = pages
         self.layout = layout
         self.discography = discography
         self.width = width
+        self.carouselID = carouselID
     }
 
     @Environment(Store.self) private var store
+    @Environment(HomeScroll.self) private var home: HomeScroll?
     let pages: [Page]
     let width: CGFloat
     let layout: Layout
     var discography = false
+    let carouselID: String?
 
     package var body: some View {
         let catalog = store.catalog
@@ -29,7 +32,7 @@ package struct CatalogGrid: View {
             case .carousel:
                 let visible = max(1, Int((width + 2 * inset) / 190))
                 let step = max(110, (width + 2 * inset) / (CGFloat(visible) + 0.4))
-                CatalogCarousel(step: step) {
+                CatalogCarousel(step: step, restorationID: carouselID, initialOffset: carouselID.flatMap { home?.offset($0) } ?? 0) {
                     ForEach(pages) { page in
                         card(page, catalog: catalog, size: step - 2 * inset, inset: inset)
                     }
@@ -69,13 +72,16 @@ package struct CatalogGrid: View {
 }
 
 package struct CatalogCarousel<Content: View>: View {
-    package init(step: CGFloat, @ViewBuilder content: @escaping () -> Content) {
+    package init(step: CGFloat, restorationID: String? = nil, initialOffset: CGFloat = 0, @ViewBuilder content: @escaping () -> Content) {
         self.step = step
+        self.restorationID = restorationID
         self.content = content
+        _position = State(initialValue: ScrollPosition(x: initialOffset))
     }
     let step: CGFloat
+    let restorationID: String?
     @ViewBuilder let content: () -> Content
-    @State private var position = ScrollPosition(edge: .leading)
+    @State private var position: ScrollPosition
     private struct Bounds: Equatable {
         var offset: CGFloat = 0
         var end: CGFloat = 0
@@ -92,6 +98,7 @@ package struct CatalogCarousel<Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .scrollPosition($position)
+        .modifier(HomeHorizontalRestoration(section: restorationID))
         .onScrollGeometryChange(for: Bounds.self) { geometry in
             Bounds(offset: geometry.contentOffset.x, end: max(0, geometry.contentSize.width - geometry.containerSize.width))
         } action: { _, value in

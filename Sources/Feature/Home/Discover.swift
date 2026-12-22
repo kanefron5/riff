@@ -6,9 +6,13 @@ import SwiftUI
 import WelcomeFeature
 
 package struct Discover: View {
-    package init() {}
+    package init(entry: NavigationEntry) {
+        self.entry = entry
+        _scrolling = State(initialValue: HomeScroll(entry: entry))
+    }
 
-    @State private var scrolling = HomeScroll()
+    private let entry: NavigationEntry
+    @State private var scrolling: HomeScroll
     @Environment(Store.self) var store
     @State private var tint: Color?
     private var catalog: Catalog { store.catalog }
@@ -17,9 +21,9 @@ package struct Discover: View {
         GeometryReader { geo in
             let inset: CGFloat = geo.size.width < 600 ? 22 : 40
             let cols = geo.size.width > 860 ? 4 : 2
-            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
+            NavigationScrollView(saved: { [entry] in entry.scroll.offset }, save: { [entry] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
-                    CatalogTabs()
+                    CatalogTabs(initialOffset: entry.horizontalOffsets["tabs"] ?? 0)
                     if store.recommendations {
                         WaveButton(start: { discovery in store.player.wave(discovery: discovery) })
                             .padding(.bottom, 16)
@@ -33,7 +37,7 @@ package struct Discover: View {
                         if !catalog.artists.isEmpty {
                             HomeHeading("Исполнители", page: .artists)
                             CatalogGrid(pages: catalog.artistNames.prefix(10).map(Page.artist),
-                                        width: geo.size.width - inset * 2, layout: .carousel)
+                                        width: geo.size.width - inset * 2, layout: .carousel, carouselID: "artists")
                         }
                     } else {
                         Welcome().padding(.top, 24)

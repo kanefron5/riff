@@ -6,6 +6,7 @@ import SwiftUI
 
 struct HomeNewReleases: View {
     @Environment(Store.self) private var store
+    @Environment(HomeScroll.self) private var home: HomeScroll?
     private var feed: ReleaseFeed { .shared }
     @State private var displayed: [NewRelease] = []
     @State private var hovering = false
@@ -32,7 +33,7 @@ struct HomeNewReleases: View {
                 }.padding(.bottom, 8)
             }
             if !releases.isEmpty {
-                CatalogCarousel(step: step) {
+                CatalogCarousel(step: step, restorationID: "releases", initialOffset: home?.offset("releases") ?? 0) {
                     ForEach(Array(releases.prefix(10))) { release in
                         ReleaseCard(release: release, size: step - 2 * inset)
                             .padding(inset - 8)
