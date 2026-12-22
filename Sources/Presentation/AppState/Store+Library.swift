@@ -81,6 +81,7 @@ extension Store {
             player.restore(catalog: catalog.byID, history: listens, recommendations: recommendations)
         }
         updateWeights()
+        player.refreshMetadata(from: next.byID)
         player.refreshAvailability()
         syncPlayerLyrics(player.current)
     }
@@ -124,7 +125,7 @@ extension Store {
             }.value
             next.albumArtistsOnly = albumArtistsOnly
             catalog = next
-            player.refreshArtwork(from: next.byID)
+            player.refreshMetadata(from: next.byID)
             if result.audioChanged { refreshAudio(priorityID: player.current?.id) }
             updateWeights()
             player.refreshAvailability()

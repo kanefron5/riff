@@ -183,7 +183,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     package var currentTracks: AnyPublisher<Track?, Never> {
-        $lineup.map(\.current).removeDuplicates { $0?.id == $1?.id }.eraseToAnyPublisher()
+        $lineup.map(\.current).removeDuplicates { $0?.id == $1?.id && $0?.lyricsLookupKey == $1?.lyricsLookupKey }.eraseToAnyPublisher()
     }
 
     package var waitingStates: AnyPublisher<Bool, Never> {
@@ -322,9 +322,9 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     /// The library resolves a track only on the correct volume. A drive can
     /// return under a different mount point, so never reuse a stale file handle.
-    package func refreshArtwork(from catalog: [String: Track]) {
+    package func refreshMetadata(from catalog: [String: Track]) {
         var updated = lineup
-        updated.refreshArtwork(from: catalog)
+        updated.refreshMetadata(from: catalog)
         guard updated.revision != lineup.revision else { return }
         let currentChanged = current?.artwork != updated.current?.artwork
         lineup = updated

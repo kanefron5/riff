@@ -34,12 +34,17 @@ struct PlayerQueue {
         if shuffled { mix() }
     }
 
-    mutating func refreshArtwork(from catalog: [String: Track]) {
+    mutating func refreshMetadata(from catalog: [String: Track]) {
         var updated = tracks
         var changed = false
         for (index, track) in tracks.enumerated() {
-            guard let latest = catalog[track.id], latest.artwork != track.artwork else { continue }
+            guard let latest = catalog[track.id],
+                  latest.artwork != track.artwork || latest.lyricsLookupKey != track.lyricsLookupKey else { continue }
             updated[index].artwork = latest.artwork
+            updated[index].artist = latest.artist
+            updated[index].title = latest.title
+            updated[index].album = latest.album
+            updated[index].duration = latest.duration
             changed = true
         }
         if changed { tracks = updated }

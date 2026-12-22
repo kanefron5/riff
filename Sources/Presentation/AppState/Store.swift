@@ -46,6 +46,7 @@ package final class Store {
     package private(set) var playerWaiting = false
     package internal(set) var currentFileAvailable = false
     @ObservationIgnored var lyricsTrackID: String?
+    @ObservationIgnored var lyricsLookupKey: LyricsLookupKey?
     @ObservationIgnored var lyricsTask: Task<Void, Never>?
     package private(set) var isPlaying = false
     private var queueRevision = UUID()
