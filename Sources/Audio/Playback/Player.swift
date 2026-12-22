@@ -238,6 +238,13 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         else { remote?.publish(self) }
     }
 
+    package func moveQueue(from source: Int, to destination: Int) {
+        guard lineup.move(from: source, to: destination) else { return }
+        cancelFade()
+        savePlayback()
+        remote?.publish(self)
+    }
+
     package func remove(at position: Int) {
         defer { savePlayback() }
         guard queue.indices.contains(position) else { return }
