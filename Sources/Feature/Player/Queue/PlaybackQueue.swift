@@ -22,9 +22,7 @@ package struct PlaybackQueue: View {
         let version = Version(revision: player.queueRevision, current: player.index, mix: player.mix)
         let offset = version.mix == nil ? 0 : 1
         ReusableTable(version: version, count: tracks.count + offset, height: 55,
-                      initialRow: version.current + offset,
-                      onActivate: { row in player.play(at: row - offset) },
-                      firstSelectableRow: offset) { row in
+                      initialRow: version.current + offset) { row in
             Group {
                 if row == 0, let mode = version.mix {
                     HStack {

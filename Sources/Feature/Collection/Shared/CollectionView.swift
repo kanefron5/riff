@@ -155,9 +155,7 @@ private struct CollectionContentView<Supplement: View>: View {
                             let count = collapsible && !store.navigation.expanded ? previewCount : shown.count
                             let list = playlist
                             ReusableTable(version: TableVersion(key: key, width: width), count: count,
-                                          height: 56, embedded: true,
-                                          onActivate: { index in store.player.play(shown, at: index) },
-                                          acceptsSearchFocus: page == .search) { index in
+                                          height: 56, embedded: true) { index in
                                 let track = shown[index]
                                 SongRow(track: track, position: index, width: width, page: page, playlist: list,
                                         count: stats.perTrack[track.id]?.times ?? 0) {

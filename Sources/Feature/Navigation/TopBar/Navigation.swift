@@ -105,11 +105,6 @@ private struct LibrarySearch: View {
                 .onChange(of: store.query) { _, value in
                     if !value.isEmpty { store.go(.search) }
                 }
-                .onKeyPress(.downArrow) {
-                    guard store.page == .search, !store.query.isEmpty else { return .ignored }
-                    NotificationCenter.default.post(name: .focusSearchResults, object: nil)
-                    return .handled
-                }
                 .onSubmit { store.go(.search); searching = false }
                 .onExitCommand { store.query = ""; searching = false; if store.page == .search { store.goBack() } }
             if !store.query.isEmpty {
