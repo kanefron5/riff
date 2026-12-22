@@ -22,6 +22,11 @@ package struct RecommendationSettings: View {
         SettingRow(title: "Локальные рекомендации", detail: explanation) {
             Toggle("Локальные рекомендации", isOn: $settings.recommendations).handCursor()
         }
+        SettingRow(title: "Глубина поиска новых релизов",
+                   detail: "За какой период искать альбомы и синглы исполнителей. Проверка выполняется раз в сутки.") {
+            FilterMenu(ReleaseSearchDepth.choices.map { ($0, ReleaseSearchDepth.title($0)) },
+                       selection: $settings.releaseSearchYears, symbol: "calendar")
+        }
         if store.recommendations { IndexSettings() }
         SettingRow(title: "Музыка без остановки",
                    detail: store.recommendations ? "Подбирать похожие треки, когда очередь закончится." : "Сначала включите локальные рекомендации.",

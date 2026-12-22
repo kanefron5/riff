@@ -18,16 +18,16 @@ struct HomeNewReleases: View {
         let step = max(110, (width + 2 * inset) / (CGFloat(visible) + 0.4))
         VStack(alignment: .leading, spacing: 0) {
             HomeHeading("Новые релизы", page: .releaseNews)
-            if feed.loading || feed.failure != nil {
+            if feed.loading || feed.remaining > 0 {
                 HStack(spacing: 8) {
                     if feed.loading {
                         ProgressView(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
                             .frame(width: 100)
                     }
-                    Text(feed.progressTitle)
+                    Text(feed.loading ? feed.progressTitle : feed.failureTitle)
                         .font(.riffCaption).foregroundStyle(Color.muted)
-                    if !feed.loading, feed.failure != nil {
-                        Button("Повторить") { feed.start(catalog: store.catalog, retry: true) }
+                    if !feed.loading, feed.remaining > 0 {
+                        Button("Повторить") { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
                     }
                 }.padding(.bottom, 8)
             }
@@ -39,14 +39,9 @@ struct HomeNewReleases: View {
                     }
                     Button { store.go(.releaseNews) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            ZStack {
-                                Color.raised
-                                Image(systemName: "arrow.right.circle")
-                                    .font(.system(size: 32)).foregroundStyle(Color.muted)
-                            }
-                            .frame(width: step - 2 * inset, height: step - 2 * inset)
-                            .clipShape(RoundedRectangle(cornerRadius: RiffLayout.artworkRadius))
-                            .padding(.bottom, 6)
+                            ReleaseCollectionArtwork(size: step - 2 * inset)
+                                .shadow(color: .black.opacity(0.35), radius: 8)
+                                .padding(.bottom, 6)
                             Text("Все релизы").font(.riffBold)
                         }
                         .frame(width: step - 2 * inset, alignment: .leading)
@@ -58,7 +53,7 @@ struct HomeNewReleases: View {
                     hovering = inside
                     if !inside { displayed = Array(feed.visible.prefix(10)) }
                 }
-            } else if !feed.loading && feed.failure == nil {
+            } else if !feed.loading && feed.remaining == 0 {
                 Text("Новых релизов пока нет").font(.riffCaption).foregroundStyle(Color.muted)
             }
         }
