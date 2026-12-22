@@ -24,7 +24,6 @@ package struct PlaybackBar: View {
             await store.loadLyrics()
         }
         .onChange(of: player.current?.id, initial: true) { _, value in store.currentID = value }
-        .onChange(of: player.willResume, initial: true) { _, value in store.isPlaying = value }
     }
 
     private var gainIndicator: some View {

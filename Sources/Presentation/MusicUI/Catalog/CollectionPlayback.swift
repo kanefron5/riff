@@ -59,29 +59,49 @@ package struct CollectionPlayback: View {
     @ViewBuilder package var body: some View {
         let tracks = store.catalog.playbackItems(page, stats: HistoryStats(store.listens))
         if !tracks.isEmpty {
-            let current = store.currentID != nil && store.player.queueMatches(tracks)
-            let playing = current && store.isPlaying
-            let action = { store.player.playOrToggle(tracks, current: current) }
+            let control = CollectionPlayControl(store: store, tracks: tracks)
             if shortcut {
-                PlayButton(playing: playing, side: 32, action: action)
+                control.button(side: 32)
                     .shadow(color: .black.opacity(0.42), radius: 5, y: 3)
             } else if let cardSize {
-                PlayButton(playing: playing, side: min(48, cardSize * 0.4), action: action)
+                control.button(side: min(48, cardSize * 0.4))
                     .shadow(color: .black.opacity(0.35), radius: 5, y: 3)
                     .padding(8)
                     .frame(width: cardSize, height: cardSize, alignment: .bottomTrailing)
                     .transition(.opacity.combined(with: .offset(y: 6)))
             } else {
-                Button(action: action) {
-                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                Button(action: control.perform) {
+                    Image(systemName: control.playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 48, height: 48)
                         .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: page.isArtist ? 24 : RiffLayout.artworkRadius))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).handCursor()
-                .accessibilityLabel(playing ? "Пауза" : "Слушать")
+                .accessibilityLabel(control.playing ? "Пауза" : "Слушать")
             }
         }
+    }
+}
+
+@MainActor
+package struct CollectionPlayControl {
+    private let store: Store
+    private let tracks: [Track]
+
+    package init(store: Store, tracks: [Track]) {
+        self.store = store
+        self.tracks = tracks
+    }
+
+    var playing: Bool { store.isPlayingCollection(tracks) }
+
+    func perform() {
+        store.player.playOrToggle(tracks)
+    }
+
+    package func button(side: CGFloat = 56, light: Bool = false) -> some View {
+        PlayButton(playing: playing, side: side, light: light, action: perform)
+            .disabled(tracks.isEmpty)
     }
 }

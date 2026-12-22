@@ -26,11 +26,8 @@ struct CollectionControls: View {
     }
 
     var body: some View {
-        let current = tracks.contains { $0.id == store.currentID }
-        return HStack(spacing: width > 550 ? 14 : 6) {
-            PlayButton(playing: current && store.isPlaying) {
-                store.player.playOrToggle(tracks, current: current)
-            }.disabled(tracks.isEmpty)
+        HStack(spacing: width > 550 ? 14 : 6) {
+            CollectionPlayControl(store: store, tracks: tracks).button()
             ShuffleButton(player: store.player)
             if let playlist {
                 Menu { PlaylistActions(list: playlist) } label: {

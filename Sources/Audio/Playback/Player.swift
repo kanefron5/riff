@@ -181,12 +181,17 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if systemIntegration { remote = PlayerRemote() }
     }
 
+    package var queueRevisions: AnyPublisher<UUID, Never> {
+        $lineup.map(\.revision).removeDuplicates().eraseToAnyPublisher()
+    }
+
     package func queueMatches(_ tracks: [Track]) -> Bool {
         lineup.matches(tracks)
     }
 
-    package func playOrToggle(_ tracks: [Track], current: Bool) {
-        if current { toggle() }
+    package func playOrToggle(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        if queueMatches(tracks) { toggle() }
         else { play(tracks, at: shuffled ? tracks.indices.randomElement() ?? 0 : 0) }
     }
 

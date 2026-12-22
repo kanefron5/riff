@@ -1,9 +1,71 @@
 import RiffData
+@testable import MusicUI
+import Observation
 import XCTest
 @testable import AppState
 @testable import RiffDomain
 
 final class StoreTests: XCTestCase {
+    @MainActor
+    func testCollectionControlMatchesWholeQueueAndRechecksOnClick() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "player.shuffle")
+        defer {
+            defaults.set(saved, forKey: "player.shuffle")
+            try? FileManager.default.removeItem(at: directory)
+        }
+        defaults.set(false, forKey: "player.shuffle")
+        let store = Store(library: try Library(directory: directory), systemIntegration: false)
+        func track(_ id: String) -> Track {
+            Track(id: id, sourceID: "test", path: id, title: id, artist: "", album: "",
+                  albumArtist: "", genre: "", year: 0, disc: 1, number: 1,
+                  duration: 180, artwork: nil, added: .distantPast, liked: nil)
+        }
+        let a = track("a"), b = track("b"), c = track("c")
+        let player = store.player
+        player.play([a, b], at: 0)
+        let control = CollectionPlayControl(store: store, tracks: [a, c])
+        XCTAssertFalse(control.playing)
+        control.perform()
+        XCTAssertEqual(player.queue.map(\.id), ["a", "c"])
+        XCTAssertTrue(control.playing)
+        let revision = player.queueRevision
+        control.perform()
+        XCTAssertFalse(player.willResume)
+        control.perform()
+        XCTAssertTrue(player.willResume)
+        XCTAssertEqual(player.queueRevision, revision)
+
+        let changed = expectation(description: "Queue edit invalidates the button without changing the song")
+        withObservationTracking {
+            XCTAssertTrue(control.playing)
+        } onChange: {
+            changed.fulfill()
+        }
+        player.enqueue(b)
+        await fulfillment(of: [changed], timeout: 1)
+        XCTAssertFalse(control.playing)
+        XCTAssertEqual(player.current?.id, a.id)
+        control.perform()
+        XCTAssertEqual(player.queue.map(\.id), ["a", "c"])
+        let filtered = CollectionPlayControl(store: store, tracks: [a])
+        filtered.perform()
+        XCTAssertEqual(player.queue.map(\.id), ["a"])
+        XCTAssertTrue(filtered.playing)
+        CollectionPlayControl(store: store, tracks: []).perform()
+        XCTAssertTrue(filtered.playing)
+
+        player.play([a, a, b], at: 1)
+        player.toggleShuffle()
+        let reordered = CollectionPlayControl(store: store, tracks: [b, a, a])
+        XCTAssertTrue(reordered.playing)
+        XCTAssertFalse(CollectionPlayControl(store: store, tracks: [a, b, b]).playing)
+        reordered.perform()
+        XCTAssertFalse(player.willResume)
+        await store.shutdown()
+    }
+
     @MainActor
     func testPlaylistEditsRefreshCatalogAndNavigation() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

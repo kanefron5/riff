@@ -11,7 +11,6 @@ struct FeaturedAlbum: View {
     var body: some View {
         let artist = store.albumArtistsOnly ? track.creditedArtist : (track.artists.first ?? track.artist)
         let album = store.catalog.items(.album(track.albumKey))
-        let now = album.contains(where: { $0.id == store.currentID })
         VStack(alignment: .leading, spacing: 20) {
             Button { store.go(.artist(artist)) } label: {
                 HStack(spacing: 12) {
@@ -33,9 +32,7 @@ struct FeaturedAlbum: View {
                         Text(track.album).font(.riffHeading).lineLimit(2)
                     }
                     HStack(spacing: 18) {
-                        PlayButton(playing: now && store.isPlaying, side: 32, light: true) {
-                            if now { store.player.toggle() } else { store.player.play(album, at: 0) }
-                        }
+                        CollectionPlayControl(store: store, tracks: album).button(side: 32, light: true)
                         FavoriteButton(track: track, size: 21)
                     }.padding(.top, 8)
                 }

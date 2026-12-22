@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 import RiffDomain
@@ -38,7 +39,16 @@ package final class Store {
     package var lyrics: SongLyrics?
     package var showingLyrics = false
     package var currentID: String?
-    package var isPlaying = false
+    package private(set) var isPlaying = false
+    private var queueRevision = UUID()
+    @ObservationIgnored private var playbackSubscriptions = Set<AnyCancellable>()
+
+    package func isPlayingCollection(_ tracks: [Track]) -> Bool {
+        // Observe edits to the queue even when the current song stays the same.
+        _ = queueRevision
+        return isPlaying && player.queueMatches(tracks)
+    }
+
     package var ready = false
     package var recommendations = UserDefaults.standard.bool(forKey: "mix.enabled") {
         didSet {
@@ -107,6 +117,10 @@ package final class Store {
         directory = library.directory
         ranker = library.makeRanker()
         player = Player(systemIntegration: systemIntegration)
+        player.queueRevisions.sink { [weak self] in self?.queueRevision = $0 }
+            .store(in: &playbackSubscriptions)
+        player.$willResume.removeDuplicates().sink { [weak self] in self?.isPlaying = $0 }
+            .store(in: &playbackSubscriptions)
         player.resumeDirectory = directory
         player.resolve = { [weak self] track in self?.file(track, verifyVolume: true) }
         player.suggest = { [weak self] mode, recent in
