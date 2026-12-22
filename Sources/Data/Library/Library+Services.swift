@@ -23,5 +23,5 @@ extension Library {
         return AudioProgress(total: items.count, indexed: items.filter(\.ready).count)
     }
 
-    package nonisolated func makeRanker() -> any TrackRanking { Ranker() }
+    package nonisolated func makeRanker() -> any TrackRanking { Ranker(library: self) }
 }

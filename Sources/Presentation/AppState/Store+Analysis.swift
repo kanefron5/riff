@@ -10,7 +10,12 @@ extension Store {
     func runAnalysis(priorityID: String?) async {
         let rank = recommendations && !paused
         let levels = normalization
+        // New vectors are immediately available to playback. Batch home updates
+        // while indexing a folder so each song does not restart album ranking.
+        var publishedAt: Double?
+        var unpublished = false
         defer {
+            if unpublished { audioRevision += 1 }
             if !Task.isCancelled {
                 pendingAnalysisIDs.removeAll()
                 progress.running = false
@@ -75,15 +80,21 @@ extension Store {
                 }
                 if rec.contains(id) {
                     finishRecommendationAnalysis(id)
+                    let now = ProcessInfo.processInfo.systemUptime
                     if result.indexed {
                         progress.indexed += 1
-                        audioRevision += 1
+                        if let publishedAt, now - publishedAt < 3, !pendingAnalysisIDs.isEmpty {
+                            unpublished = true
+                        } else {
+                            publishedAt = now
+                            unpublished = false
+                            audioRevision += 1
+                        }
                     } else if result.offline { progress.offline += 1 }
                     else {
                         progress.failed += 1
                         progress.error = result.error
                     }
-                    let now = ProcessInfo.processInfo.systemUptime
                     if let last {
                         let seconds = now - last
                         let previous = progress.secondsPerTrack ?? seconds

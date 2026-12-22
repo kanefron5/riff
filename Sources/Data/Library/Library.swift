@@ -5,6 +5,7 @@ package actor Library: LibraryRepository {
     package let directory: URL
     let db: LibrarySQLite
     var lyricsGeneration = 0
+    var vectorCache: AudioVectorCache?
     private let cache: URL
     private let reader: LibraryScanner.Reader
     private var jobs: [String: (id: UUID, task: Task<LibraryScanner.Batch, Error>)] = [:]
@@ -63,13 +64,20 @@ package actor Library: LibraryRepository {
             source.id = old.id
             source.lastScan = old.lastScan
         }
+        let restored = try cachedSourceIDs(source.id)
         try db.execute("""
             INSERT INTO sources(id,name,path,volume,relative,automatic,enabled) VALUES(?,?,?,?,?,?,1)
             ON CONFLICT(id) DO UPDATE SET enabled=1,automatic=excluded.automatic,path=excluded.path,
                 name=excluded.name,volume=excluded.volume,relative=excluded.relative
             """, [.text(source.id), .text(source.name), .text(source.path), .text(source.volumeID),
                   .text(source.relativePath), .flag(automatic)])
+        vectorCache?.invalidate(restored)
         return source
+    }
+
+    private func cachedSourceIDs(_ source: String) throws -> [String] {
+        guard vectorCache != nil else { return [] }
+        return try db.query("SELECT id FROM tracks WHERE source_id=? AND visible=1", [.text(source)]) { $0.text(0) }
     }
 
     package func setAutomatic(_ id: String, _ enabled: Bool) throws {
@@ -79,7 +87,9 @@ package actor Library: LibraryRepository {
     package func removeSource(_ id: String) throws {
         // Keep track identities, playlist positions, likes and listening history if
         // this folder is added again. Audio files are never modified.
+        let removed = try cachedSourceIDs(id)
         try db.execute("UPDATE sources SET enabled=0 WHERE id=?", [.text(id)])
+        vectorCache?.invalidate(removed, removed: true)
         jobs.removeValue(forKey: id)?.task.cancel()
     }
 
@@ -137,6 +147,8 @@ package actor Library: LibraryRepository {
         }
         var ids = Set(batch.changes.map(\.id))
         ids.formUnion(batch.restored)
+        vectorCache?.invalidate(ids)
+        vectorCache?.invalidate(batch.missing, removed: true)
         ids.formUnion(batch.missing)
         return ScanResult(errors: batch.errors, changedIDs: ids, date: date)
     }

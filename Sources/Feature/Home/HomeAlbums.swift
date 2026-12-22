@@ -15,17 +15,17 @@ struct HomeAlbums: View {
         let period: AlbumPicks.Period
         let listens: Int
         let latest: String?
-        let indexed: Int
+        let audioRevision: Int
         let established: Bool
     }
 
     @State private var picks: AlbumPicks?
 
     var body: some View {
-        let request = store.recommendations ? Request(
+        let request = store.recommendations && !store.resetting ? Request(
             catalog: store.catalog.revision, online: Set(store.sources.filter(\.online).map(\.id)),
             period: .init(now, calendar: .current), listens: store.listens.count,
-            latest: store.listens.first?.id, indexed: store.progress.running ? -1 : store.progress.indexed,
+            latest: store.listens.first?.id, audioRevision: store.audioRevision,
             established: (store.listens.first?.seconds ?? 0) >= 30
         ) : nil
         let featured = first.albumKey

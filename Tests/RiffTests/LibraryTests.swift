@@ -572,6 +572,113 @@ final class LibraryTests: XCTestCase {
         await store.shutdown()
     }
 
+    @MainActor
+    func testHomeAndRadioShareVectorsAcrossHistoryUpdates() async throws {
+        let defaults = UserDefaults.standard
+        let enabled = defaults.object(forKey: "mix.enabled")
+        defer { defaults.set(enabled, forKey: "mix.enabled") }
+        defaults.set(true, forKey: "mix.enabled")
+        let db = try library()
+        let source = try await db.add(music, automatic: false)
+        try write("a.mp3", "A")
+        try write("b.mp3", "B")
+        _ = try await db.scan(source.id) { _ in }
+        let state = try await db.snapshot()
+        let items = try await db.indexItems()
+        let a = try XCTUnwrap(items.first), b = try XCTUnwrap(items.dropFirst().first)
+        let vector = [Float](repeating: 0.025, count: 1280)
+        try await db.save(vector, for: a)
+        let store = Store(library: db, systemIntegration: false)
+        store.catalog = Catalog(state.tracks)
+        store.sources = state.sources
+        let revision = store.audioRevision
+        let ranker = db.makeRanker()
+        let seed = try XCTUnwrap(store.catalog.byID[a.id])
+        func radio() async throws -> [String] {
+            try await ranker.ranked(.radio(a.id), limit: 24, catalog: store.catalog, sources: state.sources,
+                                    history: store.listens, recent: [seed], discover: false).map(\.id)
+        }
+        let before = try await radio()
+        XCTAssertTrue(before.isEmpty)
+        let home = try await store.albumVectors()
+        let original = try XCTUnwrap(home[a.id])
+        func assertReused(_ vectors: [String: [Float]]) throws {
+            let current = try XCTUnwrap(vectors[a.id])
+            original.withUnsafeBufferPointer { first in
+                current.withUnsafeBufferPointer { second in
+                    XCTAssertEqual(first.baseAddress, second.baseAddress)
+                }
+            }
+        }
+        var play = Listen(id: "first", trackID: a.id, started: .now, seconds: 25, repeated: false)
+        store.record(play)
+        play.seconds = 30
+        store.record(play)
+        try assertReused(await store.albumVectors())
+        store.record(Listen(id: "second", trackID: b.id, started: .now, seconds: 5, repeated: false))
+        try assertReused(await store.albumVectors())
+        XCTAssertEqual(store.audioRevision, revision)
+        try await db.save(vector, for: b)
+        let after = try await radio()
+        XCTAssertEqual(after, [b.id])
+        let updated = try await store.albumVectors()
+        try assertReused(updated)
+        XCTAssertEqual(updated[b.id], vector)
+        XCTAssertNil(home[b.id])
+        try await db.save(nil, for: b)
+        let silent = try await radio()
+        XCTAssertTrue(silent.isEmpty)
+        try await db.resetAudio()
+        let reset = try await store.albumVectors()
+        XCTAssertTrue(reset.isEmpty)
+        let empty = try await radio()
+        XCTAssertTrue(empty.isEmpty)
+        await store.shutdown()
+    }
+
+    func testVectorCacheHandlesConcurrentReadsRescanAndSourceChanges() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: false)
+        let file = try write("song.mp3", "Original")
+        _ = try await db.scan(source.id) { _ in }
+        let items = try await db.indexItems()
+        let item = try XCTUnwrap(items.first)
+        let vector = [Float](repeating: 0.125, count: 1280)
+        try await db.save(vector, for: item)
+        async let first = db.recommendationVectors()
+        async let second = db.recommendationVectors()
+        let (one, two) = try await (first, second)
+        let lhs = try XCTUnwrap(one[item.id]), rhs = try XCTUnwrap(two[item.id])
+        lhs.withUnsafeBufferPointer { a in
+            rhs.withUnsafeBufferPointer { b in XCTAssertEqual(a.baseAddress, b.baseAddress) }
+        }
+        func check(_ expected: [Float]?) async throws {
+            let vectors = try await db.recommendationVectors()
+            XCTAssertEqual(vectors[item.id], expected)
+        }
+        try await db.removeSource(source.id)
+        try await check(nil)
+        _ = try await db.add(music, automatic: false)
+        try await check(vector)
+        let parked = root.appendingPathComponent("song.mp3")
+        try files.moveItem(at: file, to: parked)
+        _ = try await db.scan(source.id) { _ in }
+        try await check(nil)
+        try files.moveItem(at: parked, to: file)
+        _ = try await db.scan(source.id) { _ in }
+        try await check(vector)
+        try write("song.mp3", "New recording")
+        _ = try await db.scan(source.id) { _ in }
+        try await db.save(vector, for: item)
+        try await check(nil)
+        let changed = try await db.indexItems()
+        let replacement = [Float](repeating: 0.5, count: 1280)
+        try await db.save(replacement, for: XCTUnwrap(changed.first))
+        try await check(replacement)
+        await db.releaseVectors()
+        try await check(replacement)
+    }
+
     func testOriginalHistoryWriterAndIncrementalAudioIndex() async throws {
         let first = try library()
         let source = try await first.add(music, automatic: false)

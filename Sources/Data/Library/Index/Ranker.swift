@@ -2,16 +2,14 @@ import Foundation
 import RiffDomain
 
 actor Ranker: TrackRanking {
-    private var vectors = [String:[Float]]()
-    private var revision = -1
+    private let library: Library
 
-    func ranked(_ mode: Mix, limit: Int, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
-              history: [Listen], recent: [Track], discover: Bool) throws -> [Track] {
+    init(library: Library) { self.library = library }
+
+    func ranked(_ mode: Mix, limit: Int, catalog: Catalog, sources: [Source],
+                history: [Listen], recent: [Track], discover: Bool) async throws -> [Track] {
+        let vectors = try await library.recommendationVectors()
         try Task.checkCancellation()
-        if self.revision != revision {
-            vectors = try LibrarySQLite(url: directory.appendingPathComponent("Library.sqlite")).audioVectors()
-            self.revision = revision
-        }
         let roots = Dictionary(uniqueKeysWithValues: sources.filter(\.online).compactMap { source in
             LibraryVolumes.resolve(source).map { (source.id,$0) }
         })

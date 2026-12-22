@@ -60,7 +60,7 @@ package final class Store {
             if !recommendations {
                 if page == .profile { page = .history }
                 player.stopMix()
-                ranker = library.makeRanker()
+                Task { [library] in await library.releaseVectors() }
             }
             refreshAudio()
         }
@@ -78,8 +78,8 @@ package final class Store {
         }
     }
     package func albumVectors() async throws -> [String: [Float]] {
-        guard recommendations else { return [:] }
-        return try await library.albumVectors()
+        guard recommendations, !resetting else { return [:] }
+        return try await library.recommendationVectors()
     }
 
     package func profileVectors(ids: Set<String>) async throws -> [String: [Float]] {
@@ -108,9 +108,9 @@ package final class Store {
     @ObservationIgnored var pendingAnalysisIDs = Set<String>()
     package var progress = AudioProgress()
     package var resetting = false
-    @ObservationIgnored private var ranker: any TrackRanking
+    private let ranker: any TrackRanking
     @ObservationIgnored private var audioTask: Task<Void,Never>?
-    @ObservationIgnored var audioRevision = 0
+    package internal(set) var audioRevision = 0
     @ObservationIgnored var closing = false
     let scanning = ScanState()
     let writes = LibraryState()
@@ -224,7 +224,6 @@ extension Store {
     package func refreshAudio(priorityID: String? = nil) {
         if paused { radioWait?.signal.continuation.finish() }
         configurePlayer()
-        audioRevision += 1
         let previous = audioTask
         previous?.cancel()
         progress.running = false
@@ -251,7 +250,7 @@ extension Store {
             do {
                 try await library.resetAudio()
                 progress = AudioProgress()
-                ranker = library.makeRanker()
+                audioRevision += 1
             } catch { alert = error.localizedDescription }
             resetting = false
             paused = !rebuild
@@ -261,8 +260,9 @@ extension Store {
     private func recommendationsFor(_ mode: Mix, recent: [Track], limit: Int) async -> [Track] {
         guard recommendations, !resetting else { return [] }
         do {
-            let result = try await ranker.ranked(mode, limit: limit, directory: directory, revision: audioRevision,
+            let result = try await ranker.ranked(mode, limit: limit,
                 catalog: catalog, sources: sources, history: listens, recent: recent, discover: player.discoveryDue)
+            guard !Task.isCancelled, recommendations, !resetting else { return [] }
             let available = result.filter { !offline($0) && catalog.byID[$0.id] != nil }
             if !available.isEmpty { return available }
             if !Task.isCancelled {

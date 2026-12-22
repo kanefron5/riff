@@ -53,7 +53,8 @@ package enum RadioSeedState: Sendable {
 }
 
 package protocol AudioIndexRepository: Actor {
-    nonisolated func albumVectors() async throws -> [String: [Float]]
+    func recommendationVectors() async throws -> [String: [Float]]
+    func releaseVectors()
     func profileVectors(ids: Set<String>) throws -> [String: [Float]]
     func radioSeedState(_ id: String) throws -> RadioSeedState
     func indexProgress() throws -> AudioProgress
@@ -63,8 +64,8 @@ package protocol AudioIndexRepository: Actor {
 }
 
 package protocol TrackRanking: Actor {
-    func ranked(_ mode: Mix, limit: Int, directory: URL, revision: Int, catalog: Catalog, sources: [Source],
-              history: [Listen], recent: [Track], discover: Bool) throws -> [Track]
+    func ranked(_ mode: Mix, limit: Int, catalog: Catalog, sources: [Source],
+              history: [Listen], recent: [Track], discover: Bool) async throws -> [Track]
 }
 
 package struct AudioAnalysisPlan: Sendable {
