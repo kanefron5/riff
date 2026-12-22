@@ -3,78 +3,36 @@ import AppState
 import RiffUI
 import SwiftUI
 
-@MainActor private final class KeyboardRowView: NSTableRowView {
-    override func drawSelection(in dirtyRect: NSRect) {
-        let rect = bounds.insetBy(dx: 2, dy: 1)
-        NSColor.controlAccentColor.withAlphaComponent(0.35).setFill()
-        NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5).fill()
-        NSColor.controlAccentColor.setStroke()
-        let border = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5)
-        border.lineWidth = 1
-        border.stroke()
-    }
-}
-
 @MainActor private final class KeyboardTableView: NSTableView {
-    private static weak var active: KeyboardTableView?
-    private var monitor: Any?
-    var acceptsSearchFocus = false
     var activate: ((Int) -> Void)?
     var firstSelectableRow = 0
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-        if Self.active === self { Self.active = nil }
-        guard window != nil, activate != nil else { return }
-        Self.active = self
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .keyDown]) { [weak self] event in
-            guard let self, let window = self.window, event.window === window, window.isKeyWindow else { return event }
-            if event.type == .leftMouseDown {
-                let point = self.convert(event.locationInWindow, from: nil)
-                if self.visibleRect.contains(point), self.bounds.contains(point) {
-                    Self.active = self
-                    let row = self.row(at: point)
-                    if row >= self.firstSelectableRow {
-                        self.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                    }
-                } else if Self.active === self {
-                    Self.active = nil
-                }
-                return event
-            }
-            if self.acceptsSearchFocus, SearchKeyboardFocus.editing, event.keyCode == 125, self.numberOfRows > 0 {
-                Self.active = self
-                window.makeFirstResponder(self)
-                self.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
-                self.scrollRowToVisible(0)
-                return nil
-            }
-            guard !(window.firstResponder is NSTextView), !SearchKeyboardFocus.editing,
-                  Self.active === self || window.firstResponder === self else { return event }
-            return self.handleKey(event) ? nil : event
-        }
+    func observeSearchFocus() {
+        NotificationCenter.default.addObserver(self, selector: #selector(focusResults(_:)),
+                                               name: .focusSearchResults, object: nil)
     }
 
-    private func handleKey(_ event: NSEvent) -> Bool {
-        guard let activate else { return false }
+    @objc private func focusResults(_ notification: Notification) {
+        guard let window, window.isKeyWindow, numberOfRows > 0 else { return }
+        window.makeFirstResponder(self)
+        if selectedRow < 0 { selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
+        scrollRowToVisible(selectedRow)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard let activate else { super.keyDown(with: event); return }
         switch event.keyCode {
         case 125, 126:
-            guard numberOfRows > firstSelectableRow else { return false }
+            guard numberOfRows > 0 else { return }
+            guard numberOfRows > firstSelectableRow else { return }
             let next = selectedRow < firstSelectableRow ? firstSelectableRow : min(numberOfRows - 1, max(firstSelectableRow, selectedRow + (event.keyCode == 125 ? 1 : -1)))
             selectRowIndexes(IndexSet(integer: next), byExtendingSelection: false)
             scrollRowToVisible(next)
         case 36, 76:
-            guard selectedRow >= firstSelectableRow, selectedRow < numberOfRows else { return false }
-            activate(selectedRow)
+            if selectedRow >= 0 { activate(selectedRow) }
         default:
-            return false
+            super.keyDown(with: event)
         }
-        return true
-    }
-
-    override func keyDown(with event: NSEvent) {
-        if !handleKey(event) { super.keyDown(with: event) }
     }
 }
 
@@ -141,7 +99,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         let table = KeyboardTableView()
         table.activate = onActivate
         table.firstSelectableRow = firstSelectableRow
-        table.acceptsSearchFocus = acceptsSearchFocus
+        if acceptsSearchFocus { table.observeSearchFocus() }
         table.style = .plain
         table.usesAutomaticRowHeights = automaticHeight
         table.headerView = nil
@@ -215,11 +173,6 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         package func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
             guard let table = tableView as? KeyboardTableView else { return false }
             return table.activate != nil && row >= table.firstSelectableRow
-        }
-
-        package func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-            guard (tableView as? KeyboardTableView)?.activate != nil else { return nil }
-            return KeyboardRowView()
         }
 
         package func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row index: Int) -> NSView? {
