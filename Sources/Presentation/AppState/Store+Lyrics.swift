@@ -6,9 +6,10 @@ extension Store {
         let available = track.flatMap { player.resolve($0) } != nil
         let changed = currentFileAvailable != available
         currentFileAvailable = available
-        if !changed && lyricsTask != nil && lyricsTrackID == track?.id { return }
+        if !changed && lyricsTask != nil && lyricsTrackID == track?.id && lyricsLookupKey == track?.lyricsLookupKey { return }
         lyricsTask?.cancel()
         lyricsTrackID = track?.id
+        lyricsLookupKey = track?.lyricsLookupKey
         lyrics = nil
         guard available else { showingLyrics = false; lyricsTask = nil; return }
         lyricsTask = Task { [weak self] in await self?.loadLyrics() }
@@ -21,11 +22,11 @@ extension Store {
             return
         }
         var text = await library.embeddedLyrics(at: url).map { SongLyrics($0) }
-        guard !Task.isCancelled, player.current?.id == track.id else { return }
+        guard !Task.isCancelled, player.current?.id == track.id, player.current?.lyricsLookupKey == track.lyricsLookupKey else { return }
         if text == nil {
             text = try? await library.cachedOrRemoteLyrics(for: track)?.lyrics
         }
-        guard !Task.isCancelled, player.current?.id == track.id else { return }
+        guard !Task.isCancelled, player.current?.id == track.id, player.current?.lyricsLookupKey == track.lyricsLookupKey else { return }
         lyrics = text
         if text == nil { showingLyrics = false }
     }

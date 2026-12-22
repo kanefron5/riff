@@ -722,6 +722,42 @@ final class LibraryTests: XCTestCase {
         XCTAssertThrowsError(try LyricsProvider.decode(Data("{}".utf8), status: 200))
     }
 
+    func testLyricsCacheFollowsTagsAndRejectsLateResponses() async throws {
+        let library = try library()
+        let source = try await library.add(music, automatic: false)
+        try write("song.mp3", "Wrong")
+        _ = try await library.scan(source.id) { _ in }
+        let state = try await library.snapshot()
+        let original = try XCTUnwrap(state.tracks.first)
+        let sql = try LibrarySQLite(url: data.appendingPathComponent("Library.sqlite"))
+        _ = try await library.downloadedLyrics(for: original) { _ in nil }
+        _ = try await library.downloadedLyrics(for: original) { _ in XCTFail(); return nil }
+
+        var corrected = original
+        corrected.title = "Correct"
+        try sql.execute("UPDATE tracks SET title=? WHERE id=?", [.text(corrected.title), .text(original.id)])
+        let hit = DownloadedLyrics(text: "Correct lyrics", source: "LRCLIB", url: nil)
+        let result = try await library.downloadedLyrics(for: corrected) { _ in hit }
+        XCTAssertEqual(result?.text, hit.text)
+
+        var changed = corrected
+        changed.album = "New album"
+        try sql.execute("UPDATE tracks SET album=? WHERE id=?", [.text(changed.album), .text(changed.id)])
+        let late = try await library.downloadedLyrics(for: changed) { _ in
+            try sql.execute("UPDATE tracks SET artist=? WHERE id=?", [.text("New artist"), .text(changed.id)])
+            return DownloadedLyrics(text: "Stale", source: "LRCLIB", url: nil)
+        }
+        XCTAssertNil(late)
+        changed.artist = "New artist"
+        let fresh = try await library.downloadedLyrics(for: changed) { _ in hit }
+        XCTAssertEqual(fresh?.text, hit.text)
+        changed.artwork = "new cover"
+        let same = try await library.downloadedLyrics(for: changed) { _ in XCTFail(); return nil }
+        XCTAssertEqual(same?.text, hit.text)
+        changed.duration += 10
+        XCTAssertNotEqual(changed.lyricsLookupKey, original.lyricsLookupKey)
+    }
+
     func testLyricsMigrationAndCache() async throws {
         let db = try library()
         let source = try await db.add(music, automatic: false)
