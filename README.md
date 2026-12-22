@@ -115,3 +115,19 @@ swift package dump-package | python3 Tools/module_graph.py > Docs/Modules.md
 | Исправление ошибки | `python3 Tools/bump_version.py patch` | 1.2.3 → 1.2.4 |
 
 При нескольких типах изменений выберите старший. Повторная сборка из того же коммита сохраняет версию.
+
+## Релиз через GitHub Actions
+
+После обновления версии в `Resources/Info.plist` создайте и отправьте тег вида
+`v6.1.1`. Версия тега должна совпадать с `CFBundleShortVersionString`.
+
+```bash
+git tag v6.1.1
+git push origin v6.1.1
+```
+
+GitHub Actions собирает Riff на macOS с Xcode 27, упаковывает FFmpeg и публикует
+ZIP в GitHub Releases. Сборка использует текущую ad hoc подпись. Сертификат
+Apple и Secrets не требуются. Архив рассчитан на Apple Silicon и macOS 27+.
+При скачивании из интернета Gatekeeper может потребовать разрешения запуска
+в настройках macOS. Нотарификация Apple не выполняется.
