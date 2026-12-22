@@ -1,5 +1,5 @@
 import Foundation
 
-package extension Notification.Name {
-    static let focusSearchResults = Notification.Name("Riff.focusSearchResults")
+@MainActor package enum SearchKeyboardFocus {
+    package static var editing = false
 }
