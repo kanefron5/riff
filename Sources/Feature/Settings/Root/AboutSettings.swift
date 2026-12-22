@@ -13,17 +13,18 @@ struct AboutSettings: View {
     }()
 
     var body: some View {
-        LabeledContent("Версия Riff", value: version)
-            .textSelection(.enabled)
-        Button("Проверить обновления") {
-            NSWorkspace.shared.open(Self.releases)
+        SettingRow(title: "Версия Riff", detail: version) {
+            Button("Проверить обновления") {
+                NSWorkspace.shared.open(Self.releases)
+            }
+            .buttonStyle(SettingsButton())
         }
-        .buttonStyle(SettingsButton())
+        Divider()
         HStack(spacing: 12) {
             if let logo = Self.logo {
                 Image(nsImage: logo)
                     .resizable().scaledToFit()
-                    .frame(width: 48, height: 48)
+                    .frame(width: 72, height: 72)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
