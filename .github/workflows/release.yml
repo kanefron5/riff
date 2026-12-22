@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout tag
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check version
         env:
@@ -28,6 +30,11 @@ jobs:
           fi
           echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
           xcodebuild -version
+
+      - name: Generate product changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 Tools/product_changelog.py --to "$TAG" > "$RUNNER_TEMP/release-notes.md"
 
       - name: Install FFmpeg
         run: |
@@ -52,4 +59,4 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" "$RUNNER_TEMP/Riff-$TAG-macos-arm64.zip" \
-            --verify-tag --title "Riff $TAG" --generate-notes
+            --verify-tag --title "Riff $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"

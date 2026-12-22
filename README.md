@@ -106,7 +106,7 @@ swift package dump-package | python3 Tools/module_graph.py > Docs/Modules.md
 
 Версия хранится в `Resources/Info.plist` в ключе `CFBundleShortVersionString` и отображается в разделе «Настройки → О приложении».
 
-Перед слиянием включите изменение версии в коммит ветки задачи. Запустите одну команду по типу изменения.
+Версию обновляют по команде на выпуск релиза. После слияния задач версия остаётся прежней.
 
 | Изменение | Команда | Пример |
 | --- | --- | --- |
@@ -114,17 +114,36 @@ swift package dump-package | python3 Tools/module_graph.py > Docs/Modules.md
 | Расширение функции | `python3 Tools/bump_version.py minor` | 1.2.3 → 1.3.0 |
 | Исправление ошибки | `python3 Tools/bump_version.py patch` | 1.2.3 → 1.2.4 |
 
-При нескольких типах изменений выберите старший. Повторная сборка из того же коммита сохраняет версию.
+При нескольких типах изменений выберите старший. Повторная сборка сохраняет версию.
 
-## Релиз через GitHub Actions
+## Коммиты и релиз через GitHub Actions
 
-После обновления версии в `Resources/Info.plist` создайте и отправьте тег вида
-`v6.1.1`. Версия тега должна совпадать с `CFBundleShortVersionString`.
+Используйте Conventional Commits. Для `feat`, `fix` и `perf` добавьте в конец сообщения
+`Product-Note` с одним предложением о результате для пользователя.
+
+```text
+fix(lyrics): reduce scrolling delay
+
+Product-Note: Исправлены задержки при прокрутке текста песни.
+```
+
+Типы `refactor`, `docs`, `test`, `build`, `ci` и `chore` не попадают в чейнджлог.
+Проверить заметки перед выпуском можно через `python3 Tools/product_changelog.py`.
+
+По команде на выпуск обновите версию в `main`, зафиксируйте изменение и поставьте тег
+с той же версией. Например
 
 ```bash
-git tag v6.1.1
-git push origin v6.1.1
+python3 Tools/bump_version.py patch
+git add Resources/Info.plist
+git commit -m "chore(release): set version 7.0.1"
+git tag v7.0.1
+git push origin main
+git push origin v7.0.1
 ```
+
+Action формирует продуктовый чейнджлог из Product-Note после предыдущего тега.
+Некорректный заголовок или отсутствие обязательной заметки останавливает публикацию.
 
 GitHub Actions собирает Riff на macOS с Xcode 27, упаковывает FFmpeg и публикует
 ZIP в GitHub Releases. Сборка использует текущую ad hoc подпись. Сертификат
