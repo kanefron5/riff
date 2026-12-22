@@ -26,6 +26,43 @@ final class ReusableTableTests: XCTestCase {
 
     @MainActor func testMixedHeights() throws { try checkTable(embedded: true, mixed: true) }
 
+    @MainActor func testKeyboardSelectionAndActivation() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try Store(library: Library(directory: directory), systemIntegration: false)
+        var activated: [Int] = []
+        let list = ReusableTable(version: 1, count: 20, height: 50,
+                                 onActivate: { activated.append($0) },
+                                 acceptsSearchFocus: true, firstSelectableRow: 1) { Text(String($0)) }
+        let host = NSHostingView(rootView: list.environment(store).frame(width: 320, height: 250))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 250),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func findTable(_ view: NSView) -> NSTableView? {
+            if let table = view as? NSTableView { return table }
+            return view.subviews.lazy.compactMap { findTable($0) }.first
+        }
+        let table = try XCTUnwrap(findTable(host))
+        func press(_ code: UInt16) throws {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: code))
+            table.keyDown(with: event)
+        }
+        try press(125)
+        XCTAssertEqual(table.selectedRow, 1)
+        try press(125)
+        XCTAssertEqual(table.selectedRow, 2)
+        try press(126)
+        try press(36)
+        XCTAssertEqual(activated, [1])
+        for _ in 0..<18 { try press(125) }
+        XCTAssertEqual(table.selectedRow, 19)
+        XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: 19)))
+    }
+
     @MainActor private func checkTable(embedded: Bool, mixed: Bool = false) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
