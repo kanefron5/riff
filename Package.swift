@@ -97,7 +97,7 @@ let package = Package(
             "RiffDomain",
             "RiffUI",
             "StorageSettingsFeature"
-        ], path: "Sources/Feature/Settings/Root"),
+        ], path: "Sources/Feature/Settings/Root", resources: [.copy("Assets")]),
         .target(name: "SettingsUI", dependencies: ["RiffUI"], path: "Sources/Feature/Settings/Shared"),
         .target(name: "StorageSettingsFeature", dependencies: ["AppState", "RiffDomain", "RiffUI", "SettingsUI"], path: "Sources/Feature/Settings/Storage"),
 

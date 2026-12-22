@@ -13,6 +13,7 @@ xcrun coremlcompiler compile Sources/Data/Library/AudioModel/Discogs.mlpackage "
 cp Sources/Data/Library/AudioModel/NOTICE.txt "$app/Contents/Resources/Discogs-NOTICE.txt"
 swift build -c release --product Riff
 cp "$(swift build -c release --show-bin-path)/Riff" "$app/Contents/MacOS/Riff"
+cp -R "$(swift build -c release --show-bin-path)/Riff_SettingsFeature.bundle" "$app/Contents/Resources/"
 swift Resources/Icon.swift "$stage/Riff.iconset"
 iconutil -c icns "$stage/Riff.iconset" -o "$app/Contents/Resources/Riff.icns"
 python3 bundle_audio.py "$app"

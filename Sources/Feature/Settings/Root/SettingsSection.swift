@@ -13,7 +13,7 @@ enum SettingsSection: String, CaseIterable {
         let terms: String
         switch self {
         case .about:
-            terms = "Riff версия version"
+            terms = "Riff версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип"
         case .developer:
             terms = "debug отладка индикатор выравнивания громкости дБ gain история изменения весов в рекомендациях журнал"
         case .storage:

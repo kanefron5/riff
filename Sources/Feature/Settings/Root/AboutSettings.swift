@@ -1,0 +1,35 @@
+import AppKit
+import RiffUI
+import SettingsUI
+import SwiftUI
+
+struct AboutSettings: View {
+    let version: String
+
+    private static let releases = URL(string: "https://github.com/kanefron5/riff/releases")!
+    private static let logo: NSImage? = {
+        guard let url = Bundle.module.url(forResource: "Zabolotskikh Dev", withExtension: "svg", subdirectory: "Assets") else { return nil }
+        return NSImage(contentsOf: url)
+    }()
+
+    var body: some View {
+        LabeledContent("Версия Riff", value: version)
+            .textSelection(.enabled)
+        Button("Проверить обновления") {
+            NSWorkspace.shared.open(Self.releases)
+        }
+        .buttonStyle(SettingsButton())
+        HStack(spacing: 12) {
+            if let logo = Self.logo {
+                Image(nsImage: logo)
+                    .resizable().scaledToFit()
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Разработчик").foregroundStyle(Color.muted)
+                Text("Zabolotskikh Dev")
+            }
+        }
+    }
+}

@@ -47,8 +47,7 @@ package struct SettingsPage: View {
                             case .recommendations: RecommendationSettings()
                             case .storage: StorageSettings()
                             case .about:
-                                LabeledContent("Версия Riff", value: model.version)
-                                    .textSelection(.enabled)
+                                AboutSettings(version: model.version)
                             }
                         }.padding(.vertical, section == sections.first ? 36 : 28)
                     }
