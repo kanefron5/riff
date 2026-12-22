@@ -71,6 +71,7 @@ struct RiffApp: App {
         Window("Riff", id: "main") {
             if let store {
                 Shell()
+                    .modifier(ReleaseFeedUpdates(store: store))
                     .environment(store)
                     .preferredColorScheme(.dark)
                     .tint(.greenRI)
@@ -277,6 +278,7 @@ struct MainPage: View {
         Group {
             switch store.page {
             case .home: Discover()
+            case .releaseNews: ReleaseNewsView()
             case .settings: SettingsPage()
             case .history, .profile: MusicProfileView()
             case .search: SearchView()

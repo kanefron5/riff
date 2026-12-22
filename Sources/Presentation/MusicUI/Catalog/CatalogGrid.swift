@@ -68,7 +68,11 @@ package struct CatalogGrid: View {
     }
 }
 
-private struct CatalogCarousel<Content: View>: View {
+package struct CatalogCarousel<Content: View>: View {
+    package init(step: CGFloat, @ViewBuilder content: @escaping () -> Content) {
+        self.step = step
+        self.content = content
+    }
     let step: CGFloat
     @ViewBuilder let content: () -> Content
     @State private var position = ScrollPosition(edge: .leading)
@@ -79,7 +83,7 @@ private struct CatalogCarousel<Content: View>: View {
     @State private var bounds = Bounds()
     @State private var hovering = false
 
-    var body: some View {
+    package var body: some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 0, content: content)
                 .scrollTargetLayout()
