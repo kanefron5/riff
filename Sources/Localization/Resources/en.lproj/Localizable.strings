@@ -428,8 +428,35 @@
 
 "lyrics.online.fetch.detail" = "Show lyrics when they are missing from the file. Song details are sent to LRCLIB to find them.";
 
-"search.online" = "online features network privacy genius lrclib lyrics search lookup download";
+"search.online" = "online features network privacy genius lrclib lyrics search lookup download updates version github";
 
 "releases.online.title" = "New releases";
 
 "releases.online.detail" = "Find new albums and singles by your artists. MusicBrainz receives artist names and Cover Art Archive supplies cover images.";
+
+"update.title" = "Riff update";
+"update.checking" = "Checking for updates…";
+"update.current" = "You have the latest version.";
+"update.available" = "Version %@ is available";
+"update.no.notes" = "No release notes available.";
+"update.downloading" = "Downloading and verifying update…";
+"update.failed" = "Unable to check or install the update. Check your connection and write access to the application folder.";
+"update.close" = "Close";
+"update.install" = "Update";
+"update.retry" = "Retry";
+
+"update.install.failed" = "Update installation failed. Check access to the Riff folder and try again.";
+
+"update.refresh.failed" = "Could not check again. Showing the previous result.";
+
+"update.download.title" = "Downloading update";
+"update.verifying" = "Verifying update…";
+
+"update.preparing" = "Preparing to restart…";
+"update.quit.failed" = "Riff did not quit. Close the app and try updating again.";
+
+"update.automatic.title" = "Automatically check for Riff updates";
+"update.automatic.detail" = "Check GitHub Releases on launch and when returning to Riff. GitHub receives your IP address and Riff version.";
+
+"update.skip" = "Skip this version";
+"update.tomorrow" = "Remind me tomorrow";

@@ -111,7 +111,7 @@ package struct CatalogCarousel<Content: View>: View {
         .overlay(alignment: .topTrailing) {
             if hovering && bounds.offset < bounds.end - 1 { arrow(forward: true) }
         }
-        .onHover { hovering = $0 }
+        .riffHover { hovering = $0 }
     }
 
     private func arrow(forward: Bool) -> some View {

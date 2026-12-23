@@ -108,7 +108,7 @@ private struct LyricRow: View, Equatable {
                 .foregroundStyle(current || hovered ? Color.white : Color.lyricUpcoming.opacity(past ? 0.5 : 1))
         }
         .buttonStyle(RiffButtonStyle())
-        .onHover { hovered = $0 }
+        .riffHover { hovered = $0 }
         .accessibilityHint(L("go.to.line"))
     }
 }

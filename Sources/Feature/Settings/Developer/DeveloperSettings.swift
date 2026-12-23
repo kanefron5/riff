@@ -36,7 +36,7 @@ package struct DeveloperSettings: View {
                     }
             }
         }
-        .sheet(isPresented: $showing) { WeightPanel() }
+        .riffSheet(isPresented: $showing) { WeightPanel() }
     }
 }
 
@@ -59,12 +59,7 @@ private struct WeightPanel: View {
         let key = Key(catalog: store.catalog.revision, history: store.historyRevision,
                       latestChange: store.weightLog.changes.first?.id, current: current, query: query)
         let rows = cache.value(for: key) { store.weightEntries(current: current, query: query) }
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(L("weight.history")).font(.title.bold())
-                Spacer()
-                Glyph("xmark", L("close")) { dismiss() }
-            }
+        RiffDialog(title: L("weight.history"), closeLabel: L("close"), onClose: { dismiss() }) {
             Picker(L("mode"), selection: $current) {
                 Text(L("session.changes")).tag(false)
                 Text(L("current.weights")).tag(true)
@@ -110,7 +105,6 @@ private struct WeightPanel: View {
                 }
             }
         }
-        .padding(24).frame(width: 720, height: 520).background(Color.paneRI)
-        .onExitCommand { dismiss() }
+        .frame(width: 720, height: 520)
     }
 }

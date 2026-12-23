@@ -109,7 +109,7 @@ package struct SongRow: View {
         .frame(height: height).contentShape(Rectangle())
         .background(hovered ? .white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))
         .opacity(offline ? 0.53 : 1)
-        .onHover { hovered = $0 }
+        .riffHover { hovered = $0 }
         .handCursor().onTapGesture(count: 2) { play() }
         .contextMenu { TrackActions(track: track, playlist: playlist) }
     }

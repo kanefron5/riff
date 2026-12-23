@@ -38,6 +38,6 @@ public struct FilterMenu<Value: Hashable>: View {
             .contentShape(Capsule())
         }
         .riffMenu()
-        .onHover { hovered = $0 }
+        .riffHover { hovered = $0 }
     }
 }

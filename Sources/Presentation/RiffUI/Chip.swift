@@ -19,6 +19,6 @@ public struct Chip: View {
                 .padding(.horizontal, 12).frame(height: 32)
                 .background(active ? Color.white : .white.opacity(hovered ? 0.2 : 0.1), in: Capsule())
                 .contentShape(Capsule())
-        }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.fixedSize()
+        }.buttonStyle(.plain).handCursor().riffHover { hovered = $0 }.fixedSize()
     }
 }

@@ -43,7 +43,7 @@ package struct SettingsButton: ButtonStyle {
         configuration.label.font(.riffBold)
             .padding(.horizontal, 16).frame(height: 34)
             .background(.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
-            .pointerStyle(enabled ? .link : nil)
+            .handCursor()
             .opacity(enabled ? 1 : 0.45)
     }
 }

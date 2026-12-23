@@ -17,7 +17,7 @@ struct Scrubber: View {
                 Capsule().fill(.white.opacity(0.30)).frame(height: 4)
                 Capsule().fill(hovered || dragging != nil ? Color.greenRI : .white).frame(width: x, height: 4)
                 if hovered || dragging != nil { Circle().fill(.white).frame(width: 12, height: 12).offset(x: x-6) }
-            }.frame(maxHeight: .infinity).contentShape(Rectangle()).onHover { hovered = $0 }
+            }.frame(maxHeight: .infinity).contentShape(Rectangle()).riffHover { hovered = $0 }
                 .handCursor().gesture(DragGesture(minimumDistance: 0)
                     .onChanged { gesture in
                         let progress = min(1, max(0, gesture.location.x / max(1, geo.size.width)))

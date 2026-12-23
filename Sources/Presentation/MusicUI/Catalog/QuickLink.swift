@@ -53,7 +53,7 @@ package struct QuickLink: View {
                 CollectionPlayback(page: page, shortcut: true).padding(.trailing, 8)
             }
         }
-        .onHover { pointerInside = $0 }
+        .riffHover { pointerInside = $0 }
         .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.16), value: hovered)
         .preference(key: ShortcutTintKey.self, value: home && hovered ? tint : nil)
         .task(id: key) {

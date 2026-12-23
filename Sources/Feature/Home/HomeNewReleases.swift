@@ -51,7 +51,7 @@ struct HomeNewReleases: View {
                     }.buttonStyle(HoverButton()).handCursor()
                 }
                 .padding(.horizontal, -inset)
-                .onHover { inside in
+                .riffHover { inside in
                     hovering = inside
                     if !inside { displayed = Array(feed.visible.prefix(10)) }
                 }

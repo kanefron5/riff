@@ -55,7 +55,7 @@ public struct WaveButton: View {
             }
             .riffMenu()
             .background(Color.white.opacity(menuHovered ? 0.18 : 0))
-            .onHover { menuHovered = $0 }
+            .riffHover { menuHovered = $0 }
             .overlay(alignment: .leading) {
                 Rectangle().fill(.black.opacity(0.25))
                     .frame(width: 1, height: 20).allowsHitTesting(false)

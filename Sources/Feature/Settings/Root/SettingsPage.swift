@@ -69,11 +69,15 @@ package struct SettingsPage: View {
 
 private struct OnlineSettings: View {
     @Environment(Store.self) private var store
+    @AppStorage(UpdatePreferences.automatic) private var automaticUpdates = false
 
     var body: some View {
         @Bindable var settings = store
         Text(L("settings.online.description"))
             .foregroundStyle(Color.muted)
+        SettingRow(title: L("update.automatic.title"), detail: L("update.automatic.detail")) {
+            Toggle(L("update.automatic.title"), isOn: $automaticUpdates).handCursor()
+        }
         SettingRow(title: L("lyrics.online.search"), detail: L("lyrics.online.search.detail")) {
             Toggle(L("lyrics.online.search"), isOn: $settings.onlineLyricSearch).handCursor()
         }

@@ -24,7 +24,7 @@ public struct HoverButton: ButtonStyle {
         var body: some View {
             content.contentShape(Rectangle()).background(hovered ? Color.white.opacity(light) : Color.clear)
                 .background(base).clipShape(RoundedRectangle(cornerRadius: radius))
-                .handCursor().opacity(pressed ? 0.75 : 1).onHover { hovered = $0 }
+                .handCursor().opacity(pressed ? 0.75 : 1).riffHover { hovered = $0 }
         }
     }
 }

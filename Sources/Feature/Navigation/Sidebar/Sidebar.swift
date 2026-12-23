@@ -101,7 +101,7 @@ package struct Sidebar: View {
                     SidebarEntry(page: pages[index], compact: compact).id(pages[index]).padding(.horizontal, 8)
                 }
             }
-        }.frame(maxHeight: .infinity).onHover { hovering = $0 }
+        }.frame(maxHeight: .infinity).riffHover { hovering = $0 }
     }
 
     private var filters: some View {

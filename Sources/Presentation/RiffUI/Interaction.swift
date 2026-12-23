@@ -2,9 +2,10 @@ import SwiftUI
 
 private struct HandCursor: ViewModifier {
     @Environment(\.isEnabled) private var enabled
+    private var permission = RiffPointerPermission()
 
     func body(content: Content) -> some View {
-        content.pointerStyle(enabled ? .link : nil)
+        content.pointerStyle(enabled && permission.allowed ? .link : nil)
     }
 }
 
@@ -29,7 +30,7 @@ struct ScalingButton<Label: View>: View {
     var body: some View {
         Button(action: action) { label(hovered) }
             .buttonStyle(.plain).handCursor()
-            .onHover { hovered = $0 }
+            .riffHover { hovered = $0 }
             .scaleEffect(hovered && enabled ? 1.055 : 1)
     }
 }

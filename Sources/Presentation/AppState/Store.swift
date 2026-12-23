@@ -243,6 +243,17 @@ package final class Store {
         await finishWrites()
     }
 
+    // Background analysis can wait on external decoders. Cancel it before
+    // updating, then flush user writes without waiting for decoder shutdown.
+    package func prepareForUpdate() async {
+        closing = true
+        lyricsTask?.cancel()
+        audioTask?.cancel()
+        stopMonitoring()
+        player.shutdown()
+        await finishWrites()
+    }
+
     package func togglePlayback() {
         if player.current != nil || !player.queue.isEmpty { player.toggle() }
         else if !catalog.tracks.isEmpty { player.play(catalog.tracks, at: 0) }

@@ -38,7 +38,7 @@ public struct SegmentedControl<Value: Hashable>: View {
         }
         .background(hovered ? Color.riffSelection : Color.raised, in: Capsule())
         .clipShape(Capsule())
-        .onHover { inside in
+        .riffHover { inside in
             withAnimation(.easeOut(duration: 0.12)) { hovered = inside }
         }
     }

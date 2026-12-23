@@ -17,7 +17,7 @@ package struct ArtistLink: View {
     package var body: some View {
         Button { store.go(.artist(name)) } label: {
             Text(MetadataPlaceholder.display(name)).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
-        }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.help(name)
+        }.buttonStyle(.plain).handCursor().riffHover { hovered = $0 }.help(name)
     }
 }
 

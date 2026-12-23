@@ -100,6 +100,7 @@ final class StoreHost: ObservableObject {
 struct RiffApp: App {
     @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
     @StateObject private var host = StoreHost()
+    @State private var modalState = RiffModalState()
     @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
     var store: Store? { host.store }
 
@@ -110,7 +111,9 @@ struct RiffApp: App {
                     .environment(\.locale, (RiffLanguage(rawValue: language) ?? .system).locale)
                     .id(language)
                     .modifier(ReleaseFeedUpdates(store: store))
+                    .modifier(RiffUpdateMonitor())
                     .environment(store)
+                    .environment(\.riffModalState, modalState)
                     .preferredColorScheme(.dark)
                     .tint(.greenRI)
                     .buttonStyle(RiffButtonStyle())
@@ -288,7 +291,7 @@ struct Shell: View {
                 searching = false
             }
         })
-        .sheet(item: $store.dialog) { dialog in
+        .riffSheet(item: $store.dialog) { dialog in
             DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
         }
         .alert("Riff", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {

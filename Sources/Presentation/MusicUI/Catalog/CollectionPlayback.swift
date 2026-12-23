@@ -40,7 +40,7 @@ package struct CollectionHover: ViewModifier {
                 }
             }
             .contentShape(Rectangle())
-            .onHover { pointerInside = $0 }
+            .riffHover { pointerInside = $0 }
             .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.13), value: hovered)
     }
 }
