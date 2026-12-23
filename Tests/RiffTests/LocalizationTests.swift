@@ -10,6 +10,13 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(localized("missing.key", language: .en), "missing.key")
     }
 
+    func testSearchTitleIsSeparateFromSettingsKeywords() {
+        XCTAssertEqual(localized("search.library", language: .ru), "Поиск по медиатеке")
+        XCTAssertEqual(localized("search.library", language: .en), "Search library")
+        XCTAssertTrue(localized("search.library.keywords", language: .ru).contains("автообновление"))
+        XCTAssertTrue(localized("search.library.keywords", language: .en).contains("scanning"))
+    }
+
     func testLanguageSelectionAndFormatting() {
         let defaults = UserDefaults.standard
         let key = RiffLanguage.defaultsKey

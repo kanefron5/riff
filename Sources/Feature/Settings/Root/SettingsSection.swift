@@ -36,7 +36,7 @@ enum SettingsSection: String, CaseIterable {
         case .storage:
             terms = localized("search.storage", language: .ru) + " " + localized("search.storage", language: .en)
         case .library:
-            terms = localized("search.library", language: .ru) + " " + localized("search.library", language: .en) +
+            terms = localized("search.library.keywords", language: .ru) + " " + localized("search.library.keywords", language: .en) +
                 sources.map { $0.name + " " + $0.path }.joined(separator: " ")
         case .playback:
             terms = localized("search.playback", language: .ru) + " " + localized("search.playback", language: .en)

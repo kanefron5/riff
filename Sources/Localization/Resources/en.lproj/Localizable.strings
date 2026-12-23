@@ -52,7 +52,6 @@
 "analyzing.track.for.radio" = "Analyzing track for radio…";
 "artist" = "Artist";
 "artists" = "Artists";
-"artists.album.artists.grouping.tags" = "artists album artists grouping tags featured music folders add drive update scanning auto-update all tracks ";
 "artwork.cache" = "Artwork cache";
 "attenuation" = "Attenuation";
 "auto.update" = "Auto-update";
@@ -312,7 +311,7 @@
 "search.developer" = "debug volume leveling indicator dB gain recommendation weight changes history log";
 "search.language" = "language localization system English Russian";
 "search.library" = "Search library";
-"search.library" = "artists album artists grouping tags featured music folders add drive update scanning auto-update all tracks ";
+"search.library.keywords" = "artists album artists grouping tags featured music folders add drive update scanning auto-update all tracks ";
 "search.list" = "Search list";
 "search.playback" = "volume leveling normalization analysis LUFS crossfade fade overlap tracks";
 "search.recommendations" = "local recommendations my wave radio continuous music auto continue queue playback music analysis index indexing rebuild reset pause resume Discogs-EffNet";
