@@ -19,7 +19,16 @@ private struct RiffDialogContentKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct RiffInteractionEnabledKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 public extension EnvironmentValues {
+    var riffInteractionEnabled: Bool {
+        get { self[RiffInteractionEnabledKey.self] }
+        set { self[RiffInteractionEnabledKey.self] = newValue }
+    }
+
     var riffModalState: RiffModalState? {
         get { self[RiffModalStateKey.self] }
         set { self[RiffModalStateKey.self] = newValue }
@@ -34,7 +43,9 @@ public extension EnvironmentValues {
 struct RiffPointerPermission: DynamicProperty {
     @Environment(\.riffModalState) private var modal
     @Environment(\.riffDialogContent) private var dialogContent
+    @Environment(\.riffInteractionEnabled) private var interactionEnabled
     @MainActor var allowed: Bool {
+        guard interactionEnabled else { return false }
         if dialogContent { return true }
         return modal?.isPresented != true
     }

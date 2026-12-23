@@ -250,6 +250,7 @@ struct Shell: View {
         @Bindable var store = store
         GeometryReader { geo in
             let narrow = geo.size.width < 1020 && store.panel != nil
+            let lyricsVisible = store.showingLyrics && store.lyrics != nil
             let side: CGFloat = store.collapsed || narrow ? 72 : store.wide && store.panel == nil ? min(425, geo.size.width * 0.39) : min(312, geo.size.width * 0.315)
             VStack(spacing: 0) {
                 TopBar(searching: $searching, searchFrame: $searchFrame).frame(height: TopBar.barHeight)
@@ -275,6 +276,9 @@ struct Shell: View {
                     }
                 }
                 .padding(.leading, 8).padding(.trailing, store.panel == nil ? 0 : 8)
+                .environment(\.riffInteractionEnabled, !lyricsVisible)
+                .allowsHitTesting(!lyricsVisible)
+                .accessibilityHidden(lyricsVisible)
                 .overlay {
                     if store.showingLyrics, let lyrics = store.lyrics {
                         LyricsView(lyrics: lyrics, title: store.player.current?.title ?? "")
@@ -302,6 +306,7 @@ struct Shell: View {
 
 struct MainPage: View {
     @Environment(Store.self) private var store
+    @Environment(\.riffInteractionEnabled) private var interactionEnabled
     var body: some View {
         switch store.libraryLaunchState {
         case .loading:
@@ -322,6 +327,7 @@ struct MainPage: View {
                 let visible = entry.id == store.navigation.id
                 retainedPage(entry)
                     .opacity(visible ? 1 : 0)
+                    .environment(\.riffInteractionEnabled, interactionEnabled && visible)
                     .allowsHitTesting(visible)
                     .accessibilityHidden(!visible)
             }

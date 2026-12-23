@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 private struct HandCursor: ViewModifier {
@@ -5,7 +6,45 @@ private struct HandCursor: ViewModifier {
     private var permission = RiffPointerPermission()
 
     func body(content: Content) -> some View {
-        content.pointerStyle(enabled && permission.allowed ? .link : nil)
+        content.modifier(PointerRegion(active: enabled && permission.allowed))
+    }
+}
+
+@MainActor
+private final class PointerOwners {
+    static let shared = PointerOwners()
+    private var owners: Set<UUID> = []
+
+    func enter(_ id: UUID) {
+        owners.insert(id)
+        NSCursor.pointingHand.set()
+    }
+
+    func leave(_ id: UUID) {
+        guard owners.remove(id) != nil else { return }
+        if owners.isEmpty { NSCursor.arrow.set() }
+        else { NSCursor.pointingHand.set() }
+    }
+}
+
+private struct PointerRegion: ViewModifier {
+    let active: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onContinuousHover { phase in
+                switch phase {
+                case .active:
+                    if active { PointerOwners.shared.enter(id) }
+                case .ended:
+                    PointerOwners.shared.leave(id)
+                }
+            }
+            .onChange(of: active) { _, value in
+                if !value { PointerOwners.shared.leave(id) }
+            }
+            .onDisappear { PointerOwners.shared.leave(id) }
     }
 }
 
