@@ -161,7 +161,7 @@
 "history.plays.title" = "Plays";
 "history.repeat.suffix" = " • Repeat";
 "home.recentAlbums.title" = "Recently added albums";
-"how.far.back.to.search" = "How far back to search for artist albums and singles. Checked once a day.";
+"how.far.back.to.search" = "Choose how far back to show albums and singles.";
 "hr.min" = "%@ hr %@ min.";
 "in.the.library" = "In the library";
 "in.your.library" = "In your library";
@@ -203,7 +203,7 @@
 "my.library" = "My library";
 "my.music.profile" = "My music profile";
 "navigation.home" = "Home";
-"new.release.search.depth" = "New release search depth";
+"new.release.search.depth" = "Release period";
 "next" = "Next";
 "next.track" = "Next track";
 "no.changes.yet.play.a" = "No changes yet. Play a track or add it to favorites.";
@@ -411,11 +411,25 @@
 "your.music.on.this.mac" = "Your music on this Mac";
 "your.sound" = "Your sound";
 
-"lyrics.online.search" = "Online lyrics search";
+"lyrics.online.search" = "Search by lyrics";
 
-"lyrics.online.search.detail" = "Send lyrics queries to Genius after typing pauses.";
+"lyrics.online.search.detail" = "Find songs by their lyrics. Searches are sent to Genius.";
 
 "lyrics.search.match" = "Lyrics match";
 
 "developer.demo" = "Demo mode";
 "developer.demo.detail" = "Separate library with generated artwork and silent playback.";
+
+"settings.online.title" = "Online features";
+
+"settings.online.description" = "These features share data with third-party services. Choose which ones to turn on.";
+
+"lyrics.online.fetch" = "Song lyrics";
+
+"lyrics.online.fetch.detail" = "Show lyrics when they are missing from the file. Song details are sent to LRCLIB to find them.";
+
+"search.online" = "online features network privacy genius lrclib lyrics search lookup download";
+
+"releases.online.title" = "New releases";
+
+"releases.online.detail" = "Find new albums and singles by your artists. MusicBrainz receives artist names and Cover Art Archive supplies cover images.";

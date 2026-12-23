@@ -158,7 +158,7 @@ package struct ReleaseNewsView: View {
             if let url = release.url { openURL(url) }
         } label: {
             HStack(spacing: 12) {
-                RemoteArtwork(url: release.artworkURL, size: 64)
+                RemoteArtwork(url: store.releaseDiscoveryEnabled || store.isDemo ? release.artworkURL : nil, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(release.title).font(.riffLead).fontWeight(.semibold)
                     Text("\(release.artist) · \(release.type == "Single" ? L("single") : L("catalog.album.title")) · \(release.date)")

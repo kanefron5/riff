@@ -115,7 +115,7 @@ final class ViewModelTests: XCTestCase {
         let model = SettingsViewModel()
         model.toggleSearch()
         model.query = "LRCLIB"
-        XCTAssertEqual(model.sections(sources: []), [.storage])
+        XCTAssertEqual(model.sections(sources: []), [.online, .storage])
         model.closeSearch()
         XCTAssertFalse(model.searching)
         XCTAssertEqual(model.sections(sources: []), SettingsSection.allCases)

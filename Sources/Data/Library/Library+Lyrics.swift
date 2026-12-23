@@ -25,7 +25,7 @@ extension LibrarySQLite {
 }
 
 extension Library {
-    func downloadedLyrics(for track: Track,
+    func downloadedLyrics(for track: Track, allowRemote: Bool = true,
                           fetch: (Track) async throws -> DownloadedLyrics? = LyricsProvider.fetch) async throws -> DownloadedLyrics? {
         let id = track.id
         let key = try track.lyricsLookupKey.storageKey
@@ -33,6 +33,7 @@ extension Library {
             DownloadedLyrics(text: $0.text(0), source: $0.text(1), url: $0.string(2))
         }).first { return cached }
 
+        guard allowRemote else { return nil }
         let source = LyricsProvider.source
         let misses = try db.query("SELECT tried_at FROM lyrics_miss WHERE track_id=? AND source=? AND tag_key=?",
                                   [.text(id), .text(source), .text(key)]) { $0.date(0) }

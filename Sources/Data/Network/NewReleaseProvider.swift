@@ -22,6 +22,11 @@ package actor NewReleaseProvider {
     }
     private var nextRequest = Date()
     private let defaults = UserDefaults.standard
+    private let session: URLSession
+
+    package init(session: URLSession = .shared) {
+        self.session = session
+    }
 
     package static let refreshInterval: TimeInterval = 24 * 60 * 60
 
@@ -130,7 +135,7 @@ package actor NewReleaseProvider {
             let delay = slot.timeIntervalSinceNow
             if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
             try Task.checkCancellation()
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 200 { return data }
             if (status == 503 || status == 429), attempt < 2 {

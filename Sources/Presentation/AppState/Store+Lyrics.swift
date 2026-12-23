@@ -25,7 +25,7 @@ extension Store {
         var text = await library.embeddedLyrics(at: url).map { SongLyrics($0) }
         guard !Task.isCancelled, player.current?.id == track.id, player.current?.lyricsLookupKey == track.lyricsLookupKey else { return }
         if text == nil {
-            text = try? await library.cachedOrRemoteLyrics(for: track)?.lyrics
+            text = try? await library.cachedOrRemoteLyrics(for: track, allowRemote: onlineLyricsEnabled && !isDemo)?.lyrics
         }
         guard !Task.isCancelled, player.current?.id == track.id, player.current?.lyricsLookupKey == track.lyricsLookupKey else { return }
         lyrics = text

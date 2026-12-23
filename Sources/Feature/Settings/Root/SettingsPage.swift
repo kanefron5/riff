@@ -7,6 +7,7 @@ import DeveloperSettingsFeature
 import LibrarySettingsFeature
 import RecommendationSettingsFeature
 import RiffUI
+import RiffDomain
 import StorageSettingsFeature
 import SwiftUI
 
@@ -46,6 +47,7 @@ package struct SettingsPage: View {
                             switch section {
                             case .language: LanguageSettings()
                             case .developer: DeveloperSettings()
+                            case .online: OnlineSettings()
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)
                             case .recommendations: RecommendationSettings()
@@ -62,6 +64,31 @@ package struct SettingsPage: View {
             }
         }
         .background(Color.paneRI).toggleStyle(.switch).tint(Color.greenRI)
+    }
+}
+
+private struct OnlineSettings: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        @Bindable var settings = store
+        Text(L("settings.online.description"))
+            .foregroundStyle(Color.muted)
+        SettingRow(title: L("lyrics.online.search"), detail: L("lyrics.online.search.detail")) {
+            Toggle(L("lyrics.online.search"), isOn: $settings.onlineLyricSearch).handCursor()
+        }
+        SettingRow(title: L("lyrics.online.fetch"), detail: L("lyrics.online.fetch.detail")) {
+            Toggle(L("lyrics.online.fetch"), isOn: $settings.onlineLyricsEnabled).handCursor()
+        }
+        SettingRow(title: L("releases.online.title"), detail: L("releases.online.detail")) {
+            Toggle(L("releases.online.title"), isOn: $settings.releaseDiscoveryEnabled).handCursor()
+        }
+        if store.releaseDiscoveryEnabled {
+            SettingRow(title: L("new.release.search.depth"), detail: L("how.far.back.to.search")) {
+                FilterMenu(ReleaseSearchDepth.choices.map { ($0, ReleaseSearchDepth.title($0)) },
+                           selection: $settings.releaseSearchYears, symbol: "calendar")
+            }
+        }
     }
 }
 

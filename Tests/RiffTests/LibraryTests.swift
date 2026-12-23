@@ -778,6 +778,11 @@ final class LibraryTests: XCTestCase {
         let state = try await library.snapshot()
         let original = try XCTUnwrap(state.tracks.first)
         let sql = try LibrarySQLite(url: data.appendingPathComponent("Library.sqlite"))
+        let offline = try await library.downloadedLyrics(for: original, allowRemote: false) { _ in
+            XCTFail("Offline lookup must not contact the provider")
+            return nil
+        }
+        XCTAssertNil(offline)
         _ = try await library.downloadedLyrics(for: original) { _ in nil }
         _ = try await library.downloadedLyrics(for: original) { _ in XCTFail(); return nil }
 
@@ -787,6 +792,11 @@ final class LibraryTests: XCTestCase {
         let hit = DownloadedLyrics(text: "Correct lyrics", source: "LRCLIB", url: nil)
         let result = try await library.downloadedLyrics(for: corrected) { _ in hit }
         XCTAssertEqual(result?.text, hit.text)
+        let cachedOffline = try await library.downloadedLyrics(for: corrected, allowRemote: false) { _ in
+            XCTFail("Cached lookup must not contact the provider")
+            return nil
+        }
+        XCTAssertEqual(cachedOffline?.text, hit.text)
 
         var changed = corrected
         changed.album = "New album"

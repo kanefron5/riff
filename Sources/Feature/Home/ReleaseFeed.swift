@@ -8,6 +8,19 @@ import RiffNetwork
 final class ReleaseFeed {
     static let shared = ReleaseFeed()
     static let demo = ReleaseFeed()
+    private let provider: NewReleaseProvider
+
+    init(provider: NewReleaseProvider = .shared) {
+        self.provider = provider
+    }
+
+    func configure(catalog: Catalog, years: Int, loaded: Bool, enabled: Bool, demo: Bool) {
+        guard loaded, enabled, !demo else {
+            stop()
+            return
+        }
+        start(catalog: catalog, years: years)
+    }
 
     func seedDemo(directory: URL) {
         let entries = [("Adele", "New Horizons"), ("Daft Punk", "Neon Signals"),
@@ -45,6 +58,32 @@ final class ReleaseFeed {
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var nextScan = Date.distantFuture
+    @ObservationIgnored private var active = false
+
+    func stop() {
+        active = false
+        generation = UUID()
+        task?.cancel()
+        task = nil
+        timer?.cancel()
+        timer = nil
+        nextScan = .distantFuture
+        artists = []
+        completed = [:]
+        dates = [:]
+        depths = [:]
+        libraryRevision = nil
+        releases = []
+        visible = []
+        loading = false
+        refreshing = false
+        checked = 0
+        total = 0
+        remaining = 0
+        failure = nil
+        updated = 0
+        updateTotal = 0
+    }
 
     var failureTitle: String {
         checked == total ? L("could.not.update", [String(describing: remaining)]) : L("could.not.check", [String(describing: remaining)])
@@ -57,6 +96,8 @@ final class ReleaseFeed {
     }
 
     func start(catalog: Catalog, years: Int, retry: Bool = false) {
+        guard !retry || active else { return }
+        active = true
         let catalogChanged = libraryRevision != catalog.revision
         if catalogChanged {
             var albums = Set<String>()
@@ -117,7 +158,7 @@ final class ReleaseFeed {
         failure = nil
         remaining = 0
         task = Task {
-            let cache = await NewReleaseProvider.shared.cached(artists: names)
+            let cache = await provider.cached(artists: names)
             guard generation == current else { return }
             for (artist, entry) in cache where entry.date > (dates[artist] ?? .distantPast) {
                 completed[artist] = entry.releases
@@ -136,7 +177,7 @@ final class ReleaseFeed {
             updated = 0
             updateTotal = pending.count
             if !pending.isEmpty {
-                await NewReleaseProvider.shared.fetch(artists: pending, years: depth, success: { artist, entry in
+                await provider.fetch(artists: pending, years: depth, success: { artist, entry in
                     await MainActor.run {
                         guard self.generation == current else { return }
                         self.completed[artist] = entry.releases

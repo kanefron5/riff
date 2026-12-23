@@ -10,6 +10,7 @@ enum SettingsSection: String, CaseIterable {
         case .playback: return L("settings.playback.title")
         case .recommendations: return L("settings.recommendations.title")
         case .developer: return L("settings.developer.title")
+        case .online: return L("settings.online.title")
         case .storage: return L("settings.storage.title")
         case .about: return L("settings.about.title")
         }
@@ -20,6 +21,7 @@ enum SettingsSection: String, CaseIterable {
     case playback
     case recommendations
     case developer
+    case online
     case storage
     case about
 
@@ -33,6 +35,8 @@ enum SettingsSection: String, CaseIterable {
             terms = localized("search.about", language: .ru) + " " + localized("search.about", language: .en)
         case .developer:
             terms = localized("search.developer", language: .ru) + " " + localized("search.developer", language: .en)
+        case .online:
+            terms = localized("search.online", language: .ru) + " " + localized("search.online", language: .en)
         case .storage:
             terms = localized("search.storage", language: .ru) + " " + localized("search.storage", language: .en)
         case .library:

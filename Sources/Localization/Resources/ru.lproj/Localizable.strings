@@ -161,7 +161,7 @@
 "history.plays.title" = "Запуски";
 "history.repeat.suffix" = " • Повтор";
 "home.recentAlbums.title" = "Недавно добавленные альбомы";
-"how.far.back.to.search" = "За какой период искать альбомы и синглы исполнителей. Проверка выполняется раз в сутки.";
+"how.far.back.to.search" = "За какой период показывать новые альбомы и синглы.";
 "hr.min" = "%@ ч. %@ мин.";
 "in.the.library" = "В медиатеке";
 "in.your.library" = "В вашей медиатеке";
@@ -203,7 +203,7 @@
 "my.library" = "Моя медиатека";
 "my.music.profile" = "Мой музыкальный профиль";
 "navigation.home" = "Главная";
-"new.release.search.depth" = "Глубина поиска новых релизов";
+"new.release.search.depth" = "Период поиска";
 "next" = "Дальше";
 "next.track" = "Следующий трек";
 "no.changes.yet.play.a" = "Пока нет изменений. Включите трек или добавьте его в избранное.";
@@ -411,11 +411,25 @@
 "your.music.on.this.mac" = "Ваша музыка на этом Mac";
 "your.sound" = "Твоё звучание";
 
-"lyrics.online.search" = "Онлайн-поиск по тексту";
+"lyrics.online.search" = "Поиск по тексту песни";
 
-"lyrics.online.search.detail" = "Отправлять запросы по тексту в Genius после паузы при вводе.";
+"lyrics.online.search.detail" = "Находите песни по словам из текста. Запросы передаются в Genius.";
 
 "lyrics.search.match" = "Совпадение в тексте";
 
 "developer.demo" = "Демо-режим";
 "developer.demo.detail" = "Отдельная медиатека с вымышленными обложками и тихим воспроизведением.";
+
+"settings.online.title" = "Онлайн-функции";
+
+"settings.online.description" = "Эти функции передают данные сторонним сервисам. Вы сами выбираете, какие из них включить.";
+
+"lyrics.online.fetch" = "Тексты песен";
+
+"lyrics.online.fetch.detail" = "Показывать текст песни, если его нет в файле. Для поиска данные о песне передаются в LRCLIB.";
+
+"search.online" = "онлайн функции сеть приватность конфиденциальность genius lrclib тексты песен поиск загрузка";
+
+"releases.online.title" = "Новые релизы";
+
+"releases.online.detail" = "Находить новые альбомы и синглы ваших исполнителей. MusicBrainz получает имена исполнителей, Cover Art Archive загружает обложки.";

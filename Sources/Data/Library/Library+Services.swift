@@ -14,8 +14,8 @@ extension Library {
         await Metadata.lyrics(url)
     }
 
-    package func cachedOrRemoteLyrics(for track: Track) async throws -> DownloadedLyrics? {
-        try await downloadedLyrics(for: track)
+    package func cachedOrRemoteLyrics(for track: Track, allowRemote: Bool) async throws -> DownloadedLyrics? {
+        try await downloadedLyrics(for: track, allowRemote: allowRemote)
     }
 
     package func indexProgress() throws -> AudioProgress {

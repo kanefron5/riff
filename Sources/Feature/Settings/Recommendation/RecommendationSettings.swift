@@ -23,11 +23,6 @@ package struct RecommendationSettings: View {
         SettingRow(title: L("local.recommendations"), detail: explanation) {
             Toggle(L("local.recommendations"), isOn: $settings.recommendations).handCursor()
         }
-        SettingRow(title: L("new.release.search.depth"),
-                   detail: L("how.far.back.to.search")) {
-            FilterMenu(ReleaseSearchDepth.choices.map { ($0, ReleaseSearchDepth.title($0)) },
-                       selection: $settings.releaseSearchYears, symbol: "calendar")
-        }
         if store.recommendations { IndexSettings() }
         SettingRow(title: L("continuous.music"),
                    detail: store.recommendations ? L("find.similar.tracks.when.the") : L("enable.local.recommendations.first"),

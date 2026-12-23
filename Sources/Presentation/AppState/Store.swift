@@ -69,6 +69,9 @@ package final class Store {
     }
     package private(set) var libraryLaunchState: LibraryLaunchState = .loading
     @ObservationIgnored private var started = false
+    package var releaseDiscoveryEnabled = UserDefaults.standard.bool(forKey: "online.releaseDiscovery") {
+        didSet { UserDefaults.standard.set(releaseDiscoveryEnabled, forKey: "online.releaseDiscovery") }
+    }
     package var releaseSearchYears = ReleaseSearchDepth.validated(
         UserDefaults.standard.integer(forKey: "releases.searchYears")
     ) {
@@ -129,8 +132,20 @@ package final class Store {
     package var onlineLyricSearch = UserDefaults.standard.bool(forKey: "developer.onlineLyricSearch") {
         didSet { UserDefaults.standard.set(onlineLyricSearch, forKey: "developer.onlineLyricSearch") }
     }
+    package var onlineLyricsEnabled = UserDefaults.standard.bool(forKey: "online.lyricsEnabled") {
+        didSet {
+            UserDefaults.standard.set(onlineLyricsEnabled, forKey: "online.lyricsEnabled")
+            guard oldValue != onlineLyricsEnabled else { return }
+            lyricsTask?.cancel()
+            lyricsTask = nil
+            syncPlayerLyrics(player.current)
+        }
+    }
     package func localLyricIDs(_ query: String) async throws -> [String] { try await library.searchLyrics(query) }
-    package func remoteLyricHits(_ query: String) async throws -> [LyricSearchHit] { try await library.onlineLyricSearch(query) }
+    package func remoteLyricHits(_ query: String) async throws -> [LyricSearchHit] {
+        guard onlineLyricSearch, !isDemo else { throw CancellationError() }
+        return try await library.onlineLyricSearch(query)
+    }
     package var showGainIndicator = UserDefaults.standard.bool(forKey: "developer.showGain") {
         didSet { UserDefaults.standard.set(showGainIndicator, forKey: "developer.showGain") }
     }

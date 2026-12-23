@@ -1,4 +1,5 @@
 import AppState
+import Foundation
 import SwiftUI
 
 package struct ReleaseFeedUpdates: ViewModifier {
@@ -6,21 +7,22 @@ package struct ReleaseFeedUpdates: ViewModifier {
 
     package init(store: Store) { self.store = store }
 
+    private struct Options: Equatable {
+        let loaded: Bool
+        let demo: Bool
+        let enabled: Bool
+        let years: Int
+        let revision: UUID
+    }
+
     package func body(content: Content) -> some View {
-        content
-            .onChange(of: store.libraryLaunchState == .loaded, initial: true) { _, loaded in
-                if loaded {
-                    if store.isDemo { ReleaseFeed.demo.seedDemo(directory: store.directory) }
-                    else { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
-                }
-            }
-            .onChange(of: store.releaseSearchYears) { _, _ in
-                if !store.isDemo && store.libraryLaunchState == .loaded {
-                    ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears)
-                }
-            }
-            .onChange(of: store.catalog.revision) { _, _ in
-                if !store.isDemo && store.libraryLaunchState == .loaded { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
-            }
+        let options = Options(loaded: store.libraryLaunchState == .loaded, demo: store.isDemo,
+                              enabled: store.releaseDiscoveryEnabled, years: store.releaseSearchYears,
+                              revision: store.catalog.revision)
+        content.onChange(of: options, initial: true) { _, value in
+            ReleaseFeed.shared.configure(catalog: store.catalog, years: value.years, loaded: value.loaded,
+                                         enabled: value.enabled, demo: value.demo)
+            if value.loaded && value.demo { ReleaseFeed.demo.seedDemo(directory: store.directory) }
+        }
     }
 }
