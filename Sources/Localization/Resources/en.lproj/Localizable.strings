@@ -416,3 +416,6 @@
 "lyrics.online.search.detail" = "Send lyrics queries to Genius after typing pauses.";
 
 "lyrics.search.match" = "Lyrics match";
+
+"developer.demo" = "Demo mode";
+"developer.demo.detail" = "Separate library with generated artwork and silent playback.";

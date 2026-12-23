@@ -63,6 +63,7 @@ extension Store {
     }
 
     package func pickFolder() {
+        guard !isDemo else { return }
         let picker = NSOpenPanel()
         picker.canChooseFiles = false
         picker.canChooseDirectories = true
@@ -86,6 +87,7 @@ extension Store {
     }
 
     package func addFolders(_ urls: [URL], automatic: Bool) {
+        guard !isDemo else { return }
         go(.settings)
         Task {
             for url in urls {
@@ -103,6 +105,7 @@ extension Store {
         for s in sources where s.automatic && s.online { scan(s.id) }
     }
     package func scan(_ id: String) {
+        guard !isDemo else { return }
         guard scans[id] == nil else { return }
         scans[id] = 0
         report[id] = nil

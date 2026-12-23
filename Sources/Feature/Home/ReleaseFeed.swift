@@ -7,6 +7,22 @@ import RiffNetwork
 @Observable @MainActor
 final class ReleaseFeed {
     static let shared = ReleaseFeed()
+    static let demo = ReleaseFeed()
+
+    func seedDemo(directory: URL) {
+        let entries = [("Adele", "New Horizons"), ("Daft Punk", "Neon Signals"),
+                       ("The Weeknd", "Midnight Drive"), ("Queen", "Golden Hour"),
+                       ("Taylor Swift", "Daylight Stories"), ("Radiohead", "Open Skies")]
+        let date = DateFormatter()
+        date.locale = Locale(identifier: "en_US_POSIX")
+        date.dateFormat = "yyyy-MM-dd"
+        releases = entries.enumerated().map { index, entry in
+            NewRelease(id: "demo-release-\(index)", artist: entry.0, title: entry.1,
+                       date: date.string(from: Date().addingTimeInterval(Double(-index * 86400))), type: "Album",
+                       localArtwork: directory.appendingPathComponent("Artwork/demo-\(index + 5).png"))
+        }
+        visible = releases
+    }
     private(set) var releases: [NewRelease] = []
     private(set) var visible: [NewRelease] = []
     private(set) var loading = false

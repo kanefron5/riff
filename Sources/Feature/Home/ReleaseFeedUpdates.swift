@@ -9,15 +9,18 @@ package struct ReleaseFeedUpdates: ViewModifier {
     package func body(content: Content) -> some View {
         content
             .onChange(of: store.libraryLaunchState == .loaded, initial: true) { _, loaded in
-                if loaded { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
+                if loaded {
+                    if store.isDemo { ReleaseFeed.demo.seedDemo(directory: store.directory) }
+                    else { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
+                }
             }
             .onChange(of: store.releaseSearchYears) { _, _ in
-                if store.libraryLaunchState == .loaded {
+                if !store.isDemo && store.libraryLaunchState == .loaded {
                     ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears)
                 }
             }
             .onChange(of: store.catalog.revision) { _, _ in
-                if store.libraryLaunchState == .loaded { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
+                if !store.isDemo && store.libraryLaunchState == .loaded { ReleaseFeed.shared.start(catalog: store.catalog, years: store.releaseSearchYears) }
             }
     }
 }

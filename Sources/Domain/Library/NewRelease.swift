@@ -6,20 +6,22 @@ package struct NewRelease: Codable, Identifiable, Hashable, Sendable {
     package let title: String
     package let date: String
     package let type: String
+    package let localArtwork: URL?
 
-    package init(id: String, artist: String, title: String, date: String, type: String) {
+    package init(id: String, artist: String, title: String, date: String, type: String, localArtwork: URL? = nil) {
         self.id = id
         self.artist = artist
         self.title = title
         self.date = date
         self.type = type
+        self.localArtwork = localArtwork
     }
 
     package var kind: ReleaseKind? { ReleaseKind(rawValue: type) }
 
-    package var artworkURL: URL? { URL(string: "https://coverartarchive.org/release-group/\(id)/front-250") }
+    package var artworkURL: URL? { localArtwork ?? URL(string: "https://coverartarchive.org/release-group/\(id)/front-250") }
 
-    package var url: URL? { URL(string: "https://musicbrainz.org/release-group/\(id)") }
+    package var url: URL? { localArtwork == nil ? URL(string: "https://musicbrainz.org/release-group/\(id)") : nil }
 
     package static func normalized(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)

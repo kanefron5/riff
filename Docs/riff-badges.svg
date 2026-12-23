@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="22" viewBox="0 0 300 22" role="img" aria-label="macOS 27, Apple Silicon, Offline-first">
+  <g font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" font-weight="600" text-anchor="middle" fill="#fff">
+    <rect x="0" y="1" width="79" height="20" rx="4" fill="#46525e"/>
+    <text x="39.5" y="15">macOS 27</text>
+    <rect x="85" y="1" width="106" height="20" rx="4" fill="#405a86"/>
+    <text x="138" y="15">Apple Silicon</text>
+    <rect x="197" y="1" width="103" height="20" rx="4" fill="#18733d"/>
+    <text x="248.5" y="15">Offline-first</text>
+  </g>
+</svg>

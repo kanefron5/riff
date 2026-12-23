@@ -8,7 +8,7 @@ import SwiftUI
 struct HomeNewReleases: View {
     @Environment(Store.self) private var store
     @Environment(HomeScroll.self) private var home: HomeScroll?
-    private var feed: ReleaseFeed { .shared }
+    private var feed: ReleaseFeed { store.isDemo ? .demo : .shared }
     @State private var displayed: [NewRelease] = []
     @State private var hovering = false
     let width: CGFloat

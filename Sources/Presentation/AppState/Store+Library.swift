@@ -163,6 +163,7 @@ extension Store {
         }
     }
     package func remove(_ source: Source) {
+        guard !isDemo else { return }
         edit { db in
             try await db.removeSource(source.id)
             try await self.loadCatalog(index: true)

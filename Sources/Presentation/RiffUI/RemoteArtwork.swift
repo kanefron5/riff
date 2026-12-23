@@ -36,6 +36,11 @@ private actor RemoteArtworkLoader {
         let session = session
         let task = Task.detached(priority: .utility) { () -> (ArtworkBitmap?, Bool) in
             do {
+                if url.isFileURL {
+                    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return (nil, false) }
+                    return (ArtworkBitmap(image: image), false)
+                }
                 let (data, response) = try await session.data(from: url)
                 let status = (response as? HTTPURLResponse)?.statusCode
                 if status == 404 { return (nil, true) }

@@ -49,27 +49,59 @@ final class RiffDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-@main
-struct RiffApp: App {
-    @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
-    @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
-    let store: Store?
-    let failure: String
+@MainActor
+final class StoreHost: ObservableObject {
+    @Published var store: Store?
+    @Published var failure = ""
+    private var switching = false
+    private var directory: URL?
+    private var integrate = true
+
     init() {
         do {
             var directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                          appropriateFor: nil, create: true).appendingPathComponent("Riff")
-            var integrate = true
             #if DEBUG
             if let path = ProcessInfo.processInfo.environment["RIFF_TEST_DATA"] {
                 directory = URL(fileURLWithPath: path, isDirectory: true)
                 integrate = false
             }
             #endif
-            store = try Store(library: Library(directory: directory), systemIntegration: integrate)
-            failure = ""
-        } catch { store = nil; failure = error.localizedDescription }
+            self.directory = directory
+            install(try Store(library: Library(directory: directory), systemIntegration: integrate))
+        } catch { failure = error.localizedDescription }
     }
+
+    private func install(_ next: Store) {
+        next.requestDemoMode = { [weak self] enabled in self?.switchDemo(enabled) }
+        store = next
+    }
+
+    private func switchDemo(_ enabled: Bool) {
+        guard !switching, let old = store, old.isDemo != enabled, let directory else { return }
+        switching = true
+        Task {
+            defer { switching = false }
+            do {
+                let location = enabled ? directory.appendingPathComponent("Demo", isDirectory: true) : directory
+                let library = try Library(directory: location)
+                if enabled { try await library.prepareDemo() }
+                await old.shutdown()
+                let next = Store(library: library, systemIntegration: integrate, demo: enabled)
+                next.go(.settings)
+                await next.start()
+                install(next)
+            } catch { old.alert = error.localizedDescription }
+        }
+    }
+}
+
+@main
+struct RiffApp: App {
+    @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
+    @StateObject private var host = StoreHost()
+    @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
+    var store: Store? { host.store }
 
     var body: some Scene {
         Window("Riff", id: "main") {
@@ -88,13 +120,14 @@ struct RiffApp: App {
                     .frame(minWidth: 910, minHeight: 610)
                     .ignoresSafeArea(.container, edges: .top)
                     .background(WindowReader { delegate.mainWindow = $0 })
-                    .task {
+                    .id(ObjectIdentifier(store))
+                    .task(id: ObjectIdentifier(store)) {
                         delegate.store = store
                         await store.start()
                     }
             } else {
                 ContentUnavailableView(L("could.not.open.library"), systemImage: "externaldrive.badge.exclamationmark",
-                                       description: Text(failure)).frame(width: 520, height: 300)
+                                       description: Text(host.failure)).frame(width: 520, height: 300)
             }
         }
         .windowStyle(.hiddenTitleBar)

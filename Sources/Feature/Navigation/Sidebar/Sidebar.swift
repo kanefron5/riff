@@ -66,7 +66,9 @@ package struct Sidebar: View {
             }
             if store.libraryLaunchState != .loaded {
                 if !compact && store.libraryLaunchState == .loading {
-                    RiffProgressLabel(L("loading.library")).padding(20)
+                    RiffProgressLabel(L("loading.library"))
+                        .padding(20)
+                        .frame(maxHeight: .infinity)
                 }
                 Spacer()
             } else if pages.isEmpty || (!compact && catalog.tracks.isEmpty && query.isEmpty) {

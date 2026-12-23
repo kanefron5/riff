@@ -8,7 +8,7 @@ package struct ReleaseNewsView: View {
     package init() {}
     @Environment(Store.self) private var store
     @Environment(\.openURL) private var openURL
-    private var feed: ReleaseFeed { .shared }
+    private var feed: ReleaseFeed { store.isDemo ? .demo : .shared }
     @State private var grouping = Grouping.date
     @State private var period = ReleaseTimeWindow.all
     @State private var kinds = Set(ReleaseKind.allCases)

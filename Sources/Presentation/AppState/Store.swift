@@ -7,9 +7,11 @@ import RiffPlayback
 
 @Observable @MainActor
 package final class Store {
+    package let isDemo: Bool
+    package var requestDemoMode: ((Bool) -> Void)?
     package let player: Player
     package let directory: URL
-    package let account = NSUserName()
+    package var account: String { isDemo ? "Riff" : NSUserName() }
     let library: any LibraryRepository
     package let weightLog = WeightLog()
     package var catalog = Catalog()
@@ -105,7 +107,17 @@ package final class Store {
     }
 
     package func profileVectors(ids: Set<String>) async throws -> [String: [Float]] {
-        try await library.profileVectors(ids: ids)
+        if isDemo {
+            // Stable example vectors give the demo profile distinct sound groups.
+            let genres = Set(catalog.tracks.map(\.genre)).sorted()
+            return Dictionary(uniqueKeysWithValues: ids.compactMap { id in
+                guard let track = catalog.byID[id], let index = genres.firstIndex(of: track.genre) else { return nil }
+                var vector = Array(repeating: Float.zero, count: 1280)
+                vector[index] = 1
+                return (id, vector)
+            })
+        }
+        return try await library.profileVectors(ids: ids)
     }
 
     package var streamingGain = UserDefaults.standard.bool(forKey: "developer.streamingGain") {
@@ -149,11 +161,12 @@ package final class Store {
     let writes = LibraryState()
     @ObservationIgnored private var toastTask: Task<Void,Never>?
 
-    package init(library: any LibraryRepository, systemIntegration: Bool = true) {
+    package init(library: any LibraryRepository, systemIntegration: Bool = true, demo: Bool = false) {
+        isDemo = demo
         self.library = library
         directory = library.directory
         ranker = library.makeRanker()
-        player = Player(systemIntegration: systemIntegration)
+        player = Player(systemIntegration: systemIntegration, defaults: demo ? (UserDefaults(suiteName: "Riff.Demo") ?? .standard) : .standard)
         player.streamingGain = streamingGain
         player.currentTracks.sink { [weak self] track in
             self?.currentID = track?.id
@@ -228,6 +241,9 @@ extension Store {
     }
 
     func radioSelection(_ seed: Track, recent: [Track]) async -> [Track] {
+        if isDemo {
+            return Array(catalog.tracks.filter { $0.id != seed.id && $0.genre == seed.genre }.prefix(24))
+        }
         do {
             var state = try await library.radioSeedState(seed.id)
             try Task.checkCancellation()
@@ -270,6 +286,10 @@ extension Store {
     }
 
     package func refreshAudio(priorityID: String? = nil) {
+        if isDemo {
+            configurePlayer()
+            return
+        }
         if paused { radioWait?.signal.continuation.finish() }
         configurePlayer()
         let previous = audioTask
@@ -307,6 +327,10 @@ extension Store {
 
     private func recommendationsFor(_ mode: Mix, recent: [Track], limit: Int) async -> [Track] {
         guard recommendations, !resetting else { return [] }
+        if isDemo {
+            let excluded = Set(recent.map(\.id))
+            return Array(catalog.tracks.filter { !excluded.contains($0.id) }.prefix(limit))
+        }
         do {
             let result = try await ranker.ranked(mode, limit: limit,
                 catalog: catalog, sources: sources, history: listens, recent: recent, discover: player.discoveryDue)

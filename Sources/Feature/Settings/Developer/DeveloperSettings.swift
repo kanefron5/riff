@@ -14,6 +14,9 @@ package struct DeveloperSettings: View {
     package var body: some View {
         @Bindable var settings = store
         @Bindable var log = store.weightLog
+        SettingRow(title: L("developer.demo"), detail: L("developer.demo.detail")) {
+            Toggle(L("developer.demo"), isOn: Binding(get: { store.isDemo }, set: { store.requestDemoMode?($0) })).handCursor()
+        }
         SettingRow(title: L("lyrics.online.search"), detail: L("lyrics.online.search.detail")) {
             Toggle(L("lyrics.online.search"), isOn: $settings.onlineLyricSearch).handCursor()
         }
