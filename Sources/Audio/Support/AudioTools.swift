@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 
 package enum AudioTools {
@@ -36,9 +37,9 @@ package enum AudioDecodingError: LocalizedError {
 
     package var errorDescription: String? {
         switch self {
-        case .missing: return "Файл недоступен. Проверьте подключение диска."
-        case .noDecoder: return "Для этого формата нужен FFmpeg."
-        case .unreadable: return "Не удалось декодировать аудио. Проверьте файл и свободное место."
+        case .missing: return L("file.unavailable.check.the.drive")
+        case .noDecoder: return L("ffmpeg.is.required.for.this")
+        case .unreadable: return L("could.not.decode.audio.check")
         }
     }
 }

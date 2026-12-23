@@ -1,32 +1,49 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
 enum SettingsSection: String, CaseIterable {
-    case library = "Медиатека"
-    case playback = "Воспроизведение"
-    case recommendations = "Рекомендации"
-    case developer = "Для разработчиков"
-    case storage = "Хранилище"
-    case about = "О приложении"
+    var title: String {
+        switch self {
+        case .language: return L("settings.language.title")
+        case .library: return L("settings.library.title")
+        case .playback: return L("settings.playback.title")
+        case .recommendations: return L("settings.recommendations.title")
+        case .developer: return L("settings.developer.title")
+        case .storage: return L("settings.storage.title")
+        case .about: return L("settings.about.title")
+        }
+    }
+
+    case language
+    case library
+    case playback
+    case recommendations
+    case developer
+    case storage
+    case about
+
 
     func matches(_ query: String, sources: [Source]) -> Bool {
         let terms: String
         switch self {
+        case .language:
+            terms = localized("search.language", language: .ru) + " " + localized("search.language", language: .en)
         case .about:
-            terms = "Riff версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип FFmpeg ffprobe Discogs-EffNet модель"
+            terms = localized("search.about", language: .ru) + " " + localized("search.about", language: .en)
         case .developer:
-            terms = "debug отладка индикатор выравнивания громкости дБ gain история изменения весов в рекомендациях журнал"
+            terms = localized("search.developer", language: .ru) + " " + localized("search.developer", language: .en)
         case .storage:
-            terms = "служебные файлы место на диске размер база медиатеки рекомендации кэш кеш обложек тексты песен LRCLIB папка Finder"
+            terms = localized("search.storage", language: .ru) + " " + localized("search.storage", language: .en)
         case .library:
-            terms = "исполнители исполнителей альбомов группировка теги album artist приглашённые фиты папки с музыкой добавить диск обновить сканирование автообновление все треки " +
+            terms = localized("search.library", language: .ru) + " " + localized("search.library", language: .en) +
                 sources.map { $0.name + " " + $0.path }.joined(separator: " ")
         case .playback:
-            terms = "выравнивание громкости нормализация анализ LUFS плавный переход между треками затухание затухания наложение наложения кроссфейд crossfade"
+            terms = localized("search.playback", language: .ru) + " " + localized("search.playback", language: .en)
         case .recommendations:
-            terms = "локальные рекомендации моя волна радио музыка без остановки автопродолжение очередь воспроизведение анализ музыки индекс индексация перестроить сбросить пауза продолжить Discogs-EffNet"
+            terms = localized("search.recommendations", language: .ru) + " " + localized("search.recommendations", language: .en)
         }
-        let text = rawValue + " " + terms
+        let text = title + " " + terms
         return query.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains(String($0)) }
     }
 }

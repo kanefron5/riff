@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -14,8 +15,15 @@ package struct ReleaseNewsView: View {
     @State private var sections: [SectionData] = []
 
     private enum Grouping: String, CaseIterable, Sendable {
-        case date = "По дате"
-        case artist = "По исполнителю"
+    var title: String {
+        switch self {
+        case .date: return L("by.date")
+        case .artist: return L("by.artist")
+        }
+    }
+
+        case date
+        case artist
     }
 
     private struct SectionData: Identifiable, Sendable {
@@ -73,13 +81,13 @@ package struct ReleaseNewsView: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
-                            Text("Новые релизы").font(.riffHeading)
+                            Text(L("releases.title")).font(.riffHeading)
                             Spacer()
-                            FilterMenu(ReleaseTimeWindow.allCases.map { ($0, $0.rawValue) },
+                            FilterMenu(ReleaseTimeWindow.allCases.map { ($0,  $0.title) },
                                        selection: $period, symbol: "calendar")
                         }
                         HStack(spacing: 12) {
-                            SegmentedControl(Grouping.allCases.map { ($0, $0.rawValue) }, selection: $grouping)
+                            SegmentedControl(Grouping.allCases.map { ($0,  $0.title) }, selection: $grouping)
                             Spacer()
                             ForEach(ReleaseKind.allCases, id: \.self) { kind in
                                 Chip(title: kind.title, active: kinds.contains(kind)) {
@@ -98,21 +106,21 @@ package struct ReleaseNewsView: View {
                             Text(feed.loading ? feed.progressTitle : feed.failureTitle)
                                 .foregroundStyle(Color.muted)
                             if !feed.loading, feed.remaining > 0 {
-                                Button("Повторить") { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
+                                Button(L("retry")) { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
                             }
                         }
                     }
                     if sections.isEmpty && !feed.loading && feed.remaining == 0 {
                         if kinds.count < ReleaseKind.allCases.count || period != .all {
                             HStack {
-                                Text("По выбранным фильтрам релизов нет").foregroundStyle(Color.muted)
-                                Button("Сбросить фильтры") {
+                                Text(L("no.releases.match.the.selected")).foregroundStyle(Color.muted)
+                                Button(L("reset.filters")) {
                                     kinds = Set(ReleaseKind.allCases)
                                     period = .all
                                 }.buttonStyle(HoverButton()).handCursor()
                             }
                         } else {
-                            Text("Новых релизов пока нет").foregroundStyle(Color.muted)
+                            Text(L("no.new.releases.yet")).foregroundStyle(Color.muted)
                         }
                     }
                     ForEach(sections) { section in
@@ -153,13 +161,13 @@ package struct ReleaseNewsView: View {
                 RemoteArtwork(url: release.artworkURL, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(release.title).font(.riffLead).fontWeight(.semibold)
-                    Text("\(release.artist) · \(release.type == "Single" ? "Сингл" : "Альбом") · \(release.date)")
+                    Text("\(release.artist) · \(release.type == "Single" ? L("single") : L("catalog.album.title")) · \(release.date)")
                         .font(.riffCaption).foregroundStyle(Color.muted)
                 }
                 Spacer()
                 Image(systemName: "arrow.up.right.square")
                     .foregroundStyle(Color.muted)
-                    .help("Открыть в MusicBrainz")
+                    .help(L("open.in.musicbrainz"))
             }
             .padding(.leading, 8)
             .padding(.trailing, 16)

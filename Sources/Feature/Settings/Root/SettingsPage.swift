@@ -1,3 +1,6 @@
+import SettingsUI
+import RiffLocalization
+import RiffLocalization
 import AppState
 import CrossfadeSettingsFeature
 import DeveloperSettingsFeature
@@ -21,26 +24,27 @@ package struct SettingsPage: View {
             NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("Настройки").font(.system(size: 32, weight: .bold))
+                        Text(L("settings.title")).font(.system(size: 32, weight: .bold))
                         Spacer()
-                        Glyph(entry.settingsSearching ? "xmark" : "magnifyingglass", entry.settingsSearching ? "Закрыть поиск" : "Поиск по настройкам") {
+                        Glyph(entry.settingsSearching ? "xmark" : "magnifyingglass", entry.settingsSearching ? L("close.search") : L("search.settings")) {
                             entry.settingsSearching.toggle()
                             if !entry.settingsSearching { entry.settingsQuery = "" }
                         }
                     }
                     if entry.settingsSearching {
-                        SearchField("Поиск по настройкам", text: Bindable(entry).settingsQuery)
+                        SearchField(L("search.settings"), text: Bindable(entry).settingsQuery)
                             .focused($focused).onAppear { focused = true }
                             .onExitCommand { entry.settingsQuery = ""; entry.settingsSearching = false }.padding(.top, 16)
                     }
                     if sections.isEmpty {
-                        Text("Настройки не найдены").foregroundStyle(Color.muted).padding(.top, 32)
+                        Text(L("settings.search.empty")).foregroundStyle(Color.muted).padding(.top, 32)
                     }
                     ForEach(sections, id: \.self) { section in
                         if section != sections.first { Divider() }
                         VStack(alignment: .leading, spacing: 18) {
-                            Text(section.rawValue).font(.system(size: 16, weight: .bold))
+                            Text(section.title).font(.system(size: 16, weight: .bold))
                             switch section {
+                            case .language: LanguageSettings()
                             case .developer: DeveloperSettings()
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)
@@ -58,5 +62,17 @@ package struct SettingsPage: View {
             }
         }
         .background(Color.paneRI).toggleStyle(.switch).tint(Color.greenRI)
+    }
+}
+
+
+private struct LanguageSettings: View {
+    @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
+
+    var body: some View {
+        SettingRow(title: L("settings.language.title"), detail: L("settings.language.description")) {
+            FilterMenu(RiffLanguage.allCases.map { ($0.rawValue, $0.title) },
+                       selection: $language, symbol: "globe")
+        }
     }
 }

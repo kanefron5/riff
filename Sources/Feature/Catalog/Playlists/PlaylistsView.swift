@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import CatalogFeature
 import RiffDomain
@@ -10,7 +11,7 @@ package struct PlaylistsView: View {
 
     package var body: some View {
         CatalogPage(.playlists) {
-            Glyph("plus", "Новый плейлист", background: .raised) { store.dialog = .newPlaylist([]) }
+            Glyph("plus", L("playlist.new.title"), background: .raised) { store.dialog = .newPlaylist([]) }
         }
     }
 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -107,13 +108,13 @@ extension Store {
             }, progress: { _ in
                 guard levels else { return }
                 if remainingLevels == 0 {
-                    var text = "Проанализировано: \(player.gains.count) из \(total)"
-                    if unavailable > 0 { text += " · Недоступно: \(unavailable)" }
-                    if failed > 0 { text += " · Ошибок: \(failed)" }
+                    var text = L("analyzed.of", [String(describing: player.gains.count), String(describing: total)])
+                    if unavailable > 0 { text += L("analysis.unavailable.suffix", [String(describing: unavailable)]) }
+                    if failed > 0 { text += L("analysis.errors.suffix", [String(describing: failed)]) }
                     loudnessStatus = text
                 } else {
-                    let estimate = eta.estimate().map { "Осталось " + $0 } ?? "Оцениваем время"
-                    loudnessStatus = "Анализ громкости: \(player.gains.count) из \(total) · Одновременно: \(activeLevels) · \(estimate)"
+                    let estimate = eta.estimate().map { L("remaining") + $0 } ?? L("estimating.time")
+                    loudnessStatus = L("loudness.analysis.progress", [String(describing: player.gains.count), String(describing: total), String(describing: activeLevels), String(describing: estimate)])
                 }
             })
         } catch {

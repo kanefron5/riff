@@ -13,7 +13,7 @@
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>CFBundleDevelopmentRegion</key><string>ru</string>
-<key>CFBundleLocalizations</key><array><string>ru</string></array>
+<key>CFBundleLocalizations</key><array><string>ru</string><string>en</string></array>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSRemovableVolumesUsageDescription</key><string>Riff читает музыку и обложки из выбранных папок на внешних дисках.</string>

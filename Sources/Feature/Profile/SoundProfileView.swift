@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -15,7 +16,7 @@ struct SoundProfileView: View {
                                      indexed: store.progress.running ? -1 : store.progress.indexed,
                                      catalog: store.catalog.revision)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Твоё звучание").font(.title2.bold())
+            Text(L("your.sound")).font(.title2.bold())
             if let cards, !cards.isEmpty {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 265), spacing: 12)], spacing: 12) {
                     ForEach(Array(cards.enumerated()), id: \.offset) { index, group in
@@ -23,9 +24,9 @@ struct SoundProfileView: View {
                     }
                 }
             } else if failed {
-                Text("Не удалось собрать подборки.")
+                Text(L("could.not.build.selections"))
             } else if cards != nil {
-                Text("Подборки пока не готовы.")
+                Text(L("selections.are.not.ready.yet"))
             } else {
                 ProgressView().controlSize(.small)
             }

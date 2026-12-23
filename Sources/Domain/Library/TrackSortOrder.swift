@@ -1,12 +1,24 @@
+import RiffLocalization
 import Foundation
 
 package enum TrackSortOrder: String, CaseIterable {
-    case original = "По умолчанию"
-    case title = "По названию"
-    case artist = "По исполнителю"
-    case album = "По альбому"
-    case duration = "По длительности"
-    case added = "По дате добавления"
+    package var title: String {
+        switch self {
+        case .original: return L("default")
+        case .title: return L("by.title")
+        case .artist: return L("by.artist")
+        case .album: return L("by.album")
+        case .duration: return L("by.duration")
+        case .added: return L("by.date.added")
+        }
+    }
+
+    case original
+    case title
+    case artist
+    case album
+    case duration
+    case added
     package func sort(_ input: [Track]) -> [Track] {
         switch self {
         case .original: return input

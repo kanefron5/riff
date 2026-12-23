@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -34,7 +35,7 @@ extension Store {
     package func clearLyricsCache() async {
         do {
             try await library.clearLyricsCache()
-            message("Кеш текстов очищен")
+            message(L("lyrics.cache.cleared"))
         } catch {
             alert = error.localizedDescription
         }

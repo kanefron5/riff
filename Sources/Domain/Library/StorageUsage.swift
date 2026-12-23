@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 
 package struct StorageUsage: Sendable {
@@ -8,6 +9,6 @@ package struct StorageUsage: Sendable {
     package var total: Int64 { database + artwork }
 
     package static func formatted(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file, spellsOutZero: false).locale(Locale(identifier: "ru_RU")))
+        bytes.formatted(.byteCount(style: .file, spellsOutZero: false).locale(RiffLanguage.selected.locale))
     }
 }

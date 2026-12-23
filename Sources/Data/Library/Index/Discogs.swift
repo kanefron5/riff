@@ -1,3 +1,4 @@
+import RiffLocalization
 import Accelerate
 import AudioSupport
 import CoreML
@@ -26,7 +27,7 @@ actor Discogs {
         } else {
             guard Bundle.main.bundleURL.pathExtension != "app",
                   let source = Bundle.module.url(forResource: "Discogs", withExtension: "mlpackage", subdirectory: "AudioModel") else {
-                throw LibraryError("Модель Discogs-EffNet отсутствует в приложении.")
+                throw LibraryError(L("discogs.effnet.model.is.missing"))
             }
             url = try MLModel.compileModel(at: source)
         }
@@ -37,7 +38,7 @@ actor Discogs {
         configuration.computeUnits = .all
         model = try MLModel(contentsOf: url, configuration: configuration)
         guard let setup = vDSP_create_fftsetup(9, FFTRadix(kFFTRadix2)) else {
-            throw LibraryError("Не удалось подготовить FFT.")
+            throw LibraryError(L("could.not.prepare.fft"))
         }
         fft = FFTStorage(setup)
     }
@@ -85,7 +86,7 @@ actor Discogs {
         }
         let features = try MLDictionaryFeatureProvider(dictionary: ["mel":input])
         guard let result = try model.prediction(from: features).featureValue(for: "embedding")?.multiArrayValue,
-              result.count == 1280 else { throw LibraryError("Неверный выход Discogs-EffNet.") }
+              result.count == 1280 else { throw LibraryError(L("invalid.discogs.effnet.output")) }
         return (0..<1280).map { result[$0].floatValue }
     }
 

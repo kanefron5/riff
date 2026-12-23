@@ -1,3 +1,4 @@
+import RiffLocalization
 import Accelerate
 import Foundation
 
@@ -8,9 +9,9 @@ package enum Mix: Equatable, Codable {
 
     package var title: String {
         switch self {
-        case .wave, .waveDiscovery: return "Моя волна"
-        case .radio: return "Радио по треку"
-        case .continuation: return "Музыка без остановки"
+        case .wave, .waveDiscovery: return L("wave.title")
+        case .radio: return L("track.radio")
+        case .continuation: return L("continuous.music")
         }
     }
 }
@@ -51,12 +52,12 @@ package enum Taste {
         var weights = [String:Float](), agePenalty = [String:Float]()
         for track in catalog.tracks where track.liked != nil {
             weights[track.id] = 4
-            report?(.like(track.id), 4, track.liked, "Добавлено в избранное")
+            report?(.like(track.id), 4, track.liked, L("added.to.favorites"))
         }
         for list in catalog.playlists {
             for id in list.trackIDs {
                 weights[id, default: 0] += 1
-                report?(.playlist(list.id, id), 1, nil, "Плейлист «\(list.name)»")
+                report?(.playlist(list.id, id), 1, nil, L("playlist.titleWithName", [String(describing: list.name)]))
             }
         }
         for event in history.prefix(5000) {
@@ -68,10 +69,10 @@ package enum Taste {
             let value = signal * exp(-age/90)
             weights[id, default: 0] += value
             if let report {
-                var reason = event.skipped ? "Пропуск" : skip ? "Короткое прослушивание" :
-                    event.repeated ? "Повтор" : "Прослушивание"
-                if event.manual && !skip { reason += " вручную" }
-                reason += " · \(Int(event.seconds)) с · \(Int(fraction * 100))%"
+                var reason = event.skipped ? L("skip") : skip ? L("short.listen") :
+                    event.repeated ? L("player.repeat.title") : L("history.listen.event")
+                if event.manual && !skip { reason += L("manually") }
+                reason += L("s", [String(describing: Int(event.seconds)), String(describing: Int(fraction * 100))])
                 report(.listen(event.id, id), value, event.started, reason)
             }
             if agePenalty[id] == nil { agePenalty[id] = 0.22 * exp(-age/2) }

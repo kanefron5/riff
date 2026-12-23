@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppKit
 import AudioSupport
 import RiffUI
@@ -6,8 +7,8 @@ import SwiftUI
 
 struct AboutSettings: View {
     let version: String
-    @State private var ffmpegVersion = "Проверка…"
-    @State private var ffprobeVersion = "Проверка…"
+    @State private var ffmpegVersion = L("checking")
+    @State private var ffprobeVersion = L("checking")
 
     private static let releases = URL(string: "https://github.com/kanefron5/riff/releases")!
     private static let logo: NSImage? = {
@@ -16,8 +17,8 @@ struct AboutSettings: View {
     }()
 
     var body: some View {
-        SettingRow(title: "Версия", detail: version) {
-            Button("Проверить обновления") {
+        SettingRow(title: L("version"), detail: version) {
+            Button(L("check.for.updates")) {
                 NSWorkspace.shared.open(Self.releases)
             }
             .buttonStyle(SettingsButton())
@@ -43,7 +44,7 @@ struct AboutSettings: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Разработчик").foregroundStyle(Color.muted)
+                Text(L("about.developer.label")).foregroundStyle(Color.muted)
                 Text("Zabolotskikh Dev")
             }
         }
@@ -52,8 +53,8 @@ struct AboutSettings: View {
             let versions = await Task.detached {
                 (AudioTools.version(of: "ffmpeg"), AudioTools.version(of: "ffprobe"))
             }.value
-            ffmpegVersion = versions.0 ?? "Недоступна"
-            ffprobeVersion = versions.1 ?? "Недоступна"
+            ffmpegVersion = versions.0 ?? L("common.unavailable")
+            ffprobeVersion = versions.1 ?? L("common.unavailable")
         }
     }
 }

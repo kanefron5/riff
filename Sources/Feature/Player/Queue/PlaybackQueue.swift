@@ -1,3 +1,4 @@
+import RiffLocalization
 import MusicUI
 import RiffDomain
 import RiffPlayback
@@ -34,7 +35,7 @@ package struct PlaybackQueue: View {
                         Image(systemName: "waveform")
                         Text(mode.title).bold()
                         Spacer()
-                        Glyph("stop.circle", "Остановить подбор", size: 16) { player.stopForQueue() }
+                        Glyph("stop.circle", L("stop.selection"), size: 16) { player.stopForQueue() }
                     }.foregroundStyle(Color.greenRI).padding(8)
                 } else {
                     let i = row - offset
@@ -43,11 +44,11 @@ package struct PlaybackQueue: View {
                         Button { player.play(at: i) } label: {
                             HStack(spacing: 8) {
                                 Art(key: t.artwork, size: 39)
-                                TrackSummary(t.title, detail: t.artist, style: .queue, current: i == version.current)
+                                TrackSummary(t.title, detail: MetadataPlaceholder.display(t.artist), style: .queue, current: i == version.current)
                                 Spacer(minLength: 0)
                             }.contentShape(Rectangle())
                         }
-                        Glyph("xmark", "Убрать из очереди", size: 12, side: 22) { player.remove(at: i) }
+                        Glyph("xmark", L("remove.from.queue"), size: 12, side: 22) { player.remove(at: i) }
                     }.padding(RiffLayout.trackInset).background(i == version.current ? .white.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: RiffLayout.rowRadius))
                         .id(t.id).contextMenu { TrackActions(track: t) }
                 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -15,27 +16,27 @@ package struct StorageSettings: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text("Занято на диске")
+                Text(L("disk.usage"))
                 Text(model.usage.map { StorageUsage.formatted($0.total) } ??
-                     (model.loading ? "Подсчёт…" : "Размер недоступен")).foregroundStyle(Color.muted)
+                     (model.loading ? L("calculating") : L("size.unavailable"))).foregroundStyle(Color.muted)
                 Spacer()
-                Glyph("arrow.clockwise", "Обновить размер") { model.refresh() }.disabled(model.loading)
+                Glyph("arrow.clockwise", L("refresh.size")) { model.refresh() }.disabled(model.loading)
             }
             if let usage = model.usage {
-                SettingRow(title: "База медиатеки", detail: "Треки, плейлисты, история и индекс рекомендаций.") {
+                SettingRow(title: L("library.database"), detail: L("tracks.playlists.history.and.recommendation")) {
                     Text(StorageUsage.formatted(usage.database)).monospacedDigit()
                 }
                 HStack {
-                    Text("Кеш обложек")
+                    Text(L("artwork.cache"))
                     Spacer()
                     Text(StorageUsage.formatted(usage.artwork)).monospacedDigit()
                 }
             }
-            SettingRow(title: "Кеш текстов песен", detail: "Удалить тексты из LRCLIB и историю неудачных поисков.") {
-                Button(model.clearing ? "Очистка…" : "Очистить") { model.clearLyrics(in: store) }.buttonStyle(SettingsButton()).disabled(model.clearing)
+            SettingRow(title: L("lyrics.cache"), detail: L("delete.lrclib.lyrics.and.failed")) {
+                Button(model.clearing ? L("clearing") : L("clear")) { model.clearLyrics(in: store) }.buttonStyle(SettingsButton()).disabled(model.clearing)
             }
-            SettingRow(title: "Папка хранилища", detail: directory.path) {
-                Button("Открыть в Finder") { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
+            SettingRow(title: L("storage.folder"), detail: directory.path) {
+                Button(L("open.in.finder")) { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
             }
         }
         .font(.riffBody)

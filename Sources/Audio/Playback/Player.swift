@@ -1,3 +1,4 @@
+import RiffLocalization
 import AVFAudio
 import AudioSupport
 import Combine
@@ -536,7 +537,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             releaseFile()
             load(url, convert: true)
         } else {
-            fail("Проверьте аудиофайл и устройство вывода звука.")
+            fail(L("check.the.audio.file.and"))
         }
     }
 
@@ -544,7 +545,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         releaseFile()
         willResume = false
         remote?.publish(self)
-        onError("Не удалось воспроизвести «\(current?.title ?? "")». \(message)")
+        onError(L("could.not.play", [String(describing: current?.title ?? ""), String(describing: message)]))
     }
 
     func streamFinished(_ player: PlaybackFile) {

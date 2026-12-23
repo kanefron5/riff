@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -8,12 +9,12 @@ enum LibraryVolumes {
     private static let keys: Set<URLResourceKey> = [.volumeUUIDStringKey, .volumeURLKey, .isDirectoryKey]
 
     static func source(at url: URL, automatic: Bool) throws -> Source {
-        guard url.isFileURL else { throw LibraryError("Выберите локальную папку.") }
+        guard url.isFileURL else { throw LibraryError(L("choose.a.local.folder")) }
         let folder = url.standardizedFileURL.resolvingSymlinksInPath()
         let info = try folder.resourceValues(forKeys: keys)
         guard info.isDirectory == true, let root = info.volume,
               let relative = relativePath(of: folder, to: root), FileManager.default.isReadableFile(atPath: folder.path)
-        else { throw LibraryError("Папка недоступна для чтения.") }
+        else { throw LibraryError(L("folder.cannot.be.read")) }
         let identity: String
         if let uuid = info.volumeUUIDString, !uuid.isEmpty {
             identity = uuid

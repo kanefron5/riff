@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -14,7 +15,7 @@ package struct CatalogTabs: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach([Page.home, .tracks, .albums, .artists, .playlists]) { page in
-                    Chip(title: page == .home ? "Все" : page == .tracks ? "Треки" : page.name, active: page == store.page) { store.go(page) }
+                    Chip(title: page == .home ? L("all") : page == .tracks ? L("track.plural") : page.name, active: page == store.page) { store.go(page) }
                 }
             }
         }

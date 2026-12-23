@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 
 package enum ReleaseSearchDepth {
@@ -6,9 +7,9 @@ package enum ReleaseSearchDepth {
     package static func validated(_ years: Int) -> Int { choices.contains(years) ? years : standard }
     package static func title(_ years: Int) -> String {
         switch years {
-        case 1: return "1 год"
-        case 3: return "3 года"
-        default: return "\(years) лет"
+        case 1: return L("1.year")
+        case 3: return L("3.years")
+        default: return L("years", [String(describing: years)])
         }
     }
 }
@@ -19,16 +20,24 @@ package enum ReleaseKind: String, CaseIterable, Hashable, Sendable {
 
     package var title: String {
         switch self {
-        case .album: return "Альбомы"
-        case .single: return "Синглы"
+        case .album: return L("albums")
+        case .single: return L("singles")
         }
     }
 }
 
 package enum ReleaseTimeWindow: String, CaseIterable, Hashable, Sendable {
-    case all = "За весь период"
-    case year = "За год"
-    case month = "За месяц"
+    package var title: String {
+        switch self {
+        case .all: return L("releases.period.all")
+        case .year: return L("past.year")
+        case .month: return L("past.month")
+        }
+    }
+
+    case all
+    case year
+    case month
 
     package func start(now: Date, calendar: Calendar = .current) -> Date? {
         switch self {

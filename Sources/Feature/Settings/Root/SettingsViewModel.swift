@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import Observation
 import RiffDomain
@@ -17,7 +18,7 @@ import RiffDomain
             return version
         }
         #endif
-        return "Недоступна"
+        return L("common.unavailable")
     }()
 
     private(set) var searching = false

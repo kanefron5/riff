@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -17,7 +18,7 @@ package enum LyricsProvider {
             URLQueryItem(name: "artist_name", value: track.artist),
             URLQueryItem(name: "track_name", value: track.title)
         ]
-        if !track.album.isEmpty && track.album != "Неизвестный альбом" {
+        if !track.album.isEmpty && track.album != MetadataPlaceholder.album {
             items.append(URLQueryItem(name: "album_name", value: track.album))
         }
         if track.duration.isFinite && track.duration > 0 {

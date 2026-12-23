@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -18,7 +19,7 @@ struct HomeNewReleases: View {
         let visible = max(1, Int((width + 2 * inset) / 190))
         let step = max(110, (width + 2 * inset) / (CGFloat(visible) + 0.4))
         VStack(alignment: .leading, spacing: 0) {
-            HomeHeading("Новые релизы", page: .releaseNews)
+            HomeHeading(L("releases.title"), page: .releaseNews)
             if feed.loading || feed.remaining > 0 {
                 HStack(spacing: 8) {
                     if feed.loading {
@@ -28,7 +29,7 @@ struct HomeNewReleases: View {
                     Text(feed.loading ? feed.progressTitle : feed.failureTitle)
                         .font(.riffCaption).foregroundStyle(Color.muted)
                     if !feed.loading, feed.remaining > 0 {
-                        Button("Повторить") { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
+                        Button(L("retry")) { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
                     }
                 }.padding(.bottom, 8)
             }
@@ -43,7 +44,7 @@ struct HomeNewReleases: View {
                             ReleaseCollectionArtwork(size: step - 2 * inset)
                                 .shadow(color: .black.opacity(0.35), radius: 8)
                                 .padding(.bottom, 6)
-                            Text("Все релизы").font(.riffBold)
+                            Text(L("all.releases")).font(.riffBold)
                         }
                         .frame(width: step - 2 * inset, alignment: .leading)
                         .padding(inset)
@@ -55,7 +56,7 @@ struct HomeNewReleases: View {
                     if !inside { displayed = Array(feed.visible.prefix(10)) }
                 }
             } else if !feed.loading && feed.remaining == 0 {
-                Text("Новых релизов пока нет").font(.riffCaption).foregroundStyle(Color.muted)
+                Text(L("no.new.releases.yet")).font(.riffCaption).foregroundStyle(Color.muted)
             }
         }
         .onChange(of: feed.visible, initial: true) { _, items in

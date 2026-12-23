@@ -1,3 +1,5 @@
+import RiffLocalization
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -37,16 +39,16 @@ package struct HistoryView: View {
             if snapshot.count > 0 {
                 HStack(spacing: 10) {
                     if !store.recommendations {
-                        MetricCard("Прослушано", durationText(stats.totalSeconds))
+                        MetricCard(L("history.listened.title"), durationText(stats.totalSeconds))
                     }
-                    MetricCard("Запуски", snapshot.count.formatted())
-                    MetricCard("Повторы", stats.loops.formatted())
+                    MetricCard(L("history.plays.title"), snapshot.count.formatted())
+                    MetricCard(L("repeats"), stats.loops.formatted())
                     Button { store.go(.replays) } label: {
-                        Label("На повторе", systemImage: "repeat")
+                        Label(L("on.repeat"), systemImage: "repeat")
                     }.handCursor()
                 }
                 week(stats)
-                Text("Последние прослушивания").font(.system(size: 22, weight: .bold)).padding(.top, 5)
+                Text(L("recent.listens")).font(.system(size: 22, weight: .bold)).padding(.top, 5)
                 ReusableTable(version: snapshot.layoutID, count: snapshot.rows.count, height: 57,
                               embedded: true, heights: snapshot.heights,
                               rowUpdate: snapshot.changedRow.map { TableRowUpdate(index: $0, revision: revision.history) }) { index in
@@ -66,25 +68,25 @@ package struct HistoryView: View {
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 46, weight: .light)).foregroundStyle(Color.muted)
-                    Text("Пока нет прослушиваний").font(.system(size: 21, weight: .bold))
-                    Text("Здесь появятся треки, время прослушивания и повторы.")
+                    Text(L("no.listens.yet")).font(.system(size: 21, weight: .bold))
+                    Text(L("tracks.listening.time.and.repeats"))
                         .foregroundStyle(Color.muted).multilineTextAlignment(.center)
-                    Chip(title: "Все треки", active: true) { store.go(.tracks) }.padding(.top, 8)
+                    Chip(title: L("all.tracks"), active: true) { store.go(.tracks) }.padding(.top, 8)
                 }.padding(.top, 58).frame(maxWidth: .infinity)
             }
         }
-        .alert(removal?.ids.count == 1 ? "Удалить прослушивание?" : "Удалить сессию?",
+        .alert(removal?.ids.count == 1 ? L("history.deleteListen.confirm") : L("history.deleteSession.confirm"),
                isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
                presenting: removal) { selection in
-            Button("Удалить", role: .destructive) { store.deleteListens(selection.ids) }
-            Button("Отмена", role: .cancel) {}
+            Button(L("delete"), role: .destructive) { store.deleteListens(selection.ids) }
+            Button(L("cancel"), role: .cancel) {}
         } message: { selection in
-            Text("\(selection.label)\nИз истории и рекомендаций будут исключены выбранные записи (\(selection.ids.count)).")
+            Text(L("the.selected.entries.will.be", [String(describing: selection.label), String(describing: selection.ids.count)]))
         }
     }
 
     private func trash(_ ids: [String], label: String) -> some View {
-        Glyph("trash", ids.count == 1 ? "Удалить прослушивание" : "Удалить сессию", side: 30) {
+        Glyph("trash", ids.count == 1 ? L("history.deleteListen.action") : L("history.deleteSession.action"), side: 30) {
             removal = Removal(ids: Set(ids), label: label)
         }
     }
@@ -94,16 +96,16 @@ package struct HistoryView: View {
         let track = store.catalog.byID[event.trackID]
         return HStack {
             if let track {
-                eventRow(track, detail: date + (event.repeated ? " • Повтор" : ""),
+                eventRow(track, detail: date + (event.repeated ? L("history.repeat.suffix") : ""),
                          time: clockText(event.seconds)) { store.player.play([track], at: 0) }
             } else {
                 HStack {
-                    Text("Трек вне медиатеки • " + date)
+                    Text(L("track.outsideLibrary.prefix") + date)
                     Spacer()
                     Text(clockText(event.seconds))
                 }.foregroundStyle(Color.muted).padding(10)
             }
-            trash([event.id], label: (track?.title ?? "Трек вне медиатеки") + " • " + date)
+            trash([event.id], label: (track?.title ?? L("track.outsideLibrary")) + " • " + date)
         }
     }
 
@@ -113,8 +115,8 @@ package struct HistoryView: View {
         let days = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let values = days.map { stats.days[$0] ?? 0 }
         let peak = values.max() ?? 0
-        let locale = Locale(identifier: "ru_RU")
-        return ListeningChart("Последние 7 дней", detail: durationText(values.reduce(0, +)),
+        let locale = RiffLanguage.selected.locale
+        return ListeningChart(L("last.7.days"), detail: durationText(values.reduce(0, +)),
                               values: values, spacing: 8, label: { i in
             days[i].formatted(.dateTime.locale(locale).weekday(.wide).day().month(.wide)) + " · " + durationText(values[i])
         }) {
@@ -124,7 +126,7 @@ package struct HistoryView: View {
                     VStack(spacing: 5) {
                         Text(weekday.capitalized + " · " + days[i].formatted(.dateTime.day()))
                             .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color.profileLime : .primary)
-                        Text(values[i] > 0 ? durationText(values[i]) : "0 мин.")
+                        Text(values[i] > 0 ? durationText(values[i]) : L("0.min"))
                             .foregroundStyle(Color.muted).font(.callout)
                     }.lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
                 }

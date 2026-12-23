@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -13,7 +14,7 @@ extension Store {
     package func append(_ tracks: [Track], to list: Playlist) {
         editPlaylist(list.id) { db in
             let count = try await db.editPlaylist(list.id, .append(tracks.map(\.id)))
-            self.message("Добавлено в «\(list.name)» • " + trackCount(count))
+            self.message(L("playlist.added.withCount", [String(describing: list.name)]) + trackCount(count))
         }
     }
     package func rename(_ list: Playlist, to name: String) {
@@ -34,7 +35,7 @@ extension Store {
             }
             let command: PlaylistEdit = removing ? .remove(t.id) : .append([t.id])
             guard try await db.editPlaylist(list.id, command) > 0 else { return }
-            self.message(removing ? "Удалено из «\(list.name)»" : "Добавлено в «\(list.name)»")
+            self.message(removing ? L("removed.from", [String(describing: list.name)]) : L("playlist.added.message", [String(describing: list.name)]))
         }
     }
 }

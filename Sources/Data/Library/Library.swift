@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -54,7 +55,7 @@ package actor Library: LibraryRepository {
             let folder = URL(fileURLWithPath: source.path).pathComponents
             let existing = URL(fileURLWithPath: other.path).pathComponents
             if folder.starts(with: existing) || existing.starts(with: folder) {
-                throw LibraryError("Эта папка пересекается с добавленной папкой «\(other.name)».")
+                throw LibraryError(L("this.folder.overlaps.with.the", [String(describing: other.name)]))
             }
         }
         if let old = try sources(includeDisabled: true).first(where: {
@@ -94,7 +95,7 @@ package actor Library: LibraryRepository {
     }
 
     package func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> ScanResult {
-        guard jobs[id] == nil else { throw LibraryError("Папка уже сканируется.") }
+        guard jobs[id] == nil else { throw LibraryError(L("folder.is.already.being.scanned")) }
         guard let source = try sources().first(where: { $0.id == id }), source.online else {
             throw LibraryScanner.interrupted
         }
@@ -223,7 +224,7 @@ package actor Library: LibraryRepository {
 
     private func playlistName(_ input: String) throws -> String {
         let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw LibraryError("Введите название плейлиста.") }
+        guard !name.isEmpty else { throw LibraryError(L("enter.a.playlist.name")) }
         return name
     }
 
@@ -328,7 +329,7 @@ private extension LibrarySQLite {
             }
             return
         }
-        guard version == 0 else { throw LibraryError("Для этой медиатеки нужна более новая версия Riff.") }
+        guard version == 0 else { throw LibraryError(L("this.library.requires.a.newer")) }
         try transaction {
             try execute("""
                 CREATE TABLE sources(

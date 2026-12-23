@@ -1,3 +1,4 @@
+import RiffLocalization
 import CollectionFeature
 import RiffDomain
 import RiffUI
@@ -8,7 +9,7 @@ package struct ReplaysView: View {
 
     package var body: some View {
         CollectionView(page: .replays, colors: (Color(hex: 0x9a395a), Color(hex: 0x41182a)),
-                       emptyTitle: "Повторов пока нет",
-                       emptyHint: "Включите трек ещё раз, и он появится здесь.")
+                       emptyTitle: L("no.repeats.yet"),
+                       emptyHint: L("play.the.track.again.to"))
     }
 }

@@ -3,12 +3,12 @@ import SwiftUI
 public struct SearchField: View {
     public enum Style { case standard, compact }
 
-    private let title: LocalizedStringKey
+    private let title: String
     @Binding private var text: String
     private let style: Style
     private let focus: FocusState<Bool>.Binding?
 
-    public init(_ title: LocalizedStringKey, text: Binding<String>, style: Style = .standard,
+    public init(_ title: String, text: Binding<String>, style: Style = .standard,
                 focus: FocusState<Bool>.Binding? = nil) {
         self.title = title
         self._text = text

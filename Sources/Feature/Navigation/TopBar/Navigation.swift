@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffUI
 import SwiftUI
@@ -36,21 +37,21 @@ package struct TopBar: View {
         GeometryReader { geo in
             HStack(spacing: 0) {
                 dragArea.frame(width: 90)
-                Glyph("chevron.left", "Назад", size: 22, side: 34) { store.goBack() }.disabled(store.back.isEmpty && !store.showingLyrics)
-                Glyph("chevron.right", "Вперёд", size: 22, side: 34) { store.goForward() }.disabled(store.forward.isEmpty)
+                Glyph("chevron.left", L("back"), size: 22, side: 34) { store.goBack() }.disabled(store.back.isEmpty && !store.showingLyrics)
+                Glyph("chevron.right", L("forward"), size: 22, side: 34) { store.goForward() }.disabled(store.forward.isEmpty)
                 dragArea.frame(minWidth: 4, maxWidth: .infinity)
                 Button { store.go(.home); searching = false } label: {
                     Image(systemName: store.page == .home ? "house.fill" : "house")
                         .icon(21, weight: .semibold).foregroundStyle(store.page == .home ? .white : Color.muted)
                         .frame(width: 48, height: 48)
-                }.buttonStyle(HoverButton(base: .raised, radius: 24)).help("Главная")
+                }.buttonStyle(HoverButton(base: .raised, radius: 24)).help(L("navigation.home"))
                 dragArea.frame(width: 8)
                 LibrarySearch(searching: $searching, width: min(475, geo.size.width * 0.428))
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { searchFrame = $0 }
                 dragArea.frame(minWidth: 4, maxWidth: .infinity)
                 HStack(spacing: 0) {
                     dragArea.frame(width: 20)
-                    Glyph("gearshape", "Настройки",
+                    Glyph("gearshape", L("settings.title"),
                           size: 18, active: store.page == .settings) { store.go(.settings) }
                         .overlay(alignment: .topTrailing) {
                             if store.sources.contains(where: { !$0.online }) {
@@ -90,11 +91,11 @@ private struct LibrarySearch: View {
                 .allowsHitTesting(false)
             TextField("", text: $store.query)
                 .textFieldStyle(.plain).font(.riffLead).focused($searching)
-                .accessibilityLabel("Что хочешь включить?")
+                .accessibilityLabel(L("what.do.you.want.to"))
                 .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24)
                 .overlay(alignment: .leading) {
                     if store.query.isEmpty {
-                        Text("Что хочешь включить?")
+                        Text(L("what.do.you.want.to"))
                             .font(.riffLead)
                             .foregroundStyle(Color(hex: 0x999999))
                             .lineLimit(1)
@@ -108,10 +109,10 @@ private struct LibrarySearch: View {
                 .onSubmit { store.go(.search); searching = false }
                 .onExitCommand { store.query = ""; searching = false; if store.page == .search { store.goBack() } }
             if !store.query.isEmpty {
-                Glyph("xmark", "Очистить", side: 24) { store.query = ""; searching = true }
+                Glyph("xmark", L("clear"), side: 24) { store.query = ""; searching = true }
             }
             Color.muted.opacity(0.65).frame(width: 1, height: 24).allowsHitTesting(false)
-            Glyph("tray.full", "Все треки", size: 19, side: 26, active: store.page == .tracks) {
+            Glyph("tray.full", L("all.tracks"), size: 19, side: 26, active: store.page == .tracks) {
                 searching = false; store.go(.tracks)
             }
         }
@@ -123,7 +124,7 @@ private struct LibrarySearch: View {
             }
             .buttonStyle(.plain)
             .handCursor()
-            .accessibilityLabel("Поиск")
+            .accessibilityLabel(L("search"))
         }
         .overlay(Capsule().stroke(searching ? Color.white : .clear, lineWidth: 2).allowsHitTesting(false))
     }

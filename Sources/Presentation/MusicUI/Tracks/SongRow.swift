@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -14,9 +15,9 @@ package struct TrackHeader: View {
     package var body: some View {
         HStack(spacing: 0) {
             Text("#").frame(width: 48)
-            Text("Название").frame(maxWidth: .infinity, alignment: .leading)
+            Text(L("title")).frame(maxWidth: .infinity, alignment: .leading)
             if !page.isAlbum && width > 510 {
-                Text(page == .replays ? "Запуски" : "Альбом").frame(width: width*0.25, alignment: .leading)
+                Text(page == .replays ? L("history.plays.title") : L("catalog.album.title")).frame(width: width*0.25, alignment: .leading)
             }
             Color.clear.frame(width: 30)
             Image(systemName: "clock").icon(15).frame(width: 54, alignment: .trailing)
@@ -65,7 +66,7 @@ package struct SongRow: View {
                     else { Text(String(position+1)).monospacedDigit() }
                 }.font(.riffLead).frame(width: 48, height: 56).contentShape(Rectangle())
                     .foregroundStyle(current ? Color.greenRI : hovered ? .white : .muted)
-            }.help(offline ? "Ожидание подключения диска" : running ? "Пауза" : "Воспроизвести")
+            }.help(offline ? L("waiting.for.drive.connection") : running ? L("pause") : L("play"))
             HStack(spacing: 12) {
                 if !page.isAlbum {
                     Art(key: track.artwork, size: 40)
@@ -82,9 +83,9 @@ package struct SongRow: View {
             }.padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading)
             if !page.isAlbum && width > 510 {
                 Group {
-                    if page.isArtist || page == .replays { Text(count.formatted()).monospacedDigit().help("Запуски на этом Mac") }
+                    if page.isArtist || page == .replays { Text(count.formatted()).monospacedDigit().help(L("plays.on.this.mac")) }
                     else {
-                        Button { store.go(.album(track.albumKey)) } label: { Text(track.album).lineLimit(1) }.help(track.album)
+                        Button { store.go(.album(track.albumKey)) } label: { Text(MetadataPlaceholder.display(track.album)).lineLimit(1) }.help(track.album)
                     }
                 }.foregroundStyle(hovered ? .white : Color.muted).padding(.trailing, 6)
                     .frame(width: width*0.25, alignment: .leading)
@@ -96,7 +97,7 @@ package struct SongRow: View {
                 Image(systemName: "ellipsis").icon(15, weight: .bold)
                     .frame(width: 39, height: 40).contentShape(Rectangle())
             }.riffMenu(width: 39, height: 40)
-                .opacity(hovered ? 1 : 0).help("Меню трека")
+                .opacity(hovered ? 1 : 0).help(L("track.menu"))
         }
         .frame(height: 56).contentShape(Rectangle())
         .background(hovered ? .white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))

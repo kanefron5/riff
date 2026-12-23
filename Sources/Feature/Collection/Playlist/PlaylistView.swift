@@ -1,3 +1,4 @@
+import RiffLocalization
 import CollectionFeature
 import RiffDomain
 import RiffUI
@@ -9,7 +10,7 @@ package struct PlaylistView: View {
 
     package var body: some View {
         CollectionView(page: .playlist(id), colors: (Color(hex: 0x46516f), Color(hex: 0x202534)),
-                       emptyTitle: "Плейлист пока пуст",
-                       emptyHint: "Откройте меню трека и выберите «Добавить в плейлист».")
+                       emptyTitle: L("playlist.is.empty"),
+                       emptyHint: L("open.the.track.menu.and"))
     }
 }

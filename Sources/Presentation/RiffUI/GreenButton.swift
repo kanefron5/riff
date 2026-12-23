@@ -1,3 +1,4 @@
+import RiffLocalization
 import SwiftUI
 
 public struct GreenButton: View {
@@ -36,15 +37,15 @@ public struct WaveButton: View {
             Button { start(false) } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "waveform")
-                    Text("Моя волна")
+                    Text(L("wave.title"))
                 }
                 .font(.riffBold).lineLimit(1)
                 .padding(.leading, 19).padding(.trailing, 15).frame(height: 40)
             }
             .buttonStyle(HoverButton(radius: 0, light: 0.18))
             Menu {
-                Button("Моя волна") { start(false) }
-                Button("Открывать новое") { start(true) }
+                Button(L("wave.title")) { start(false) }
+                Button(L("discover.new.music")) { start(true) }
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 12, weight: .semibold))
@@ -59,8 +60,8 @@ public struct WaveButton: View {
                 Rectangle().fill(.black.opacity(0.25))
                     .frame(width: 1, height: 20).allowsHitTesting(false)
             }
-            .help("Выбрать характер волны")
-            .accessibilityLabel("Выбрать характер волны")
+            .help(L("choose.wave.mode"))
+            .accessibilityLabel(L("choose.wave.mode"))
         }
         .foregroundStyle(.black)
         .background(Color.greenRI)

@@ -1,0 +1,5 @@
+"NSRemovableVolumesUsageDescription" = "Riff читает музыку и обложки из выбранных папок на внешних дисках.";
+"NSMusicUsageDescription" = "Riff открывает выбранные вами музыкальные файлы.";
+"NSDocumentsFolderUsageDescription" = "Riff ищет аудиофайлы в выбранных папках с музыкой.";
+"NSDownloadsFolderUsageDescription" = "Riff ищет аудиофайлы в выбранных папках с музыкой.";
+"NSDesktopFolderUsageDescription" = "Riff ищет аудиофайлы в выбранных папках с музыкой.";

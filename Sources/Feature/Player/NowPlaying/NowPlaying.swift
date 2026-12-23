@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -27,11 +28,11 @@ package struct NowPlaying: View {
             ArtistLine(track: track).font(.riffLead)
             Divider()
             Button { store.go(.album(track.albumKey)) } label: {
-                Text(track.album).font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.leading)
+                Text(MetadataPlaceholder.display(track.album)).font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.leading)
             }
             Text([track.genre, track.year > 0 ? String(track.year) : "", (track.path as NSString).pathExtension.uppercased()]
                 .filter { !$0.isEmpty }.joined(separator: " • ")).foregroundStyle(Color.muted)
-            if waiting { Text("Подключите диск, чтобы продолжить.").foregroundStyle(.orange) }
+            if waiting { Text(L("connect.the.drive.to.continue")).foregroundStyle(.orange) }
             if let source = store.sources.first(where: { $0.id == track.sourceID }) {
                 Button { store.go(.settings) } label: {
                     Label(source.name, systemImage: "externaldrive").foregroundStyle(Color.muted).lineLimit(2)
@@ -50,8 +51,8 @@ private struct TrackListeningSummary: View {
         let count = HistoryStats.count(for: id, in: store.listens)
         if count.times > 0 {
             Divider()
-            Text("Прослушано").bold()
-            Text("\(durationText(count.seconds)) • запусков \(count.times)").foregroundStyle(Color.muted)
+            Text(L("history.listened.title")).bold()
+            Text(L("history.listening.summary", [String(describing: durationText(count.seconds)), String(describing: count.times)])).foregroundStyle(Color.muted)
         }
     }
 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -9,8 +10,8 @@ package struct CollectionView<Supplement: View>: View {
     @Environment(Store.self) private var store
     private let make: (NavigationEntry) -> CollectionContentView<Supplement>
 
-    package init(page: Page, colors: (Color, Color), emptyTitle: String = "Треки не найдены",
-                 emptyHint: String = "Попробуйте другой запрос или фильтр.",
+    package init(page: Page, colors: (Color, Color), emptyTitle: String = L("no.tracks.found"),
+                 emptyHint: String = L("try.another.query.or.filter"),
                  @ViewBuilder footer: @escaping (CGFloat) -> Supplement = { _ in EmptyView() }) {
         make = { CollectionContentView(entry: $0, page: page, colors: colors, emptyTitle: emptyTitle,
                                        emptyHint: emptyHint, footer: footer) }
@@ -29,8 +30,8 @@ private struct CollectionContentView<Supplement: View>: View {
     private let emptyHint: String
     private let supplement: (CGFloat) -> Supplement
 
-    init(entry: NavigationEntry, page: Page, colors: (Color, Color), emptyTitle: String = "Треки не найдены",
-                 emptyHint: String = "Попробуйте другой запрос или фильтр.",
+    init(entry: NavigationEntry, page: Page, colors: (Color, Color), emptyTitle: String = L("no.tracks.found"),
+                 emptyHint: String = L("try.another.query.or.filter"),
                  @ViewBuilder footer: @escaping (CGFloat) -> Supplement = { _ in EmptyView() }) {
         _model = State(initialValue: CollectionViewModel(entry: entry))
         self.page = page
@@ -50,8 +51,8 @@ private struct CollectionContentView<Supplement: View>: View {
         searchRevision = revision
         searchingNow = loading
         colors = (.clear, .clear)
-        emptyTitle = "Треки не найдены"
-        emptyHint = "Попробуйте другой запрос или фильтр."
+        emptyTitle = L("no.tracks.found")
+        emptyHint = L("try.another.query.or.filter")
         supplement = { _ in header() }
     }
 
@@ -132,7 +133,7 @@ private struct CollectionContentView<Supplement: View>: View {
                         if !page.isArtist && !page.isAlbum && content.showsGenres {
                             HStack(spacing: 8) {
                                 if content.activeGenre != nil {
-                                    Glyph("xmark", "Все жанры", size: 14, background: .raised) { model.genre = nil }
+                                    Glyph("xmark", L("all.genres"), size: 14, background: .raised) { model.genre = nil }
                                 }
                                 ScrollView(.horizontal) {
                                     HStack(spacing: 8) {
@@ -146,7 +147,7 @@ private struct CollectionContentView<Supplement: View>: View {
                             }.padding(.top, 7).padding(.bottom, 11)
                         }
                         if page.isArtist {
-                            Text("Треки").font(.riffHeading).padding(.top, 8).padding(.bottom, 16)
+                            Text(L("track.plural")).font(.riffHeading).padding(.top, 8).padding(.bottom, 16)
                         } else if !shown.isEmpty {
                             TrackHeader(width: width, page: page)
                         }
@@ -169,7 +170,7 @@ private struct CollectionContentView<Supplement: View>: View {
                                 }
                         }
                         if collapsible {
-                            Button(store.navigation.expanded ? "Свернуть" : "Ещё") {
+                            Button(store.navigation.expanded ? L("collapse") : L("more")) {
                                 if store.navigation.expanded { scrollPosition.scrollTo(edge: .top) }
                                 store.navigation.expanded.toggle()
                             }
@@ -237,11 +238,11 @@ private struct CollectionContentView<Supplement: View>: View {
         } else if store.catalog.tracks.isEmpty { Welcome() }
         else {
             VStack(spacing: 12) {
-                Text(page.playlistID != nil && !model.filter.isEmpty ? "Треки не найдены" : emptyTitle)
+                Text(page.playlistID != nil && !model.filter.isEmpty ? L("no.tracks.found") : emptyTitle)
                     .font(.system(size: 21, weight: .bold))
                 Text(emptyHint)
                     .multilineTextAlignment(.center).foregroundStyle(Color.muted)
-                if page != .tracks { Chip(title: "Все треки", active: true) { store.go(.tracks) }.padding(.top, 6) }
+                if page != .tracks { Chip(title: L("all.tracks"), active: true) { store.go(.tracks) }.padding(.top, 6) }
             }.frame(maxWidth: .infinity).padding(.vertical, 40)
         }
     }

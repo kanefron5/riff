@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -18,11 +19,11 @@ struct CollectionControls: View {
 
     private var sortTitle: String {
         if sort == .original {
-            if page == .favorites || page == .tracks { return "По дате добавления" }
-            if playlist != nil { return "Порядок плейлиста" }
-            if page.isAlbum { return "По номеру трека" }
+            if page == .favorites || page == .tracks { return L("by.date.added") }
+            if playlist != nil { return L("playlist.order") }
+            if page.isAlbum { return L("by.track.number") }
         }
-        return sort.rawValue
+        return sort.title
     }
 
     var body: some View {
@@ -34,39 +35,39 @@ struct CollectionControls: View {
                     Image(systemName: "ellipsis").icon(23, weight: .bold).foregroundStyle(Color.muted)
                 }.riffMenu()
             } else if page == .tracks {
-                Glyph("folder.badge.plus", "Добавить папку", size: 23) { store.pickFolder() }
+                Glyph("folder.badge.plus", L("library.addFolder.action"), size: 23) { store.pickFolder() }
             } else if !tracks.isEmpty {
                 Menu {
-                    Button("Новый плейлист…") { store.dialog = .newPlaylist(tracks.map(\.id)) }
+                    Button(L("playlist.new.menu")) { store.dialog = .newPlaylist(tracks.map(\.id)) }
                     Divider()
                     ForEach(store.catalog.playlists) { list in
                         Button(list.name) { store.append(tracks, to: list) }
                     }
                 } label: {
                     Image(systemName: "plus.circle").icon(25).foregroundStyle(Color.muted)
-                }.riffMenu().help("Добавить список в плейлист")
+                }.riffMenu().help(L("add.list.to.playlist"))
             }
             Spacer(minLength: 0)
             if page != .search {
                 if searching {
-                    SearchField("Найти трек", text: $filter, style: .compact, focus: $focused)
+                    SearchField(L("find.track"), text: $filter, style: .compact, focus: $focused)
                         .frame(maxWidth: 180).onExitCommand { searching = false; filter = "" }
                 }
-                Glyph(searching ? "xmark" : "magnifyingglass", "Поиск в списке", size: 15) {
+                Glyph(searching ? "xmark" : "magnifyingglass", L("search.list"), size: 15) {
                     searching.toggle(); focused = searching
                     if !searching { filter = "" }
                 }
             }
             Menu {
-                Picker("Порядок", selection: $sort) {
-                    ForEach(TrackSortOrder.allCases, id: \.self) { order in Text(order.rawValue).tag(order) }
+                Picker(L("order"), selection: $sort) {
+                    ForEach(TrackSortOrder.allCases, id: \.self) { order in Text(order.title).tag(order) }
                 }.pickerStyle(.inline)
             } label: {
                 HStack(spacing: 8) {
                     if !searching && width > 485 { Text(sortTitle).lineLimit(1) }
                     Image(systemName: "list.bullet").icon(15)
                 }.foregroundStyle(Color.muted)
-            }.riffMenu().help("Сортировка").padding(.trailing, 10)
+            }.riffMenu().help(L("sort")).padding(.trailing, 10)
         }.frame(height: 89)
     }
 }
@@ -74,6 +75,6 @@ struct CollectionControls: View {
 struct ShuffleButton: View {
     @ObservedObject var player: Player
     var body: some View {
-        Glyph("shuffle", "Перемешать", size: 25, side: 38, active: player.shuffled) { player.toggleShuffle() }
+        Glyph("shuffle", L("shuffle"), size: 25, side: 38, active: player.shuffled) { player.toggleShuffle() }
     }
 }

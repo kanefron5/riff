@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -35,7 +36,7 @@ package struct Discover: View {
                         }
                         HomeNewReleases(width: geo.size.width - 2 * inset)
                         if !catalog.artists.isEmpty {
-                            HomeHeading("Исполнители", page: .artists)
+                            HomeHeading(L("artists"), page: .artists)
                             CatalogGrid(pages: catalog.artistNames.prefix(10).map(Page.artist),
                                         width: geo.size.width - inset * 2, layout: .carousel, carouselID: "artists")
                         }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import Accelerate
 import Foundation
 import RiffDomain
@@ -32,7 +33,7 @@ struct SoundProfile: Sendable {
             let labels = counts.sorted {
                 $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
             }.prefix(2).map(\.key)
-            title = labels.isEmpty ? "Без жанра" : labels.joined(separator: " / ")
+            title = labels.isEmpty ? L("catalog.noGenre") : labels.joined(separator: " / ")
             var seen = Set<String>()
             artists = tracks.map(\.artist).filter { !$0.isEmpty && seen.insert($0).inserted }
                 .prefix(3).joined(separator: " · ")

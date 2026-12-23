@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffUI
 import SwiftUI
@@ -11,13 +12,13 @@ package struct Welcome: View {
         let fresh = store.sources.isEmpty
         VStack(spacing: 12) {
             Vinyl().frame(width: 212, height: 156).padding(.bottom, 5)
-            Text(scanning ? "Сканируем папки" : fresh ? "Ваша музыка на этом Mac" : "Пока нет треков")
+            Text(scanning ? L("scanning.folders") : fresh ? L("your.music.on.this.mac") : L("no.tracks.yet"))
                 .font(.system(size: 25, weight: .bold)).multilineTextAlignment(.center)
-            Text(scanning ? "Обработано файлов: \(store.scans.values.reduce(0,+))" : fresh
-                ? "Выберите папки на Mac или внешнем диске. Треки, альбомы и исполнители появятся здесь."
-                : "Проверьте доступность папок и добавьте файлы с музыкой.")
+            Text(scanning ? L("files.processed", [String(describing: store.scans.values.reduce(0,+))]) : fresh
+                ? L("library.empty.description")
+                : L("check.folder.availability.and.add"))
                 .frame(maxWidth: 350).lineSpacing(3).foregroundStyle(Color.muted).multilineTextAlignment(.center)
-            GreenButton(title: fresh ? "Добавить папку" : "Папки с музыкой", icon: "folder.badge.plus") {
+            GreenButton(title: fresh ? L("library.addFolder.action") : L("music.folders"), icon: "folder.badge.plus") {
                 if fresh { store.pickFolder() } else { store.go(.settings) }
             }.padding(.top, 9)
         }.frame(maxWidth: .infinity).padding(.vertical, 8)

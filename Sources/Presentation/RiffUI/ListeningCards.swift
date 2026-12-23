@@ -1,3 +1,4 @@
+import RiffLocalization
 import SwiftUI
 
 package extension Color {
@@ -81,7 +82,7 @@ package struct RankingCard: View {
     package var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.title2.bold())
-            if rows.isEmpty { Text("Нет данных").foregroundStyle(Color.muted) }
+            if rows.isEmpty { Text(L("no.data")).foregroundStyle(Color.muted) }
             ForEach(rows) { row in
                 HStack {
                     Text(row.id).lineLimit(1)

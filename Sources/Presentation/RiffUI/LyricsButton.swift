@@ -1,3 +1,4 @@
+import RiffLocalization
 import SwiftUI
 
 public struct LyricsButton: View {
@@ -29,7 +30,7 @@ public struct LyricsButton: View {
             .contentShape(Rectangle())
         }
         .opacity(enabled ? 1 : 0.32)
-        .accessibilityLabel("Текст песни")
-        .help("Текст песни")
+        .accessibilityLabel(L("lyrics"))
+        .help(L("lyrics"))
     }
 }

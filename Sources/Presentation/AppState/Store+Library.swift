@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import RiffDomain
 
@@ -173,7 +174,7 @@ extension Store {
             let liked = try await db.like(t.id, add)
             self.catalog.updateLike(t.id, liked: liked)
             self.updateWeights()
-            self.message(add ? "Добавлено в любимые треки" : "Удалено из любимых треков")
+            self.message(add ? L("added.to.favorite.tracks") : L("removed.from.favorite.tracks"))
         }
     }
 

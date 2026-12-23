@@ -1,3 +1,4 @@
+import RiffLocalization
 import SwiftUI
 
 public struct PlayButton: View {
@@ -20,6 +21,6 @@ public struct PlayButton: View {
                 .foregroundStyle(.black).frame(width: side, height: side)
                 .background(light ? Color.white : .greenRI, in: Circle()).contentShape(Circle())
         }
-        .accessibilityLabel(playing ? "Пауза" : "Слушать").help(playing ? "Пауза" : "Слушать")
+        .accessibilityLabel(playing ? L("pause") : L("player.listen.action")).help(playing ? L("pause") : L("player.listen.action"))
     }
 }

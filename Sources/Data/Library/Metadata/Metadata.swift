@@ -1,3 +1,4 @@
+import RiffLocalization
 import AVFoundation
 import Foundation
 import RiffDomain
@@ -149,7 +150,7 @@ enum Metadata {
             }
         }
         return AudioTags(
-            title: title, artist: artist ?? "Неизвестный исполнитель", album: album ?? "Неизвестный альбом",
+            title: title, artist: artist ?? MetadataPlaceholder.artist, album: album ?? MetadataPlaceholder.album,
             albumArtist: value("album_artist") ?? "", genre: value("genre") ?? "", year: year,
             disc: number(value("disc") ?? value("discnumber")), number: track, duration: duration, artwork: artwork
         )

@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import SQLite3
 
@@ -25,7 +26,7 @@ final class LibrarySQLite {
         guard status == SQLITE_OK, let connection else {
             let message = String(cString: sqlite3_errmsg(connection))
             sqlite3_close(connection)
-            throw LibraryError("Не удалось открыть базу медиатеки. \(message)")
+            throw LibraryError(L("could.not.open.library.database", [String(describing: message)]))
         }
         handle = connection
         sqlite3_busy_timeout(handle, 4000)
@@ -40,7 +41,7 @@ final class LibrarySQLite {
     }
 
     private func failure() -> LibraryError {
-        LibraryError("Ошибка базы медиатеки. \(String(cString: sqlite3_errmsg(handle)))")
+        LibraryError(L("library.database.error", [String(describing: String(cString: sqlite3_errmsg(handle)))]))
     }
 
     func transaction<T>(_ block: () throws -> T) throws -> T {
@@ -74,7 +75,7 @@ final class LibrarySQLite {
             sqlite3_clear_bindings(statement)
         }
         guard sqlite3_bind_parameter_count(statement) == values.count else {
-            throw LibraryError("Неверное число параметров запроса.")
+            throw LibraryError(L("invalid.query.parameter.count"))
         }
         for (index, value) in values.enumerated() {
             let column = Int32(index + 1)

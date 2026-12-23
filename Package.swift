@@ -3,8 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "Riff",
+    defaultLocalization: "ru",
     platforms: [.macOS("27.0")],
     targets: [
+        .target(name: "RiffLocalization", path: "Sources/Localization", resources: [.process("Resources")]),
         // App
         .executableTarget(name: "Riff", dependencies: [
             "AlbumFeature",
@@ -127,3 +129,7 @@ let package = Package(
     ],
     swiftLanguageModes: [.v5]
 )
+
+for target in package.targets where target.name != "RiffLocalization" {
+    target.dependencies.append("RiffLocalization")
+}

@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -78,7 +79,7 @@ package struct CollectionPlayback: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).handCursor()
-                .accessibilityLabel(control.playing ? "Пауза" : "Слушать")
+                .accessibilityLabel(control.playing ? L("pause") : L("player.listen.action"))
             }
         }
     }

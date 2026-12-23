@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import NowPlayingFeature
 import QueueFeature
@@ -16,12 +17,12 @@ package struct Inspector: View {
     package var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(panel == .queue ? "Очередь" : "Сейчас играет").bold().font(.riffLead)
+                Text(panel == .queue ? L("queue.title") : L("player.nowPlaying")).bold().font(.riffLead)
                 Spacer()
-                Glyph("xmark", "Закрыть", size: 14) { store.show(panel) }
+                Glyph("xmark", L("close"), size: 14) { store.show(panel) }
             }.padding(14)
             if panel == .queue, store.analyzingRadioID != nil {
-                RiffProgressLabel("Анализируем трек для радио…")
+                RiffProgressLabel(L("analyzing.track.for.radio"))
                     .padding(.horizontal, RiffLayout.panelInset).padding(.bottom, 10)
             }
             InspectorContent(player: store.player, panel: panel)
@@ -41,7 +42,7 @@ private struct InspectorContent: View {
                     if let t = player.current {
                         NowPlaying(track: t, width: geo.size.width, waiting: player.waiting)
                     } else {
-                        Text(panel == .queue ? "Очередь пуста" : "Выберите трек").foregroundStyle(Color.muted).padding(.top, 44)
+                        Text(panel == .queue ? L("queue.is.empty") : L("select.a.track")).foregroundStyle(Color.muted).padding(.top, 44)
                             .frame(maxWidth: .infinity)
                     }
                 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -26,10 +27,10 @@ struct CollectionHeader: View {
                     .tracking(-0.9).lineLimit(1).minimumScaleFactor(0.35)
                     .help(c.title(page))
                 if page.isArtist {
-                    Label("В вашей медиатеке", systemImage: "checkmark.seal.fill")
+                    Label(L("in.your.library"), systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.riffBold)
                     let heard = content.listeningTime(stats)
-                    Text(heard > 0 ? "\(count) • прослушано \(durationText(heard))" : "\(count) • \(time)")
+                    Text(heard > 0 ? L("history.listened.summary", [String(describing: count), String(describing: durationText(heard))]) : "\(count) • \(time)")
                         .font(.riffLead).lineLimit(1).minimumScaleFactor(0.75)
                 } else {
                     HStack(spacing: 5) {

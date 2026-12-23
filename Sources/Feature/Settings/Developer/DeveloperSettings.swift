@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffUI
@@ -13,20 +14,20 @@ package struct DeveloperSettings: View {
     package var body: some View {
         @Bindable var settings = store
         @Bindable var log = store.weightLog
-        SettingRow(title: "Потоковое усиление",
-                   detail: "Экспериментальный движок Core Audio. Применяется при загрузке следующего трека.") {
-            Toggle("Потоковое усиление", isOn: $settings.streamingGain).handCursor()
+        SettingRow(title: L("streaming.gain"),
+                   detail: L("experimental.core.audio.engine.applied")) {
+            Toggle(L("streaming.gain"), isOn: $settings.streamingGain).handCursor()
         }
-        SettingRow(title: "Индикатор выравнивания громкости",
-                   detail: "Показывать над ползунком громкости поправку для текущего трека в дБ.") {
-            Toggle("Индикатор выравнивания громкости", isOn: $settings.showGainIndicator).handCursor()
+        SettingRow(title: L("volume.leveling.indicator"),
+                   detail: L("show.the.current.track.s")) {
+            Toggle(L("volume.leveling.indicator"), isOn: $settings.showGainIndicator).handCursor()
         }
-        SettingRow(title: "История весов рекомендаций",
-                   detail: "Хранить последние 1 000 изменений в памяти до выхода из Riff или отключения записи.") {
+        SettingRow(title: L("recommendation.weight.history"),
+                   detail: L("keep.the.last.1.000")) {
             HStack {
-                Button("Открыть журнал") { showing = true }
+                Button(L("open.log")) { showing = true }
                     .buttonStyle(SettingsButton()).disabled(!log.enabled)
-                Toggle("Запись", isOn: $log.enabled).labelsHidden()
+                Toggle(L("recording"), isOn: $log.enabled).labelsHidden()
                     .onChange(of: log.enabled) {
                         store.refreshWeightLog()
                     }
@@ -57,25 +58,25 @@ private struct WeightPanel: View {
         let rows = cache.value(for: key) { store.weightEntries(current: current, query: query) }
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("История весов").font(.title.bold())
+                Text(L("weight.history")).font(.title.bold())
                 Spacer()
-                Glyph("xmark", "Закрыть") { dismiss() }
+                Glyph("xmark", L("close")) { dismiss() }
             }
-            Picker("Режим", selection: $current) {
-                Text("Изменения за сеанс").tag(false)
-                Text("Текущие веса").tag(true)
+            Picker(L("mode"), selection: $current) {
+                Text(L("session.changes")).tag(false)
+                Text(L("current.weights")).tag(true)
             }.pickerStyle(.segmented).labelsHidden()
             Text(current
-                 ? "Вклад каждого события в текущий вес трека. Учитываются избранное, плейлисты и последние 5 000 прослушиваний. Для плейлистов дата добавления неизвестна."
-                 : "Изменение и вес трека после действия. Влияние прослушиваний со временем снижается. Это снижение отдельно не записывается.")
+                 ? L("contribution.of.each.event.to")
+                 : L("track.weight.change.and.resulting"))
                 .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
-            SearchField("Трек, исполнитель или причина", text: $query)
+            SearchField(L("track.artist.or.reason"), text: $query)
             HStack {
-                Text("Время").frame(width: 76, alignment: .leading)
-                Text("Трек и причина")
+                Text(L("time")).frame(width: 76, alignment: .leading)
+                Text(L("track.and.reason"))
                 Spacer()
-                Text(current ? "Вклад" : "Изменение").frame(width: 90, alignment: .trailing)
-                Text("Вес").frame(width: 80, alignment: .trailing)
+                Text(current ? L("contribution") : L("change")).frame(width: 90, alignment: .trailing)
+                Text(L("weight")).frame(width: 80, alignment: .trailing)
             }.font(.caption).foregroundStyle(Color.muted)
             ReusableTable(version: key, count: rows.count, height: 60, automaticHeight: true) { index in
                 let row = rows[index]
@@ -101,7 +102,7 @@ private struct WeightPanel: View {
                 }.padding(.bottom, 10).id(row.id)
             }.overlay {
                 if rows.isEmpty {
-                    Text(query.isEmpty ? "Пока нет изменений. Включите трек или добавьте его в избранное." : "Ничего не найдено")
+                    Text(query.isEmpty ? L("no.changes.yet.play.a") : L("nothing.found"))
                         .foregroundStyle(Color.muted)
                 }
             }

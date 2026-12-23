@@ -1,3 +1,4 @@
+import RiffLocalization
 import Darwin
 import Foundation
 import RiffDomain
@@ -68,7 +69,7 @@ enum LibraryScanner {
         }
     }
 
-    static let interrupted = LibraryError("Папка изменилась или диск отключён. Сохранена предыдущая версия медиатеки.")
+    static let interrupted = LibraryError(L("folder.changed.or.drive.disconnected"))
 
     private struct Directory {
         let url: URL

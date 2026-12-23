@@ -1,3 +1,4 @@
+import RiffLocalization
 import SwiftUI
 import RiffDomain
 import RiffUI
@@ -16,11 +17,11 @@ package struct ListeningBanner: View {
     package var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 10) {
-                Text("ВРЕМЯ С МУЗЫКОЙ").tracking(2).bold()
+                Text(L("time.with.music")).tracking(2).bold()
                 Text(duration).font(.system(size: 54, weight: .black))
                     .lineLimit(1).minimumScaleFactor(0.45)
                 if let artist {
-                    Text("Исполнитель № 1  /  " + artist).font(.title2.bold()).lineLimit(2)
+                    Text(L("1.artist") + artist).font(.title2.bold()).lineLimit(2)
                 }
             }.foregroundStyle(.black)
             Spacer()
@@ -76,7 +77,7 @@ package struct SoundCard: View {
             }.foregroundStyle(.black).padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(color, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
         }.buttonStyle(.plain).handCursor()
-            .help("Включить подборку")
+            .help(L("play.selection"))
     }
 }
 
@@ -96,7 +97,7 @@ package struct RankedTrackRow: View {
             HStack(spacing: 14) {
                 Text(String(format: "%02d", rank)).font(.title2.bold()).foregroundStyle(Color.profileLilac)
                 Art(key: track.artwork, size: 46)
-                TrackSummary(track.title, detail: track.artist, style: .history)
+                TrackSummary(track.title, detail: MetadataPlaceholder.display(track.artist), style: .history)
                 Spacer()
                 Image(systemName: "play.fill")
             }.contentShape(Rectangle())

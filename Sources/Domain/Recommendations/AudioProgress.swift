@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 
 package struct AudioProgress {
@@ -32,10 +33,10 @@ package struct AudioProgress {
     }
 
     package static func estimate(seconds: Double) -> String {
-        guard seconds >= 60 else { return "меньше минуты" }
+        guard seconds >= 60 else { return L("less.than.a.minute") }
         let minutes = Int((seconds / 60).rounded())
-        if minutes < 60 { return "около \(minutes) мин" }
+        if minutes < 60 { return L("about.min", [String(describing: minutes)]) }
         let remainder = minutes % 60
-        return "около \(minutes / 60) ч" + (remainder == 0 ? "" : " \(remainder) мин")
+        return L("about.hr", [String(describing: minutes / 60)]) + (remainder == 0 ? "" : L("duration.minutes.short", [String(describing: remainder)]))
     }
 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -38,7 +39,7 @@ package struct Sidebar: View {
         }
         VStack(spacing: 0) {
             if compact {
-                Glyph("sidebar.left", "Развернуть медиатеку", size: 20, side: 48) {
+                Glyph("sidebar.left", L("expand.library"), size: 20, side: 48) {
                     store.collapsed = false
                     if store.panel != nil { store.panel = nil }
                 }.padding(.top, 8)
@@ -48,13 +49,13 @@ package struct Sidebar: View {
                     Button { store.collapsed = true } label: {
                         HStack(spacing: 9) {
                             if hovering { Image(systemName: "sidebar.left").foregroundStyle(Color.muted) }
-                            Text("Моя медиатека").font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(L("my.library")).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
                         }
-                    }.help("Свернуть медиатеку")
+                    }.help(L("collapse.library"))
                     Spacer(minLength: 0)
                     plus
                     Glyph(store.wide ? "arrow.down.backward.and.arrow.up.forward.square" : "arrow.up.right.and.arrow.down.left",
-                          "Изменить ширину", size: 14) {
+                          L("change.width"), size: 14) {
                         store.wide.toggle()
                         if store.wide { store.panel = nil }
                     }
@@ -65,7 +66,7 @@ package struct Sidebar: View {
             }
             if store.libraryLaunchState != .loaded {
                 if !compact && store.libraryLaunchState == .loading {
-                    RiffProgressLabel("Загружаем медиатеку").padding(20)
+                    RiffProgressLabel(L("loading.library")).padding(20)
                 }
                 Spacer()
             } else if pages.isEmpty || (!compact && catalog.tracks.isEmpty && query.isEmpty) {
@@ -76,20 +77,20 @@ package struct Sidebar: View {
                         }
                         if !compact && store.catalog.tracks.isEmpty && query.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text(store.sources.isEmpty ? "Музыка с диска" : "Папки с музыкой").font(.system(size: 15, weight: .bold))
-                                Text(store.sources.isEmpty ? "Добавьте папку на Mac или USB-диске." : "Проверьте подключение и статус сканирования.")
+                                Text(store.sources.isEmpty ? L("music.from.disk") : L("music.folders")).font(.system(size: 15, weight: .bold))
+                                Text(store.sources.isEmpty ? L("add.a.folder.on.your") : L("check.the.connection.and.scan"))
                                     .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                                 Button {
                                     if store.sources.isEmpty { store.pickFolder() } else { store.go(.settings) }
                                 } label: {
-                                    Text(store.sources.isEmpty ? "Добавить папку" : "Открыть папки")
+                                    Text(store.sources.isEmpty ? L("library.addFolder.action") : L("open.folders"))
                                         .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
                                         .padding(.horizontal, 15).frame(height: 33).background(.white, in: Capsule())
                                 }.padding(.top, 4)
                             }.padding(RiffLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Color.riffSurface, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius)).padding(.top, 14)
                         } else if pages.isEmpty && !compact {
-                            Text("Ничего не найдено").foregroundStyle(Color.muted).padding(.vertical, 16)
+                            Text(L("nothing.found")).foregroundStyle(Color.muted).padding(.vertical, 16)
                         }
                     }.padding(.horizontal, 8).padding(.bottom, 12)
                 }
@@ -105,7 +106,7 @@ package struct Sidebar: View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    if filter != nil { Glyph("xmark", "Сбросить фильтр", size: 14, background: .raised) { filter = nil } }
+                    if filter != nil { Glyph("xmark", L("reset.filter"), size: 14, background: .raised) { filter = nil } }
                     ForEach([Page.playlists, .albums, .artists]) { p in
                         Chip(title: p.name, active: filter == p) { filter = filter == p ? nil : p }.id(p)
                     }
@@ -113,7 +114,7 @@ package struct Sidebar: View {
             }.scrollIndicators(.hidden).frame(height: 32)
                 .overlay(alignment: toEnd ? .leading : .trailing) {
                     if !store.wide || filter != nil {
-                        Glyph(toEnd ? "chevron.left" : "chevron.right", "Прокрутить", size: 15, background: .raised) {
+                        Glyph(toEnd ? "chevron.left" : "chevron.right", L("scroll"), size: 15, background: .raised) {
                             toEnd.toggle()
                             withAnimation { reader.scrollTo(toEnd ? Page.artists : Page.playlists, anchor: toEnd ? .trailing : .leading) }
                         }
@@ -134,31 +135,31 @@ package struct Sidebar: View {
         HStack(spacing: 6) {
             if searching {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
-                TextField("В медиатеке", text: $query).textFieldStyle(.plain).focused($focused)
+                TextField(L("in.the.library"), text: $query).textFieldStyle(.plain).focused($focused)
                     .onExitCommand { closeSearch() }
-                Glyph("xmark", "Скрыть поиск", size: 13) { closeSearch() }
+                Glyph("xmark", L("hide.search"), size: 13) { closeSearch() }
             } else {
-                Glyph("magnifyingglass", "Найти в медиатеке") { searching = true; focused = true }
+                Glyph("magnifyingglass", L("find.in.library")) { searching = true; focused = true }
                 Spacer()
                 Button { sortByName.toggle() } label: {
                     HStack(spacing: 8) {
-                        Text(sortByName ? "По алфавиту" : "Недавние")
+                        Text(sortByName ? L("alphabetical") : L("recent"))
                         Image(systemName: sortByName ? "textformat.abc" : "list.bullet")
                     }.foregroundStyle(Color.muted)
-                }.help("Изменить сортировку")
+                }.help(L("change.sorting"))
             }
         }.padding(.horizontal, 16).padding(.trailing, 8).frame(height: 58)
     }
 
     private var plus: some View {
         Menu {
-            Button("Создать плейлист…") { store.dialog = .newPlaylist([]) }
-            Button("Добавить папку…") { store.pickFolder() }
-            Button("Настройки") { store.go(.settings) }
+            Button(L("create.playlist")) { store.dialog = .newPlaylist([]) }
+            Button(L("library.addFolder.menu")) { store.pickFolder() }
+            Button(L("settings.title")) { store.go(.settings) }
         } label: {
             Image(systemName: "plus").icon(17).frame(width: 36, height: 36)
                 .foregroundStyle(Color.muted).background(Color.raised, in: Circle())
-        }.riffMenu().help("Добавить в медиатеку")
+        }.riffMenu().help(L("add.to.library"))
     }
 }
 
@@ -169,9 +170,9 @@ private struct SidebarEntry: View {
     var subtitle: String {
         switch page {
         case .tracks: return trackCount(store.catalog.tracks.count)
-        case .favorites, .playlist: return "Плейлист • " + store.account
-        case .replays: return "Плейлист • Для вас"
-        case .album(let key): return "Альбом • " + (store.catalog.albums[key]?.first?.creditedArtist ?? "")
+        case .favorites, .playlist: return L("playlist.type.prefix") + store.account
+        case .replays: return L("playlist.for.you")
+        case .album(let key): return L("catalog.album.prefix") + (store.catalog.albums[key]?.first?.creditedArtist ?? "")
         default: return page.kind
         }
     }
@@ -200,7 +201,7 @@ private struct SidebarEntry: View {
             if let id = page.playlistID, let list = store.catalog.playlists.first(where: { $0.id == id }) {
                 PlaylistActions(list: list)
             } else {
-                Button("Открыть") { store.go(page) }
+                Button(L("open")) { store.go(page) }
             }
         }
     }

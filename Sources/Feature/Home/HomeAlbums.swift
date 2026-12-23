@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -37,12 +38,12 @@ struct HomeAlbums: View {
         VStack(alignment: .leading, spacing: 0) {
             if recentFirst { spotlight }
             if !suggested.isEmpty {
-                HomeHeading("Музыка для вас")
+                HomeHeading(L("music.for.you"))
                 CatalogGrid(pages: suggested.map(Page.album), width: width, layout: .carousel, carouselID: "suggested")
             }
             if !recentFirst { spotlight }
             if !recent.isEmpty {
-                HomeHeading("Недавно добавленные альбомы", page: .albums)
+                HomeHeading(L("home.recentAlbums.title"), page: .albums)
                 CatalogGrid(pages: recent.map(Page.album), width: width, layout: .carousel, carouselID: "recent")
             }
         }

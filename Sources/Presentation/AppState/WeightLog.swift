@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import Observation
 import RiffDomain
@@ -56,9 +57,9 @@ import RiffDomain
         for (key, (value, reason)) in old where value != 0 {
             let removal: String
             switch key {
-            case .like: removal = "Убрано из избранного"
-            case .playlist: removal = "Удаление · " + reason
-            case .listen: removal = "Вышло из расчёта · " + reason
+            case .like: removal = L("removed.from.favorites")
+            case .playlist: removal = L("removal") + reason
+            case .listen: removal = L("excluded.from.calculation") + reason
             }
             edits.append((key, -value, removal))
         }

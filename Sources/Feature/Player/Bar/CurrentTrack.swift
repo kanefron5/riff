@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffPlayback
@@ -18,11 +19,11 @@ struct CurrentTrack: View {
                     }.help(track.title)
                     if player.waiting {
                         Button { store.go(.settings) } label: {
-                            Text(player.willResume ? "Ждём подключения диска" : "Диск недоступен")
+                            Text(player.willResume ? L("waiting.for.drive") : L("drive.unavailable"))
                                 .font(.riffCaption).foregroundStyle(.orange).lineLimit(1)
                         }
                     } else if player.loading {
-                        Text("Загрузка…").font(.riffCaption).foregroundStyle(Color.muted)
+                        Text(L("loading")).font(.riffCaption).foregroundStyle(Color.muted)
                     } else {
                         ArtistLine(track: track).font(.riffCaption)
                     }
@@ -34,7 +35,7 @@ struct CurrentTrack: View {
             Button { store.go(.tracks) } label: {
                 HStack(spacing: 12) {
                     Art(key: nil, size: 56)
-                    Text("Выберите трек").foregroundStyle(Color.muted)
+                    Text(L("select.a.track")).foregroundStyle(Color.muted)
                 }.padding(.leading, 16)
             }
         }

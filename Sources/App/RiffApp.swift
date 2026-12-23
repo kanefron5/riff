@@ -1,3 +1,5 @@
+import RiffLocalization
+import RiffLocalization
 import AlbumFeature
 import AlbumsFeature
 import AppKit
@@ -50,6 +52,7 @@ final class RiffDelegate: NSObject, NSApplicationDelegate {
 @main
 struct RiffApp: App {
     @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
+    @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
     let store: Store?
     let failure: String
     init() {
@@ -72,6 +75,8 @@ struct RiffApp: App {
         Window("Riff", id: "main") {
             if let store {
                 Shell()
+                    .environment(\.locale, (RiffLanguage(rawValue: language) ?? .system).locale)
+                    .id(language)
                     .modifier(ReleaseFeedUpdates(store: store))
                     .environment(store)
                     .preferredColorScheme(.dark)
@@ -88,7 +93,7 @@ struct RiffApp: App {
                         await store.start()
                     }
             } else {
-                ContentUnavailableView("Не удалось открыть медиатеку", systemImage: "externaldrive.badge.exclamationmark",
+                ContentUnavailableView(L("could.not.open.library"), systemImage: "externaldrive.badge.exclamationmark",
                                        description: Text(failure)).frame(width: 520, height: 300)
             }
         }
@@ -96,30 +101,30 @@ struct RiffApp: App {
         .defaultSize(width: 1110, height: 780)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Добавить папку…") { store?.pickFolder() }.keyboardShortcut("o")
-                Button("Новый плейлист…") { store?.dialog = .newPlaylist([]) }.keyboardShortcut("n")
+                Button(L("library.addFolder.menu")) { store?.pickFolder() }.keyboardShortcut("o")
+                Button(L("playlist.new.menu")) { store?.dialog = .newPlaylist([]) }.keyboardShortcut("n")
             }
             CommandGroup(replacing: .appSettings) {
-                Button("Настройки…") { store?.go(.settings) }.keyboardShortcut(",")
+                Button(L("settings.menu")) { store?.go(.settings) }.keyboardShortcut(",")
             }
-            CommandMenu("Медиатека") {
-                Button("Главная") { store?.go(.home) }.keyboardShortcut("1")
-                Button("Все треки") { store?.go(.tracks) }.keyboardShortcut("2")
-                Button("Любимые треки") { store?.go(.favorites) }.keyboardShortcut("3")
-                Button("История") { store?.go(.history) }.keyboardShortcut("4")
-                Button("Поиск") { store?.focusSearch() }.keyboardShortcut("f")
+            CommandMenu(L("settings.library.title")) {
+                Button(L("navigation.home")) { store?.go(.home) }.keyboardShortcut("1")
+                Button(L("all.tracks")) { store?.go(.tracks) }.keyboardShortcut("2")
+                Button(L("favorite.tracks")) { store?.go(.favorites) }.keyboardShortcut("3")
+                Button(L("history")) { store?.go(.history) }.keyboardShortcut("4")
+                Button(L("search")) { store?.focusSearch() }.keyboardShortcut("f")
                 Divider()
-                Button("Обновить папки") { store?.scanAll() }.keyboardShortcut("r")
-                Button("Назад") { store?.goBack() }.keyboardShortcut("[")
-                Button("Вперёд") { store?.goForward() }.keyboardShortcut("]")
+                Button(L("update.folders")) { store?.scanAll() }.keyboardShortcut("r")
+                Button(L("back")) { store?.goBack() }.keyboardShortcut("[")
+                Button(L("forward")) { store?.goForward() }.keyboardShortcut("]")
             }
-            CommandMenu("Воспроизведение") {
-                Button("Воспроизвести / пауза") { store?.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
-                Button("Следующий трек") { store?.player.next() }.keyboardShortcut(.rightArrow)
-                Button("Предыдущий трек") { store?.player.previous() }.keyboardShortcut(.leftArrow)
-                Button("Перемешать") { store?.player.toggleShuffle() }.keyboardShortcut("s")
-                Button("Повтор") { store?.player.cycleRepeat() }.keyboardShortcut("r", modifiers: [.command, .shift])
-                Button("Очередь") { store?.show(.queue) }.keyboardShortcut("j")
+            CommandMenu(L("settings.playback.title")) {
+                Button(L("play.pause")) { store?.togglePlayback() }.keyboardShortcut(.space, modifiers: [])
+                Button(L("next.track")) { store?.player.next() }.keyboardShortcut(.rightArrow)
+                Button(L("previous.track")) { store?.player.previous() }.keyboardShortcut(.leftArrow)
+                Button(L("shuffle")) { store?.player.toggleShuffle() }.keyboardShortcut("s")
+                Button(L("player.repeat.title")) { store?.player.cycleRepeat() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button(L("queue.title")) { store?.show(.queue) }.keyboardShortcut("j")
             }
         }
     }
@@ -230,7 +235,7 @@ struct Shell: View {
                         Button { store.show(.nowPlaying) } label: {
                             Image(systemName: "chevron.left").font(.riffLead).foregroundStyle(Color.muted)
                                 .frame(width: 32).frame(maxHeight: .infinity).contentShape(Rectangle())
-                        }.pane().help("Сейчас играет")
+                        }.pane().help(L("player.nowPlaying"))
                     }
                 }
                 .padding(.leading, 8).padding(.trailing, store.panel == nil ? 0 : 8)
@@ -254,7 +259,7 @@ struct Shell: View {
             DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
         }
         .alert("Riff", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
-            Button("Закрыть") { store.alert = nil }
+            Button(L("close")) { store.alert = nil }
         } message: { Text(store.alert ?? "") }
     }
 }
@@ -264,10 +269,10 @@ struct MainPage: View {
     var body: some View {
         switch store.libraryLaunchState {
         case .loading:
-            RiffProgressLabel("Загружаем медиатеку")
+            RiffProgressLabel(L("loading.library"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed:
-            Text("Не удалось загрузить медиатеку")
+            Text(L("could.not.load.library"))
                 .foregroundStyle(Color.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loaded:

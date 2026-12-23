@@ -1,3 +1,4 @@
+import RiffLocalization
 import Combine
 import Foundation
 import Observation
@@ -246,12 +247,12 @@ extension Store {
             switch state {
             case .ready:
                 return await recommendationsFor(.radio(seed.id), recent: recent, limit: 24)
-            case .silent: message("В треке тишина. Выберите другую песню для радио.")
-            case .unavailable: message("Трек недоступен для радио.")
+            case .silent: message(L("the.track.is.silent.choose"))
+            case .unavailable: message(L("track.unavailable.for.radio"))
             case .pending:
-                if paused { message("Анализ на паузе. Возобновите его в настройках и запустите радио снова.") }
-                else if offline(seed) { message("Подключите диск с треком и запустите радио снова.") }
-                else { message("Не удалось проанализировать трек для радио.") }
+                if paused { message(L("analysis.paused.resume.it.in")) }
+                else if offline(seed) { message(L("connect.the.drive.containing.the")) }
+                else { message(L("could.not.analyze.track.for")) }
             }
         } catch { if !Task.isCancelled { message(error.localizedDescription) } }
         return []
@@ -308,7 +309,7 @@ extension Store {
             let available = result.filter { !offline($0) && catalog.byID[$0.id] != nil }
             if !available.isEmpty { return available }
             if !Task.isCancelled {
-                message("Нет доступных треков для подбора. Проверьте индекс рекомендаций в настройках.")
+                message(L("no.tracks.available.for.selection"))
             }
         } catch { if !Task.isCancelled { message(error.localizedDescription) } }
         return []

@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import AppState
 import RiffDomain
@@ -7,7 +8,7 @@ final class HistoryViewModel: ListeningReport, @unchecked Sendable {
         let start: Date
         let ids: [String]
         var label: String {
-            "\(start.formatted(date: .abbreviated, time: .shortened)) • Запусков: \(ids.count)"
+            L("history.plays.summary", [String(describing: start.formatted(date: .abbreviated, time: .shortened)), String(describing: ids.count)])
         }
     }
 

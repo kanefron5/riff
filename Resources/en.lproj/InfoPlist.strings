@@ -1,0 +1,5 @@
+"NSRemovableVolumesUsageDescription" = "Riff reads music and artwork from selected folders on external drives.";
+"NSMusicUsageDescription" = "Riff opens the music files you select.";
+"NSDocumentsFolderUsageDescription" = "Riff looks for audio files in your selected music folders.";
+"NSDownloadsFolderUsageDescription" = "Riff looks for audio files in your selected music folders.";
+"NSDesktopFolderUsageDescription" = "Riff looks for audio files in your selected music folders.";

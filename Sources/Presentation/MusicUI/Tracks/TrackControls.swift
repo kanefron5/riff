@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -15,7 +16,7 @@ package struct ArtistLink: View {
     @State private var hovered = false
     package var body: some View {
         Button { store.go(.artist(name)) } label: {
-            Text(name).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
+            Text(MetadataPlaceholder.display(name)).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
         }.buttonStyle(.plain).handCursor().onHover { hovered = $0 }.help(name)
     }
 }
@@ -49,7 +50,7 @@ package struct FavoriteButton: View {
     var size: CGFloat = 16
     package var body: some View {
         let liked = store.liked(track)
-        Glyph(liked ? "checkmark.circle.fill" : "plus.circle", liked ? "Удалить из любимых" : "В любимые треки",
+        Glyph(liked ? "checkmark.circle.fill" : "plus.circle", liked ? L("remove.from.favorites") : L("add.to.favorites"),
               size: size, side: size+12, active: liked) { store.favorite(track) }
     }
 }

@@ -1,3 +1,4 @@
+import RiffLocalization
 import Combine
 import RiffDomain
 import RiffPlayback
@@ -62,7 +63,7 @@ struct SyncedLyrics: View {
                     Button {
                         following = true
                     } label: {
-                        Label("Синхронизация", systemImage: "waveform")
+                        Label(L("synchronization"), systemImage: "waveform")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 28).padding(.vertical, 14)
@@ -108,6 +109,6 @@ private struct LyricRow: View, Equatable {
         }
         .buttonStyle(RiffButtonStyle())
         .onHover { hovered = $0 }
-        .accessibilityHint("Перейти к строке")
+        .accessibilityHint(L("go.to.line"))
     }
 }

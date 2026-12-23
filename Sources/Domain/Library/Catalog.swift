@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 
 package enum Page: Hashable, Identifiable {
@@ -7,30 +8,30 @@ package enum Page: Hashable, Identifiable {
 
     package var name: String {
         switch self {
-        case .home: return "Главная"
-        case .releaseNews: return "Новые релизы"
-        case .tracks: return "Все треки"
-        case .artists: return "Исполнители"
-        case .albums: return "Альбомы"
-        case .playlists: return "Плейлисты"
-        case .favorites: return "Любимые треки"
-        case .replays: return "На повторе"
-        case .history: return "История"
-        case .profile: return "Мой музыкальный профиль"
-        case .settings: return "Настройки"
-        case .search: return "Поиск"
+        case .home: return L("navigation.home")
+        case .releaseNews: return L("releases.title")
+        case .tracks: return L("all.tracks")
+        case .artists: return L("artists")
+        case .albums: return L("albums")
+        case .playlists: return L("playlists")
+        case .favorites: return L("favorite.tracks")
+        case .replays: return L("on.repeat")
+        case .history: return L("history")
+        case .profile: return L("my.music.profile")
+        case .settings: return L("settings.title")
+        case .search: return L("search")
         case .artist(let name): return name
-        case .album: return "Альбом"
-        case .playlist: return "Плейлист"
+        case .album: return L("catalog.album.title")
+        case .playlist: return L("playlist.type")
         }
     }
 
     package var kind: String {
         switch self {
-        case .album: return "Альбом"
-        case .artist: return "Исполнитель"
-        case .favorites, .playlist, .replays: return "Плейлист"
-        default: return "Медиатека"
+        case .album: return L("catalog.album.title")
+        case .artist: return L("artist")
+        case .favorites, .playlist, .replays: return L("playlist.type")
+        default: return L("settings.library.title")
         }
     }
 
@@ -256,12 +257,17 @@ package func clockText(_ value: Double) -> String {
 
 package func durationText(_ seconds: Double) -> String {
     let n = seconds.isFinite ? Int(min(max(0, seconds), 1e12)) : 0
-    if n < 60 { return "\(n) сек." }
-    return n >= 3600 ? "\(n / 3600) ч. \(n / 60 % 60) мин." : "\(n / 60) мин."
+    if n < 60 { return L("sec", [String(describing: n)]) }
+    return n >= 3600 ? L("hr.min", [String(describing: n / 3600), String(describing: n / 60 % 60)]) : L("duration.minutes", [String(describing: n / 60)])
 }
 
 package func trackCount(_ n: Int) -> String {
+    if RiffLanguage.selected.locale.language.languageCode?.identifier == "en" {
+        return n == 1 ? L("track.count.oneWithNumber", [String(describing: n)]) : L("track.count.many", [String(describing: n)])
+    }
     let mod = n % 10
-    let word = (11...14).contains(n % 100) ? "треков" : mod == 1 ? "трек" : (2...4).contains(mod) ? "трека" : "треков"
-    return "\(n) \(word)"
+    if (11...14).contains(n % 100) { return L("track.count.many", [String(describing: n)]) }
+    if mod == 1 { return L("track.count.oneWithNumber", [String(describing: n)]) }
+    if (2...4).contains(mod) { return L("track.count.few", [String(describing: n)]) }
+    return L("track.count.many", [String(describing: n)])
 }

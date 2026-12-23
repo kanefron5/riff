@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import CollectionFeature
 import MusicUI
@@ -14,7 +15,7 @@ package struct SearchView: View {
         let catalog = store.catalog
         let query = store.query
         CollectionView(results: model.results, revision: model.revision, loading: model.loading || model.completedQuery != query) {
-            Text(query.isEmpty ? "Поиск по медиатеке" : "Результаты поиска")
+            Text(query.isEmpty ? L("search.library") : L("search.results"))
                 .font(.system(size: 28, weight: .bold)).padding(.horizontal, 20).padding(.top, 24)
             searchMatches
         }

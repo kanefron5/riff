@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -11,7 +12,7 @@ package struct PlaylistActions: View {
     @Environment(Store.self) var store
     var list: Playlist
     package var body: some View {
-        Button("Переименовать…") { store.dialog = .rename(list) }
-        Button("Удалить плейлист…", role: .destructive) { store.dialog = .delete(list) }
+        Button(L("rename")) { store.dialog = .rename(list) }
+        Button(L("playlist.delete.menu"), role: .destructive) { store.dialog = .delete(list) }
     }
 }

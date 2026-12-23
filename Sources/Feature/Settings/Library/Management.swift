@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -17,15 +18,15 @@ struct FolderRow: View {
                 }
                 Spacer(minLength: 0)
                 if store.scans[source.id] != nil {
-                    Glyph("stop.circle", "Остановить сканирование", size: 19) { store.cancelScan(source.id) }
+                    Glyph("stop.circle", L("stop.scanning"), size: 19) { store.cancelScan(source.id) }
                 } else {
-                    Glyph("arrow.clockwise", "Сканировать", size: 18) { store.scan(source.id) }.disabled(!source.online)
+                    Glyph("arrow.clockwise", L("scan"), size: 18) { store.scan(source.id) }.disabled(!source.online)
                 }
                 Menu {
-                    Button("Открыть в Finder") {
+                    Button(L("open.in.finder")) {
                         NSWorkspace.shared.open(URL(fileURLWithPath: source.path, isDirectory: true))
                     }.disabled(!source.online)
-                    Button("Убрать из медиатеки…", role: .destructive) { store.dialog = .remove(source) }
+                    Button(L("remove.from.library"), role: .destructive) { store.dialog = .remove(source) }
                         .disabled(store.scans[source.id] != nil)
                 } label: {
                     Image(systemName: "ellipsis").icon(18, weight: .bold)
@@ -35,19 +36,19 @@ struct FolderRow: View {
             HStack(spacing: 10) {
                 Text(trackCount(store.catalog.sourceCounts[source.id] ?? 0)).bold()
                 Spacer()
-                Toggle("Автообновление", isOn: Binding(get: { source.automatic }, set: { store.automatic(source, enabled: $0) })).handCursor()
+                Toggle(L("auto.update"), isOn: Binding(get: { source.automatic }, set: { store.automatic(source, enabled: $0) })).handCursor()
                     .toggleStyle(.switch).controlSize(.small).fixedSize()
             }
             if !source.online {
-                Text("Папка недоступна. Ждём подключения диска.").foregroundStyle(.orange)
+                Text(L("folder.unavailable.waiting.for.drive")).foregroundStyle(.orange)
             } else if let n = store.scans[source.id] {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Сканирование • обработано файлов \(n)")
+                    Text(L("scanning.files.processed", [String(describing: n)]))
                 }.foregroundStyle(Color.muted)
             } else if let date = source.lastScan {
-                Text("Обновлено \(date.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(Color.muted)
-            } else { Text("Сканирование не завершено").foregroundStyle(Color.muted) }
+                Text(L("library.updatedAt", [String(describing: date.formatted(date: .abbreviated, time: .shortened))])).foregroundStyle(Color.muted)
+            } else { Text(L("scan.incomplete")).foregroundStyle(Color.muted) }
             if let error = store.report[source.id] { Text(error).foregroundStyle(.orange) }
         }.padding(17).background(Color(hex: 0x222222), in: RoundedRectangle(cornerRadius: 10))
     }

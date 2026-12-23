@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import MusicUI
 import RiffDomain
@@ -16,7 +17,7 @@ struct FeaturedAlbum: View {
                 HStack(spacing: 12) {
                     Art(key: track.artwork, size: 48, artist: true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Недавно добавлено").font(.riffCaption).foregroundStyle(Color.muted)
+                        Text(L("recently.added")).font(.riffCaption).foregroundStyle(Color.muted)
                         Text(artist).font(.riffHeading).lineLimit(1)
                     }
                 }
@@ -26,10 +27,10 @@ struct FeaturedAlbum: View {
                     Art(key: track.artwork, size: max(115, min(220, width * 0.36))).shadow(color: .black.opacity(0.6), radius: 16)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text((album.count > 1 ? "Альбом" : "Сингл") + " • " + track.artist)
+                    Text((album.count > 1 ? L("catalog.album.title") : L("single")) + " • " + MetadataPlaceholder.display(track.artist))
                         .foregroundStyle(Color.muted).lineLimit(1)
                     Button { store.go(.album(track.albumKey)) } label: {
-                        Text(track.album).font(.riffHeading).lineLimit(2)
+                        Text(MetadataPlaceholder.display(track.album)).font(.riffHeading).lineLimit(2)
                     }
                     HStack(spacing: 18) {
                         CollectionPlayControl(store: store, tracks: album).button(side: 32, light: true)

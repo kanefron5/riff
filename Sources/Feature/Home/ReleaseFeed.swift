@@ -1,3 +1,4 @@
+import RiffLocalization
 import Foundation
 import Observation
 import RiffDomain
@@ -30,13 +31,13 @@ final class ReleaseFeed {
     @ObservationIgnored private var nextScan = Date.distantFuture
 
     var failureTitle: String {
-        checked == total ? "Не удалось обновить: \(remaining)" : "Не удалось проверить: \(remaining)"
+        checked == total ? L("could.not.update", [String(describing: remaining)]) : L("could.not.check", [String(describing: remaining)])
     }
 
     var progressValue: Int { refreshing ? updated : checked }
     var progressTotal: Int { refreshing ? updateTotal : total }
     var progressTitle: String {
-        "\(refreshing ? "Обновлено" : "Проверено"): \(progressValue) из \(progressTotal)"
+        L("of", [String(describing: refreshing ? L("releases.updated") : L("checked")), String(describing: progressValue), String(describing: progressTotal)])
     }
 
     func start(catalog: Catalog, years: Int, retry: Bool = false) {
@@ -54,7 +55,7 @@ final class ReleaseFeed {
             libraryRevision = catalog.revision
         }
         let names = Array(Set(catalog.tracks.map(\.creditedArtist)))
-            .filter { !$0.isEmpty && $0 != "Неизвестный исполнитель" }.sorted()
+            .filter { !$0.isEmpty && $0 != MetadataPlaceholder.artist }.sorted()
         if timer == nil {
             timer = Task {
                 while !Task.isCancelled {

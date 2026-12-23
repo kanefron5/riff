@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppKit
 
 extension Store {
@@ -45,7 +46,7 @@ extension Store {
             if found != sources {
                 for s in found where !s.online && sources.contains(where: { $0.id == s.id && $0.online }) {
                     scanning.tasks[s.id]?.cancel()
-                    message("«\(s.name)» отключена. Медиатека сохранена.")
+                    message(L("disconnected.library.preserved", [String(describing: s.name)]))
                 }
                 // lastScan and automatic do not affect playback or analysis.
                 let availabilityChanged = !sources.elementsEqual(found) {
@@ -67,10 +68,10 @@ extension Store {
         picker.canChooseDirectories = true
         picker.allowsMultipleSelection = true
         picker.canCreateDirectories = false
-        picker.title = "Добавить папки с музыкой"
-        picker.prompt = "Добавить"
-        picker.message = "Выберите папки на Mac или внешнем диске. Riff проверит и вложенные папки."
-        let checkbox = NSButton(checkboxWithTitle: "Обновлять при запуске и каждые 10 минут", target: nil, action: nil)
+        picker.title = L("add.music.folders")
+        picker.prompt = L("add")
+        picker.message = L("library.folderPicker.description")
+        let checkbox = NSButton(checkboxWithTitle: L("update.at.launch.and.every"), target: nil, action: nil)
         checkbox.state = .on
         checkbox.sizeToFit()
         let box = NSView(frame: NSRect(x: 0, y: 0, width: checkbox.frame.width + 16, height: 36))
@@ -112,8 +113,8 @@ extension Store {
                     Task { @MainActor [weak self] in if self?.scans[id] != nil { self?.scans[id] = n } }
                 }
                 try await applyScan(result, sourceID: id)
-                if result.errors > 0 { report[id] = "Не удалось прочитать файлов: \(result.errors)" }
-                else if page == .settings { message("Медиатека обновлена") }
+                if result.errors > 0 { report[id] = L("could.not.read.files", [String(describing: result.errors)]) }
+                else if page == .settings { message(L("library.updated")) }
             } catch {
                 if !Task.isCancelled { report[id] = error.localizedDescription }
                 await checkVolumes()

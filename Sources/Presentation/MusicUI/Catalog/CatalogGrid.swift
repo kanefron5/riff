@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -53,7 +54,7 @@ package struct CatalogGrid: View {
         Button { store.go(page) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 Cover(page: page, size: size).shadow(color: .black.opacity(0.35), radius: 8).padding(.bottom, 6)
-                Text(catalog.title(page)).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                Text(MetadataPlaceholder.display(catalog.title(page))).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 if case .album(let key) = page {
                     Text(subtitle(catalog.albums[key] ?? [])).lineLimit(1).foregroundStyle(Color.muted)
                 } else { Text(page.kind).foregroundStyle(Color.muted) }
@@ -64,7 +65,7 @@ package struct CatalogGrid: View {
     }
 
     private func subtitle(_ tracks: [Track]) -> String {
-        guard discography else { return tracks.first?.creditedArtist ?? "" }
+        guard discography else { return MetadataPlaceholder.display(tracks.first?.creditedArtist ?? "") }
         let count = trackCount(tracks.count)
         guard let year = tracks.first?.year, year > 0 else { return count }
         return "\(year) • \(count)"
@@ -114,7 +115,7 @@ package struct CatalogCarousel<Content: View>: View {
     }
 
     private func arrow(forward: Bool) -> some View {
-        Glyph(forward ? "chevron.right" : "chevron.left", forward ? "Дальше" : "Назад", side: 34) {
+        Glyph(forward ? "chevron.right" : "chevron.left", forward ? L("next") : L("back"), side: 34) {
             let index = forward ? floor(bounds.offset / step + 0.01) + 1 : ceil(bounds.offset / step - 0.01) - 1
             withAnimation(.easeOut(duration: 0.22)) {
                 position.scrollTo(x: min(bounds.end, max(0, index * step)))

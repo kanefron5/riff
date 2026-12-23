@@ -1,3 +1,4 @@
+import RiffLocalization
 import AppState
 import RiffDomain
 import RiffUI
@@ -46,13 +47,13 @@ package struct LyricsView: View {
                 HStack {
                     Text(title).font(.headline).lineLimit(1)
                     Spacer()
-                    Glyph("minus.magnifyingglass", "Уменьшить шрифт") {
+                    Glyph("minus.magnifyingglass", L("decrease.font.size")) {
                         zoom -= 1
                     }.disabled(zoom <= -6)
-                    Glyph("plus.magnifyingglass", "Увеличить шрифт") {
+                    Glyph("plus.magnifyingglass", L("increase.font.size")) {
                         zoom += 1
                     }.disabled(zoom >= 6)
-                    Glyph("xmark", "Закрыть текст песни") {
+                    Glyph("xmark", L("close.lyrics")) {
                         store.showingLyrics = false
                     }
                 }
@@ -74,7 +75,7 @@ struct LyricsCredit: View {
     package var body: some View {
         if let source = lyrics.source {
             HStack(spacing: 4) {
-                Text("Источник:")
+                Text(L("source"))
                 if let url = lyrics.url {
                     Link(source, destination: url).handCursor()
                 } else {
