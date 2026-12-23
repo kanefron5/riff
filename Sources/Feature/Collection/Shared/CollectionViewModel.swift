@@ -2,6 +2,7 @@ import Foundation
 import AppState
 import Observation
 import RiffDomain
+import RiffUI
 
 @MainActor @Observable final class CollectionViewModel {
     private let entry: NavigationEntry
@@ -29,8 +30,15 @@ import RiffDomain
         let genre: String?
         let filter: String
         let sort: TrackSortOrder
+
+        func matchesExceptHistory(_ other: Self) -> Bool {
+            catalog == other.catalog && albumArtistsOnly == other.albumArtistsOnly &&
+            page == other.page && search == other.search && genre == other.genre &&
+            filter == other.filter && sort == other.sort
+        }
     }
 
+    private(set) var layoutID = UUID()
     private(set) var snapshot: (Key, HistoryStats, CollectionContent)?
     private var requested: Key?
 
@@ -53,6 +61,17 @@ import RiffDomain
             await task.value
         } onCancel: { task.cancel() }
         guard !Task.isCancelled, requested == key, let result else { return }
+        if let previous = snapshot {
+            let historyOnly = key.matchesExceptHistory(previous.0) && key.history != previous.0.history
+            let sameRows = historyOnly && previous.2.shown == result.2.shown &&
+                result.2.shown.allSatisfy {
+                    previous.1.perTrack[$0.id]?.times == result.1.perTrack[$0.id]?.times
+                }
+            SwipeTrace.record("collection.snapshot historyOnly=\(historyOnly) sameRows=\(sameRows)")
+            if !sameRows { layoutID = UUID() }
+        } else {
+            layoutID = UUID()
+        }
         snapshot = result
     }
 

@@ -101,6 +101,6 @@ package struct RankedTrackRow: View {
                 Spacer()
                 Image(systemName: "play.fill")
             }.contentShape(Rectangle())
-        }.buttonStyle(.plain).handCursor()
+        }.buttonStyle(.plain).handCursor().trackSwipeActions(track)
     }
 }

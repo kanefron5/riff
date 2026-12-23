@@ -460,3 +460,5 @@
 
 "update.skip" = "Skip this version";
 "update.tomorrow" = "Remind me tomorrow";
+
+"undo.removal" = "Undo removal";

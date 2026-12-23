@@ -122,6 +122,7 @@ let package = Package(
             "RiffDomain",
             "RiffNetwork",
             "RiffPlayback",
+            "RiffUI",
             "SearchFeature",
             "SettingsFeature",
             "SidebarFeature"

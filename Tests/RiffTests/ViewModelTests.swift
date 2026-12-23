@@ -76,6 +76,24 @@ final class ViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testListeningProgressKeepsCollectionLayout() async {
+        let catalog = Catalog([track])
+        let model = CollectionViewModel()
+        var listen = Listen(id: "listen", trackID: track.id, started: .now, seconds: 5, repeated: false)
+        await model.update(page: .artist(track.artist), catalog: catalog, history: [listen],
+                           historyRevision: UUID(), search: [], revision: catalog.revision)
+        let layout = model.layoutID
+        listen.seconds = 10
+        await model.update(page: .artist(track.artist), catalog: catalog, history: [listen],
+                           historyRevision: UUID(), search: [], revision: catalog.revision)
+        XCTAssertEqual(model.layoutID, layout)
+        let second = Listen(id: "second", trackID: track.id, started: .now, seconds: 1, repeated: false)
+        await model.update(page: .artist(track.artist), catalog: catalog, history: [second, listen],
+                           historyRevision: UUID(), search: [], revision: catalog.revision)
+        XCTAssertNotEqual(model.layoutID, layout)
+    }
+
+    @MainActor
     func testLatestCollectionAndSearchRequestsWin() async {
         var path = track
         path.id = "2"

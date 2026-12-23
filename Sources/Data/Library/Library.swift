@@ -232,6 +232,10 @@ package actor Library: LibraryRepository {
         }.first ?? nil
     }
 
+    package func setLikedDate(_ trackID: String, _ date: Date?) throws {
+        try db.execute("UPDATE tracks SET liked=? WHERE id=?", [date.map(SQLValue.date) ?? .null, .text(trackID)])
+    }
+
     private func playlistName(_ input: String) throws -> String {
         let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw LibraryError(L("enter.a.playlist.name")) }

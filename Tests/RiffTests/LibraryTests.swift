@@ -11,6 +11,33 @@ import XCTest
 
 final class LibraryTests: XCTestCase {
     @MainActor
+    func testUndoFavoriteRemovalRestoresOriginalDateAndPosition() async throws {
+        let db = try library()
+        try write("first.mp3", "First")
+        try write("second.mp3", "Second")
+        try write("third.mp3", "Third")
+        let source = try await db.add(music, automatic: false)
+        _ = try await db.scan(source.id) { _ in }
+        let tracks = try await db.snapshot().tracks.sorted { $0.title < $1.title }
+        XCTAssertEqual(tracks.count, 3)
+        let dates = [Date(timeIntervalSince1970: 100), Date(timeIntervalSince1970: 200), Date(timeIntervalSince1970: 300)]
+        for (track, date) in zip(tracks, dates) { try await db.setLikedDate(track.id, date) }
+        let store = Store(library: db, systemIntegration: false)
+        try await store.reload(index: false)
+        let original = store.catalog.favorites.map(\.id)
+        store.removeFavoriteWithUndo(tracks[1])
+        await store.finishWrites()
+        XCTAssertNotNil(store.toastUndo)
+        XCTAssertEqual(store.catalog.favorites.count, 2)
+        store.undoMessage()
+        await store.finishWrites()
+        XCTAssertEqual(store.catalog.favorites.map(\.id), original)
+        let saved = try await db.snapshot().tracks.first { $0.id == tracks[1].id }
+        XCTAssertEqual(saved?.liked, dates[1])
+        await store.shutdown()
+    }
+
+    @MainActor
     func testLaunchLoadsCatalogBeforeShowingEmptyState() async throws {
         let db = try library()
         let empty = Store(library: db, systemIntegration: false)

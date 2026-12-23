@@ -261,9 +261,20 @@ struct Shell: View {
                         .pane()
                         .overlay(alignment: .bottom) {
                             if let text = store.toast {
-                                Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(.black)
-                                    .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
-                                    .shadow(radius: 18).padding(18).allowsHitTesting(false)
+                                HStack(spacing: 12) {
+                                    Text(text).font(.system(size: 14, weight: .semibold))
+                                    if store.toastUndo != nil {
+                                        Button { store.undoMessage() } label: {
+                                            Image(systemName: "xmark.circle.fill").font(.system(size: 18))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help(L("undo.removal"))
+                                        .accessibilityLabel(L("undo.removal"))
+                                    }
+                                }
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 18).padding(.vertical, 12).background(.white, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+                                .shadow(radius: 18).padding(18)
                             }
                         }
                     if let panel = store.panel {

@@ -35,6 +35,7 @@ package final class Store {
     package var dialog: Dialog?
     package var alert: String?
     package var toast: String?
+    package private(set) var toastUndo: (() -> Void)?
     package var navigation = NavigationEntry(.home)
     package var page: Page { navigation.page }
     package var back: [NavigationEntry] = []
@@ -211,13 +212,22 @@ package final class Store {
 
     package func storageUsage() async -> StorageUsage? { await library.storageUsage() }
 
-    package func message(_ text: String) {
+    package func message(_ text: String, undo: (() -> Void)? = nil) {
         toastTask?.cancel()
+        toastUndo = undo
         toast = text
         toastTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { toast = nil }
+            if !Task.isCancelled { toast = nil; toastUndo = nil }
         }
+    }
+
+    package func undoMessage() {
+        let action = toastUndo
+        toastTask?.cancel()
+        toast = nil
+        toastUndo = nil
+        action?()
     }
 
     package func start() async {

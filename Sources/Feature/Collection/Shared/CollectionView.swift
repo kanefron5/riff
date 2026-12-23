@@ -76,7 +76,7 @@ private struct CollectionContentView<Supplement: View>: View {
         let loading: Bool
     }
     private struct TableVersion: Equatable {
-        let key: CollectionViewModel.Key
+        let layout: UUID
         let width: CGFloat
     }
 
@@ -159,7 +159,7 @@ private struct CollectionContentView<Supplement: View>: View {
                         if !shown.isEmpty {
                             let count = collapsible && !store.navigation.expanded ? previewCount : shown.count
                             let list = playlist
-                            ReusableTable(version: TableVersion(key: key, width: width), count: count,
+                            ReusableTable(version: TableVersion(layout: model.layoutID, width: width), count: count,
                                           height: rowHeight, embedded: true) { index in
                                 let track = shown[index]
                                 SongRow(track: track, position: index, width: width, page: page, playlist: list, lyricMatch: lyricIDs.contains(track.id), height: rowHeight,

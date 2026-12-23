@@ -179,6 +179,24 @@ extension Store {
         }
     }
 
+    package func removeFavoriteWithUndo(_ track: Track) {
+        edit { db in
+            guard let previousDate = self.catalog.byID[track.id]?.liked else { return }
+            _ = try await db.like(track.id, false)
+            self.catalog.updateLike(track.id, liked: nil)
+            self.updateWeights()
+            self.message(L("removed.from.favorite.tracks"), undo: { [weak store = self] in
+                guard let store else { return }
+                store.edit { [store] db in
+                    try await db.setLikedDate(track.id, previousDate)
+                    store.catalog.updateLike(track.id, liked: previousDate)
+                    store.updateWeights()
+                    store.message(L("added.to.favorite.tracks"))
+                }
+            })
+        }
+    }
+
     package func refreshWeightLog() {
         if weightLog.enabled { weightLog.update(catalog, listens) }
     }

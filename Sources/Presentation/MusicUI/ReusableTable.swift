@@ -90,7 +90,8 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         let source = context.coordinator
         (table as? ReorderTableView)?.reorder = reorder
         let first = source.version == nil
-        let layoutChanged = source.version != version || table.rowHeight != height || source.count != count
+        let versionChanged = source.version != version
+        let layoutChanged = versionChanged || table.rowHeight != height || source.count != count
         guard layoutChanged || source.rowUpdate != rowUpdate else { return }
         source.rowUpdate = rowUpdate
         source.version = version
@@ -102,11 +103,13 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         }
         if !layoutChanged {
             if let rowUpdate, (0..<count).contains(rowUpdate.index) {
+                SwipeTrace.record("table.reloadRow index=\(rowUpdate.index)")
                 table.reloadData(forRowIndexes: IndexSet(integer: rowUpdate.index), columnIndexes: IndexSet(integer: 0))
             }
             return
         }
         table.rowHeight = height
+        SwipeTrace.record("table.reload count=\(count) versionChanged=\(versionChanged) first=\(first)")
         table.reloadData()
         // Resolve estimated offsets before the outer scroll view positions mixed-height rows.
         if heights != nil {
@@ -132,6 +135,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         package func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row index: Int) -> NSView? {
             guard let view = row?(index) else { return nil }
             if let host = tableView.makeView(withIdentifier: Self.cellID, owner: nil) as? NSHostingView<AnyView> {
+                SwipeTrace.record("table.reuse row=\(index)")
                 host.rootView = view
                 return host
             }

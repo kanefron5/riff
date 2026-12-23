@@ -112,5 +112,6 @@ package struct SongRow: View {
         .riffHover { hovered = $0 }
         .handCursor().onTapGesture(count: 2) { play() }
         .contextMenu { TrackActions(track: track, playlist: playlist) }
+        .trackSwipeActions(track)
     }
 }

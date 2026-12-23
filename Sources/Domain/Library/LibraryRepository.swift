@@ -27,6 +27,7 @@ package protocol LibraryRepository: PlaylistRepository, LyricsRepository, AudioI
     func playlist(id: String) throws -> Playlist?
     func snapshot(includingHistory: Bool) throws -> Snapshot
     @discardableResult func like(_ trackID: String, _ liked: Bool) throws -> Date?
+    func setLikedDate(_ trackID: String, _ date: Date?) throws
     func deleteListens(_ ids: Set<String>) throws
     func record(_ listen: Listen) throws
 }

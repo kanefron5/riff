@@ -51,7 +51,7 @@ package struct PlaybackQueue: View {
                                       if i == player.index { player.toggle() }
                                       else { player.play(at: i) }
                                   }, remove: { player.remove(at: i) })
-                        .id(t.id).contextMenu { TrackActions(track: t) }
+                        .id(t.id).contextMenu { TrackActions(track: t) }.trackSwipeActions(t)
                 }
             }.padding(.horizontal, 7)
         }
