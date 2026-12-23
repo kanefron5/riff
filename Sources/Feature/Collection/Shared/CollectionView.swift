@@ -17,8 +17,8 @@ package struct CollectionView<Supplement: View>: View {
                                        emptyHint: emptyHint, footer: footer) }
     }
 
-    package init(results: [Track], revision: UUID, loading: Bool, @ViewBuilder header: @escaping () -> Supplement) {
-        make = { CollectionContentView(entry: $0, results: results, revision: revision, loading: loading, header: header) }
+    package init(results: [Track], revision: UUID, loading: Bool, lyricIDs: Set<String> = [], @ViewBuilder header: @escaping () -> Supplement) {
+        make = { CollectionContentView(entry: $0, results: results, revision: revision, loading: loading, lyricIDs: lyricIDs, header: header) }
     }
 
     package var body: some View { make(store.navigation) }
@@ -38,14 +38,16 @@ private struct CollectionContentView<Supplement: View>: View {
         self.colors = colors
         self.emptyTitle = emptyTitle
         self.emptyHint = emptyHint
+        lyricIDs = []
         searchResults = []
         searchRevision = nil
         searchingNow = false
         supplement = footer
     }
 
-    init(entry: NavigationEntry, results: [Track], revision: UUID, loading: Bool, @ViewBuilder header: @escaping () -> Supplement) {
+    init(entry: NavigationEntry, results: [Track], revision: UUID, loading: Bool, lyricIDs: Set<String>, @ViewBuilder header: @escaping () -> Supplement) {
         _model = State(initialValue: CollectionViewModel(entry: entry))
+        self.lyricIDs = lyricIDs
         page = .search
         searchResults = results
         searchRevision = revision
@@ -56,6 +58,8 @@ private struct CollectionContentView<Supplement: View>: View {
         supplement = { _ in header() }
     }
 
+    private var rowHeight: CGFloat { lyricIDs.isEmpty ? 56 : 76 }
+    private let lyricIDs: Set<String>
     private let searchResults: [Track]
     private let searchRevision: UUID?
     private let searchingNow: Bool
@@ -156,13 +160,13 @@ private struct CollectionContentView<Supplement: View>: View {
                             let count = collapsible && !store.navigation.expanded ? previewCount : shown.count
                             let list = playlist
                             ReusableTable(version: TableVersion(key: key, width: width), count: count,
-                                          height: 56, embedded: true) { index in
+                                          height: rowHeight, embedded: true) { index in
                                 let track = shown[index]
-                                SongRow(track: track, position: index, width: width, page: page, playlist: list,
+                                SongRow(track: track, position: index, width: width, page: page, playlist: list, lyricMatch: lyricIDs.contains(track.id), height: rowHeight,
                                         count: stats.perTrack[track.id]?.times ?? 0) {
                                     store.player.play(shown, at: index)
                                 }.id(track.id)
-                            }.frame(height: CGFloat(count) * 56)
+                            }.frame(height: CGFloat(count) * rowHeight)
                                 .onGeometryChange(for: CGFloat.self) {
                                     $0.frame(in: .named("collectionScroll")).minY
                                 } action: { y in
@@ -197,7 +201,7 @@ private struct CollectionContentView<Supplement: View>: View {
                 guard restored else { return }
                 var saved = NavigationScroll()
                 saved.offset = y
-                let index = Int(max(0, y - tableTop) / 56)
+                let index = Int(max(0, y - tableTop) / rowHeight)
                 if y >= tableTop, index < shown.count {
                     saved.row = index
                     saved.trackID = shown[index].id

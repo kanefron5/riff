@@ -50,7 +50,10 @@ extension Library {
         if let result {
             try db.transaction {
                 try db.execute("""
-                    INSERT OR REPLACE INTO lyrics(track_id,source,text,url,fetched_at,tag_key) VALUES(?,?,?,?,?,?)
+                    INSERT INTO lyrics(track_id,source,text,url,fetched_at,tag_key) VALUES(?,?,?,?,?,?)
+                    ON CONFLICT(track_id) DO UPDATE SET source=excluded.source,text=excluded.text,url=excluded.url,
+                        fetched_at=excluded.fetched_at,tag_key=excluded.tag_key
+                    WHERE lyrics.source != 'embedded'
                     """, [.text(id), .text(result.source), .text(result.text), .string(result.url), .date(Date()), .text(key)])
                 try db.execute("DELETE FROM lyrics_miss WHERE track_id=?", [.text(id)])
             }
@@ -63,7 +66,7 @@ extension Library {
 
     package func clearLyricsCache() throws {
         try db.transaction {
-            try db.execute("DELETE FROM lyrics")
+            try db.execute("DELETE FROM lyrics WHERE source != 'embedded'")
             try db.execute("DELETE FROM lyrics_miss")
         }
         lyricsGeneration += 1

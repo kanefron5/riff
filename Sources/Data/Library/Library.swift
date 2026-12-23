@@ -100,9 +100,9 @@ package actor Library: LibraryRepository {
             throw LibraryScanner.interrupted
         }
         let previous = try db.query("""
-            SELECT id,path,identity,signature,artwork,visible FROM tracks WHERE source_id=?
+            SELECT id,path,identity,signature,artwork,visible,lyrics_checked FROM tracks WHERE source_id=?
             """, [.text(id)]) { row in
-            LibraryScanner.Previous(id: row.text(0), path: row.text(1), identity: row.text(2), signature: row.text(3),
+            LibraryScanner.Previous(id: row.text(0), path: row.text(1), identity: row.text(2), signature: row.flag(6) ? row.text(3) : "",
                                     artwork: row.string(4), visible: row.flag(5))
         }
         let token = UUID()
@@ -135,6 +135,16 @@ package actor Library: LibraryRepository {
                           .text(tags.title), .text(tags.artist), .text(tags.album), .text(tags.albumArtist),
                           .text(tags.genre), .integer(Int64(tags.year)), .integer(Int64(tags.disc)),
                           .integer(Int64(tags.number)), .real(tags.duration), .string(tags.artwork), .date(date)])
+                try db.execute("UPDATE tracks SET lyrics_checked=1 WHERE id=?", [.text(change.id)])
+                if let lyrics = tags.lyrics, !lyrics.isEmpty {
+                    try db.execute("""
+                        INSERT INTO lyrics(track_id,text,source,fetched_at,tag_key) VALUES(?,?,'embedded',?, '')
+                        ON CONFLICT(track_id) DO UPDATE SET text=excluded.text,source=excluded.source,
+                            fetched_at=excluded.fetched_at,tag_key=excluded.tag_key,url=NULL
+                        """, [.text(change.id), .text(lyrics), .date(date)])
+                } else {
+                    try db.execute("DELETE FROM lyrics WHERE track_id=? AND source='embedded'", [.text(change.id)])
+                }
             }
             for track in batch.restored {
                 try db.execute("UPDATE tracks SET visible=1 WHERE id=?", [.text(track)])
@@ -310,6 +320,7 @@ private extension LibrarySQLite {
             // write explicit column lists. Defaults keep those writes valid.
             try transaction {
                 try createLyricsTables()
+                try createLyricSearch()
                 try execute("""
                     CREATE TABLE IF NOT EXISTS loudness(
                         track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,

@@ -62,6 +62,7 @@ package struct AudioTags: Sendable {
     package var number: Int
     package var duration: Double
     package var artwork: String?
+    package var lyrics: String? = nil
 }
 
 package struct Track: Identifiable, Hashable, Sendable {

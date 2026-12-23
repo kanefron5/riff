@@ -410,3 +410,9 @@
 "your.library.has.full.analysis" = " В вашей медиатеке %@. На полный анализ потребуется %@.";
 "your.music.on.this.mac" = "Ваша музыка на этом Mac";
 "your.sound" = "Твоё звучание";
+
+"lyrics.online.search" = "Онлайн-поиск по тексту";
+
+"lyrics.online.search.detail" = "Отправлять запросы по тексту в Genius после паузы при вводе.";
+
+"lyrics.search.match" = "Совпадение в тексте";

@@ -45,8 +45,10 @@ final class LibraryTests: XCTestCase {
             let title = try String(contentsOf: url, encoding: .utf8)
             guard title != "corrupt" else { throw Metadata.Failure.unreadable }
             let cover = try sidecar.map { try String(contentsOf: $0, encoding: .utf8) }
-            return AudioTags(title: title, artist: "Артист", album: "Альбом", albumArtist: "Группа",
+            var tags = AudioTags(title: title, artist: "Артист", album: "Альбом", albumArtist: "Группа",
                              genre: cover ?? "Рок", year: 2003, disc: 1, number: 2, duration: 123.5, artwork: nil)
+            if title == "Embedded" { tags.lyrics = "Мне чтобы кончить песню" }
+            return tags
         }
     }
 
@@ -733,6 +735,31 @@ final class LibraryTests: XCTestCase {
         XCTAssertTrue(try db.audioVectors().isEmpty)
         let outdated = try await second.indexItems()
         XCTAssertFalse(outdated.contains(where: \.ready))
+    }
+
+    func testLyricsSearchIndexesTagsAndDownloadedText() async throws {
+        let db = try library()
+        let source = try await db.add(music, automatic: true)
+        let file = try write("a.mp3", "Embedded")
+        try write("b.mp3", "Downloaded")
+        _ = try await db.scan(source.id) { _ in }
+        let tracks = try await db.snapshot().tracks
+        let embedded = try XCTUnwrap(tracks.first { $0.title == "Embedded" })
+        let downloaded = try XCTUnwrap(tracks.first { $0.title == "Downloaded" })
+        let initial = try await db.searchLyrics("мне конч")
+        XCTAssertEqual(initial, [embedded.id])
+        _ = try await db.downloadedLyrics(for: downloaded) { _ in
+            DownloadedLyrics(text: "Другая песня", source: "LRCLIB", url: nil)
+        }
+        let both = try await db.searchLyrics("песн")
+        XCTAssertEqual(Set(both), Set([embedded.id, downloaded.id]))
+        try await db.clearLyricsCache()
+        let afterClear = try await db.searchLyrics("песн")
+        XCTAssertEqual(afterClear, [embedded.id])
+        try Data("No embedded text".utf8).write(to: file)
+        _ = try await db.scan(source.id) { _ in }
+        let afterEdit = try await db.searchLyrics("кончить")
+        XCTAssertTrue(afterEdit.isEmpty)
     }
 
     func testLyricsFallbackAndInvalidResponse() throws {

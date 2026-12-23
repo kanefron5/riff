@@ -63,3 +63,13 @@ package struct SongLyrics {
         }
     }
 }
+
+package struct LyricSearchHit: Sendable {
+    package let title: String
+    package let artist: String
+
+    package init(title: String, artist: String) {
+        self.title = title
+        self.artist = artist
+    }
+}

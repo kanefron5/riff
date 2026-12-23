@@ -114,6 +114,11 @@ package final class Store {
             player.streamingGain = streamingGain
         }
     }
+    package var onlineLyricSearch = UserDefaults.standard.bool(forKey: "developer.onlineLyricSearch") {
+        didSet { UserDefaults.standard.set(onlineLyricSearch, forKey: "developer.onlineLyricSearch") }
+    }
+    package func localLyricIDs(_ query: String) async throws -> [String] { try await library.searchLyrics(query) }
+    package func remoteLyricHits(_ query: String) async throws -> [LyricSearchHit] { try await library.onlineLyricSearch(query) }
     package var showGainIndicator = UserDefaults.standard.bool(forKey: "developer.showGain") {
         didSet { UserDefaults.standard.set(showGainIndicator, forKey: "developer.showGain") }
     }

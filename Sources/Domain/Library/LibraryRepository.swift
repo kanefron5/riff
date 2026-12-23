@@ -45,6 +45,8 @@ package protocol PlaylistRepository: Actor {
 }
 
 package protocol LyricsRepository: Actor {
+    func searchLyrics(_ query: String) throws -> [String]
+    func onlineLyricSearch(_ query: String) async throws -> [LyricSearchHit]
     func cachedOrRemoteLyrics(for track: Track) async throws -> DownloadedLyrics?
     nonisolated func embeddedLyrics(at url: URL) async -> String?
     func clearLyricsCache() throws

@@ -1,5 +1,7 @@
 import Foundation
 import RiffDomain
+import AppState
+import RiffData
 import XCTest
 @testable import CollectionFeature
 @testable import HistoryFeature
@@ -119,12 +121,24 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(model.sections(sources: []), SettingsSection.allCases)
     }
 
-    @MainActor func testCancelledSearchPreservesLastResult() async {
+    func testGeniusTranslatedTitlesMatchWithoutMixingVersions() {
+        let song = Track(id: "b", sourceID: "s", path: "b", title: "Батареи", artist: "Нервы",
+                         album: "Всё что вокруг", albumArtist: "", genre: "", year: 0, disc: 1,
+                         number: 1, duration: 80, artwork: nil, added: .distantPast, liked: nil)
+        let catalog = Catalog([song])
+        XCTAssertEqual(catalog.matchLyricHits([LyricSearchHit(title: "Батареи (Batteries)", artist: "Нервы (Nervy)")]), [song])
+        XCTAssertTrue(catalog.matchLyricHits([LyricSearchHit(title: "Батареи (Live version)", artist: "Нервы")]).isEmpty)
+    }
+
+    @MainActor func testCancelledSearchPreservesLastResult() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = Store(library: try Library(directory: directory), systemIntegration: false)
         let model = SearchViewModel()
         let catalog = Catalog([track])
-        await model.search("Song", catalog: catalog)
+        await model.search("Song", catalog: catalog, store: store)
         let revision = model.revision
-        let request = Task { await model.search("missing", catalog: catalog) }
+        let request = Task { await model.search("missing", catalog: catalog, store: store) }
         request.cancel()
         await request.value
         XCTAssertEqual(model.results, [track])

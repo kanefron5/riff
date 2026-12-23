@@ -60,8 +60,7 @@ extension Metadata {
     }
 
     private static func readProbe(_ url: URL, cache: URL) throws -> AudioTags {
-        let tags = "title,artist,album,genre,track,tracknumber,disc,discnumber,album_artist,albumartist,album artist,date,year"
-        let entries = "stream=codec_type,index,duration:stream_disposition=attached_pic:stream_tags=\(tags):format=duration:format_tags=\(tags)"
+        let entries = "stream=codec_type,index,duration:stream_disposition=attached_pic:stream_tags:format=duration:format_tags"
         let data = try output("ffprobe", ["-show_entries", entries, "-of", "json", "-i", url.path], limit: 1024 * 1024)
         let result = try JSONDecoder().decode(ProbeResult.self, from: data)
         guard let audio = result.streams.first(where: { $0.codec_type == "audio" }),

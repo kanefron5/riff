@@ -410,3 +410,9 @@
 "your.library.has.full.analysis" = " Your library has %@. Full analysis will take %@.";
 "your.music.on.this.mac" = "Your music on this Mac";
 "your.sound" = "Your sound";
+
+"lyrics.online.search" = "Online lyrics search";
+
+"lyrics.online.search.detail" = "Send lyrics queries to Genius after typing pauses.";
+
+"lyrics.search.match" = "Lyrics match";

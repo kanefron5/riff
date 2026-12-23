@@ -14,13 +14,13 @@ package struct SearchView: View {
     package var body: some View {
         let catalog = store.catalog
         let query = store.query
-        CollectionView(results: model.results, revision: model.revision, loading: model.loading || model.completedQuery != query) {
+        CollectionView(results: model.results, revision: model.revision, loading: model.loading || model.completedQuery != query, lyricIDs: model.lyricIDs) {
             Text(query.isEmpty ? L("search.library") : L("search.results"))
                 .font(.system(size: 28, weight: .bold)).padding(.horizontal, 20).padding(.top, 24)
             searchMatches
         }
-        .task(id: query + catalog.revision.uuidString) {
-            await model.search(query, catalog: catalog)
+        .task(id: query + catalog.revision.uuidString + String(store.onlineLyricSearch)) {
+            await model.search(query, catalog: catalog, store: store)
         }
     }
 

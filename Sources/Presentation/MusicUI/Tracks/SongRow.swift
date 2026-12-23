@@ -33,6 +33,8 @@ package struct SongRow: View {
                  width: CGFloat,
                  page: Page,
                  playlist: Playlist?,
+                 lyricMatch: Bool = false,
+                 height: CGFloat = 56,
                  count: Int,
                  play: @escaping () -> Void) {
         self.track = track
@@ -41,6 +43,8 @@ package struct SongRow: View {
         self.page = page
         self.playlist = playlist
         self.count = count
+        self.lyricMatch = lyricMatch
+        self.height = height
         self.play = play
     }
 
@@ -51,6 +55,8 @@ package struct SongRow: View {
     let page: Page
     let playlist: Playlist?
     let count: Int
+    let lyricMatch: Bool
+    let height: CGFloat
     let play: () -> Void
     @State private var hovered = false
     package var body: some View {
@@ -64,7 +70,7 @@ package struct SongRow: View {
                     else if offline { Image(systemName: "externaldrive.badge.exclamationmark").font(.riffBody) }
                     else if running { Image(systemName: "waveform") }
                     else { Text(String(position+1)).monospacedDigit() }
-                }.font(.riffLead).frame(width: 48, height: 56).contentShape(Rectangle())
+                }.font(.riffLead).frame(width: 48, height: height).contentShape(Rectangle())
                     .foregroundStyle(current ? Color.greenRI : hovered ? .white : .muted)
             }.help(offline ? L("waiting.for.drive.connection") : running ? L("pause") : L("play"))
             HStack(spacing: 12) {
@@ -74,6 +80,7 @@ package struct SongRow: View {
                         .handCursor().onTapGesture { play() }
                 }
                 TrackLabel(spacing: 2) {
+                    if lyricMatch { Text(L("lyrics.search.match")).font(.caption).foregroundStyle(Color.muted) }
                     Button(action: play) {
                         Text(track.title).font(.riffLead).lineLimit(1)
                             .foregroundStyle(current ? Color.greenRI : .white)
@@ -99,7 +106,7 @@ package struct SongRow: View {
             }.riffMenu(width: 39, height: 40)
                 .opacity(hovered ? 1 : 0).help(L("track.menu"))
         }
-        .frame(height: 56).contentShape(Rectangle())
+        .frame(height: height).contentShape(Rectangle())
         .background(hovered ? .white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))
         .opacity(offline ? 0.53 : 1)
         .onHover { hovered = $0 }

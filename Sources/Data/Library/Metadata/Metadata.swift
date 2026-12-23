@@ -76,6 +76,8 @@ enum Metadata {
             let id = item.identifier?.rawValue ?? ""
             let field: String
             switch id {
+            case "id3/USLT", "itsk/%A9lyr", "vorb/LYRICS", "vorb/UNSYNCEDLYRICS":
+                field = "lyrics"
             case "id3/TPE2", "itsk/aART", "vorb/ALBUMARTIST", "vorb/ALBUM%20ARTIST", "vorb/ALBUM_ARTIST":
                 field = "album_artist"
             case "id3/TCON", "itsk/%A9gen", "itsk/gnre", "vorb/GENRE", "caaf/info-genre":
@@ -149,10 +151,13 @@ enum Metadata {
                 if value("title") == nil { title = file.dropFirst().joined(separator: " - ") }
             }
         }
-        return AudioTags(
+        var tags = AudioTags(
             title: title, artist: artist ?? MetadataPlaceholder.artist, album: album ?? MetadataPlaceholder.album,
             albumArtist: value("album_artist") ?? "", genre: value("genre") ?? "", year: year,
             disc: number(value("disc") ?? value("discnumber")), number: track, duration: duration, artwork: artwork
         )
+        tags.lyrics = value("lyrics") ?? value("unsyncedlyrics") ?? value("unsynchronisedlyrics") ?? value("uslt") ?? value("©lyr")
+            ?? fields.keys.sorted().first(where: { $0.hasPrefix("lyrics-") }).flatMap(value)
+        return tags
     }
 }
