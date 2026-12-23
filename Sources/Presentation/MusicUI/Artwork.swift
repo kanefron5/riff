@@ -136,3 +136,31 @@ package struct Cover: View {
         }
     }
 }
+
+// Artwork used in track lists shows the playback action while the row is hovered.
+package struct TrackArtwork: View {
+    let key: String?
+    let size: CGFloat
+    let hovered: Bool
+    let running: Bool
+
+    package init(key: String?, size: CGFloat, hovered: Bool, running: Bool) {
+        self.key = key
+        self.size = size
+        self.hovered = hovered
+        self.running = running
+    }
+
+    package var body: some View {
+        Art(key: key, size: size)
+            .overlay {
+                if hovered {
+                    RoundedRectangle(cornerRadius: RiffLayout.artworkRadius)
+                        .fill(.black.opacity(0.35))
+                    Image(systemName: running ? "pause.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+            }
+    }
+}
