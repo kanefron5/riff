@@ -6,6 +6,7 @@ private struct SwipeActions: ViewModifier {
     let liked: Bool
     let playNext: () -> Void
     let favorite: () -> Void
+    @Environment(\.riffInteractionEnabled) private var interactionEnabled
     @State private var offset: CGFloat = 0
     @State private var right = true
 
@@ -43,7 +44,7 @@ private struct SwipeActions: ViewModifier {
         }
         .clipped()
         .background {
-            SwipeRegion(id: id) { distance, ended, cancelled in
+            SwipeRegion(id: id, enabled: interactionEnabled) { distance, ended, cancelled in
                 if cancelled {
                     withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) { offset = 0 }
                 } else if ended {
@@ -93,6 +94,10 @@ private struct QueueSwipeIcon: Shape {
 }
 
 public extension View {
+    func navigationSwipe(enabled: Bool, update: @escaping (CGFloat, Bool, Bool) -> Void) -> some View {
+        background { SwipeRegion(id: "navigation", navigation: true, enabled: enabled, update: update) }
+    }
+
     func trackSwipe(id: String, liked: Bool, playNext: @escaping () -> Void, favorite: @escaping () -> Void) -> some View {
         modifier(SwipeActions(id: id, liked: liked, playNext: playNext, favorite: favorite))
     }
@@ -100,11 +105,15 @@ public extension View {
 
 private struct SwipeRegion: NSViewRepresentable {
     let id: String
+    var navigation = false
+    var enabled = true
     let update: (CGFloat, Bool, Bool) -> Void
 
     func makeNSView(context: Context) -> SwipeView { SwipeView() }
     func updateNSView(_ view: SwipeView, context: Context) {
         view.id = id
+        view.navigation = navigation
+        view.enabled = enabled
         view.update = update
     }
 
@@ -116,6 +125,8 @@ private struct SwipeRegion: NSViewRepresentable {
 @MainActor
 private final class SwipeView: NSView {
     var id = ""
+    var navigation = false
+    var enabled = true
     var update: ((CGFloat, Bool, Bool) -> Void)?
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -155,13 +166,60 @@ package struct SwipeDirection {
 }
 
 @MainActor
+package func horizontalScrollAt(pointInWindow: NSPoint, in root: NSView) -> CGFloat? {
+    let point = root.superview?.convert(pointInWindow, from: nil) ?? pointInWindow
+    return horizontalScrollAncestor(of: root.hitTest(point))
+}
+
+// Only inspect the scroll view under the pointer. Other carousels may retain offsets.
+@MainActor
+package func horizontalScrollAncestor(of hit: NSView?) -> CGFloat? {
+    var view = hit
+    while let current = view {
+        if let scroll = current as? NSScrollView, let document = scroll.documentView {
+            let clip = scroll.contentView
+            if document.bounds.width > clip.bounds.width + 1 {
+                return max(0, document.convert(clip.bounds, from: clip).minX - document.bounds.minX)
+            }
+        }
+        view = current.superview
+    }
+    return nil
+}
+
+package enum SwipeOwnership: Equatable {
+    case track, horizontalScroll, navigation
+
+    package static func resolve(overTrack: Bool, overHorizontalScroll: Bool, canScrollToLeading: Bool = true) -> Self {
+        if overTrack { return .track }
+        if overHorizontalScroll && canScrollToLeading { return .horizontalScroll }
+        return .navigation
+    }
+}
+
+// End AppKit's scroll sequence before a custom gesture takes ownership.
+package func cancelledScrollEvent(from event: NSEvent) -> NSEvent? {
+    guard let copy = event.cgEvent?.copy() else { return nil }
+    copy.setIntegerValueField(.scrollWheelEventScrollPhase, value: 8) // CGScrollPhaseCancelled
+    copy.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 0)
+    for field in [CGEventField.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2,
+                  .scrollWheelEventDeltaAxis3, .scrollWheelEventPointDeltaAxis1,
+                  .scrollWheelEventPointDeltaAxis2, .scrollWheelEventPointDeltaAxis3,
+                  .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2,
+                  .scrollWheelEventFixedPtDeltaAxis3] {
+        copy.setIntegerValueField(field, value: 0)
+    }
+    return NSEvent(cgEvent: copy)
+}
+
+@MainActor
 private final class SwipeMonitor {
     static let shared = SwipeMonitor()
     private let views = NSHashTable<SwipeView>.weakObjects()
     private weak var candidate: SwipeView?
     private var current: SwipeView?
     private weak var sessionWindow: NSWindow?
-    private weak var momentumWindow: NSWindow?
+    private weak var suppressedMomentumWindow: NSWindow?
     private var monitor: Any?
     private var direction = SwipeDirection()
     private var distance: CGFloat = 0
@@ -186,15 +244,34 @@ private final class SwipeMonitor {
         if views.allObjects.isEmpty, let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
-            momentumWindow = nil
+            suppressedMomentumWindow = nil
         }
     }
 
     private func target(for event: NSEvent) -> SwipeView? {
-        views.allObjects.first { view in
-            guard let window = view.window, window === event.window,
+        let local = views.allObjects.filter { view in
+            guard view.enabled, let window = view.window, window === event.window,
                   !view.isHiddenOrHasHiddenAncestor else { return false }
             return view.visibleRect.contains(view.convert(event.locationInWindow, from: nil))
+        }
+        let track = local.first(where: { !$0.navigation })
+        let scroll = event.window?.contentView.flatMap {
+            horizontalScrollAt(pointInWindow: event.locationInWindow, in: $0)
+        }
+        let owner = SwipeOwnership.resolve(overTrack: track != nil,
+                                           overHorizontalScroll: scroll != nil,
+                                           canScrollToLeading: scroll.map { $0 > 1 } ?? false)
+        SwipeTrace.record("gesture.owner=\(owner) scrollOffset=\(String(describing: scroll))")
+        switch owner {
+        case .track: return track
+        case .horizontalScroll: return nil
+        case .navigation: break
+        }
+        return views.allObjects.first { view in
+            guard view.navigation, view.enabled, let window = view.window, window === event.window,
+                  window.attachedSheet == nil, let content = window.contentView,
+                  !view.isHiddenOrHasHiddenAncestor else { return false }
+            return content.bounds.contains(content.convert(event.locationInWindow, from: nil))
         }
     }
 
@@ -212,45 +289,68 @@ private final class SwipeMonitor {
         SwipeTrace.record("wheel phase=\(event.phase.rawValue) momentum=\(event.momentumPhase.rawValue) dx=\(event.scrollingDeltaX) dy=\(event.scrollingDeltaY) active=\(current != nil)")
         guard event.hasPreciseScrollingDeltas else { return false }
         if !event.momentumPhase.isEmpty {
-            let consumed = momentumWindow != nil && momentumWindow === event.window
-            if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
-                momentumWindow = nil
+            let horizontal = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+            let consumed = suppressedMomentumWindow != nil && suppressedMomentumWindow === event.window && horizontal
+            if !horizontal || event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+                suppressedMomentumWindow = nil
             }
             return consumed
         }
         guard !event.phase.isEmpty else { return false }
         if event.phase.contains(.began) {
+            suppressedMomentumWindow = nil
             let next = target(for: event)
             if current != nil { finish(cancelled: true) }
             candidate = next
             direction = SwipeDirection()
-            momentumWindow = nil
         }
         let ended = event.phase.contains(.ended)
         let cancelled = event.phase.contains(.cancelled)
         if ended || cancelled {
             let consumed = current != nil
             if consumed {
-                momentumWindow = event.window
+                suppressedMomentumWindow = event.window
                 finish(cancelled: cancelled)
             } else {
                 candidate = nil
                 direction = SwipeDirection()
             }
+            // AppKit already received a cancellation when ownership changed.
             return consumed
         }
         if let current, sessionWindow === event.window {
-            distance = max(-240, min(240, distance + event.scrollingDeltaX))
+            let limit = current.navigation ? (event.window?.contentView?.bounds.width ?? 240) : 240
+            distance = max(-limit, min(limit, distance + event.scrollingDeltaX))
             current.update?(distance, false, false)
             return true
         }
         guard let candidate, candidate.window === event.window else { return false }
         let (decision, delta) = direction.move(x: event.scrollingDeltaX, y: event.scrollingDeltaY)
         guard decision == .horizontal else { return false }
+        if candidate.navigation && !InteractiveBackPolicy.canStart(distance: delta) {
+            self.candidate = nil
+            return false
+        }
+        guard let window = event.window, let cancellation = cancelledScrollEvent(from: event) else {
+            self.candidate = nil
+            return false
+        }
+        // Dispatch directly to the window so the local monitor does not re-enter.
+        window.sendEvent(cancellation)
         current = candidate
-        sessionWindow = event.window
-        distance = max(-240, min(240, delta))
+        sessionWindow = window
+        let limit = candidate.navigation ? (event.window?.contentView?.bounds.width ?? 240) : 240
+        distance = max(-limit, min(limit, delta))
         current?.update?(distance, false, false)
         return true
+    }
+}
+
+public enum InteractiveBackPolicy {
+    package static func canStart(distance: CGFloat) -> Bool { distance > 0 }
+
+    public static func shouldCommit(distance: CGFloat, width: CGFloat) -> Bool {
+        guard width > 0 else { return false }
+        return distance >= min(160, width * 0.35)
     }
 }

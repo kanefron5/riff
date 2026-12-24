@@ -15,14 +15,16 @@ package struct SettingsPage: View {
     package init() {}
 
     @Environment(Store.self) private var store
+    @Environment(\.navigationPreview) private var preview
+    private var currentEntry: NavigationEntry { preview ?? store.navigation }
     @State private var model = SettingsViewModel()
     @FocusState private var focused: Bool
 
     package var body: some View {
-        let entry = store.navigation
+        let entry = currentEntry
         let sections = SettingsSection.allCases.filter { $0.matches(entry.settingsQuery, sources: store.sources) }
         GeometryReader { geo in
-            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
+            NavigationScrollView(saved: { [entry = currentEntry] in entry.scroll.offset }, save: { [entry = currentEntry] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(L("settings.title")).font(.system(size: 32, weight: .bold))

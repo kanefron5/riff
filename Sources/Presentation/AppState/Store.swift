@@ -126,6 +126,9 @@ package final class Store {
         return try await library.profileVectors(ids: ids)
     }
 
+    package var interactiveBackEnabled = UserDefaults.standard.bool(forKey: "developer.interactiveBack") {
+        didSet { UserDefaults.standard.set(interactiveBackEnabled, forKey: "developer.interactiveBack") }
+    }
     package var streamingGain = UserDefaults.standard.bool(forKey: "developer.streamingGain") {
         didSet {
             UserDefaults.standard.set(streamingGain, forKey: "developer.streamingGain")

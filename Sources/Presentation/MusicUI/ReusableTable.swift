@@ -39,6 +39,8 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     }
 
     @Environment(Store.self) private var store
+    @Environment(\.riffInteractionEnabled) private var interactionEnabled
+    @Environment(\.navigationPreview) private var preview
     let version: Version
     let count: Int
     let height: CGFloat
@@ -91,14 +93,20 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         (table as? ReorderTableView)?.reorder = reorder
         let first = source.version == nil
         let versionChanged = source.version != version
-        let layoutChanged = versionChanged || table.rowHeight != height || source.count != count
+        let interactionChanged = source.interactionEnabled != interactionEnabled || source.previewID != preview?.id
+        let layoutChanged = versionChanged || interactionChanged || table.rowHeight != height || source.count != count
         guard layoutChanged || source.rowUpdate != rowUpdate else { return }
         source.rowUpdate = rowUpdate
         source.version = version
         source.count = count
         source.heights = heights
-        source.row = { [store, content] index in
-            AnyView(content(index).id(index).environment(store).buttonStyle(RiffButtonStyle())
+        source.interactionEnabled = interactionEnabled
+        source.previewID = preview?.id
+        source.row = { [store, content, interactionEnabled, preview] index in
+            AnyView(content(index).id(index).environment(store)
+                .environment(\.riffInteractionEnabled, interactionEnabled)
+                .environment(\.navigationPreview, preview)
+                .buttonStyle(RiffButtonStyle())
                 .font(.riffBody).foregroundStyle(.white).environment(\.colorScheme, .dark))
         }
         if !layoutChanged {
@@ -126,6 +134,8 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         var rowUpdate: TableRowUpdate?
         var count = 0
         var heights: [CGFloat]?
+        var interactionEnabled = true
+        var previewID: UUID?
 
         var row: ((Int) -> AnyView)?
 

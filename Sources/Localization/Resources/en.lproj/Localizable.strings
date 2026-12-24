@@ -465,3 +465,6 @@
 
 "release.artwork.cache" = "New release artwork";
 "release.artwork.clear.failed" = "Could not clear the artwork cache.";
+
+"developer.interactiveBack" = "Swipe back";
+"developer.interactiveBack.detail" = "Return to the previous page by swiping right on the trackpad.";

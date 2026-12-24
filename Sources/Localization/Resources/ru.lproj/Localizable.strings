@@ -465,3 +465,6 @@
 
 "release.artwork.cache" = "Обложки новых релизов";
 "release.artwork.clear.failed" = "Не удалось очистить кеш обложек.";
+
+"developer.interactiveBack" = "Свайп назад";
+"developer.interactiveBack.detail" = "Возврат на предыдущую страницу свайпом вправо по трекпаду.";

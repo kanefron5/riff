@@ -69,6 +69,17 @@ final class StoreHost: ObservableObject {
             #endif
             self.directory = directory
             #if DEBUG
+            if ProcessInfo.processInfo.environment["RIFF_SWIPE_DEMO"] == "1",
+               ProcessInfo.processInfo.environment["RIFF_TEST_DATA"] != nil {
+                let library = try Library(directory: directory)
+                Task {
+                    do {
+                        try await library.prepareDemo()
+                        install(Store(library: library, systemIntegration: false, demo: true))
+                    } catch { failure = error.localizedDescription }
+                }
+                return
+            }
             if ProcessInfo.processInfo.environment["RIFF_WINDOW_GOLDENS"] != nil {
                 let library = try Library(directory: directory)
                 Task {
@@ -271,6 +282,10 @@ struct Shell: View {
     @FocusState private var searching: Bool
     @State private var searchFrame: CGRect = .zero
     @Environment(Store.self) var store
+    @State private var backOffset: CGFloat = 0
+    @State private var settling = false
+    @State private var previewActive = false
+    @State private var gestureEntry: UUID?
     var body: some View {
         @Bindable var store = store
         GeometryReader { geo in
@@ -281,7 +296,7 @@ struct Shell: View {
                 TopBar(searching: $searching, searchFrame: $searchFrame).frame(height: TopBar.barHeight)
                 HStack(spacing: 8) {
                     Sidebar(compact: side < 100).frame(width: side).pane()
-                    MainPage()
+                    MainPage(backOffset: $backOffset, previewActive: $previewActive)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .pane()
                         .overlay(alignment: .bottom) {
@@ -324,6 +339,39 @@ struct Shell: View {
                 PlaybackBar(player: store.player).frame(height: 88)
             }
             .background(.black)
+            .navigationSwipe(enabled: store.interactiveBackEnabled && !store.back.isEmpty && !store.showingLyrics && store.dialog == nil && store.alert == nil && !settling) { distance, ended, cancelled in
+                guard !settling else { return }
+                if !ended {
+                    if !previewActive {
+                        gestureEntry = store.navigation.id
+                        previewActive = true
+                    }
+                    backOffset = min(geo.size.width, max(0, distance))
+                } else {
+                    let commit = !cancelled && InteractiveBackPolicy.shouldCommit(distance: distance, width: geo.size.width)
+                    settling = true
+                    withAnimation(.easeOut(duration: 0.22), completionCriteria: .logicallyComplete) {
+                        backOffset = commit ? geo.size.width : 0
+                    } completion: {
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            if commit && gestureEntry == store.navigation.id { store.goBack() }
+                            previewActive = false
+                            gestureEntry = nil
+                            backOffset = 0
+                            settling = false
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: store.navigation.id) { _, _ in
+            if !settling {
+                previewActive = false
+                backOffset = 0
+                gestureEntry = nil
+            }
         }
         .contentShape(Rectangle())
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
@@ -341,6 +389,8 @@ struct Shell: View {
 }
 
 struct MainPage: View {
+    @Binding var backOffset: CGFloat
+    @Binding var previewActive: Bool
     @Environment(Store.self) private var store
     @Environment(\.riffInteractionEnabled) private var interactionEnabled
     var body: some View {
@@ -357,18 +407,64 @@ struct MainPage: View {
         }
     }
 
-    private var page: some View {
-        ZStack {
-            ForEach(retainedEntries) { entry in
-                let visible = entry.id == store.navigation.id
-                retainedPage(entry)
-                    .opacity(visible ? 1 : 0)
+    @ViewBuilder private var page: some View {
+        if store.interactiveBackEnabled {
+            interactivePage
+        } else {
+            ZStack {
+                ForEach(retainedEntries) { entry in
+                    let visible = entry.id == store.navigation.id
+                    retainedPage(entry)
+                        .opacity(visible ? 1 : 0)
+                        .environment(\.riffInteractionEnabled, interactionEnabled && visible)
+                        .allowsHitTesting(visible)
+                        .accessibilityHidden(!visible)
+                }
+                if !retainsView(store.page) { destination(store.page).id(store.navigation.id) }
+            }
+        }
+    }
+
+    private var interactivePage: some View {
+        GeometryReader { geometry in
+            let width = max(1, geometry.size.width)
+            let progress = min(1, max(0, backOffset / width))
+            ZStack {
+                ForEach(displayEntries) { entry in
+                    let visible = entry.id == store.navigation.id
+                    let revealed = previewActive && entry.id == store.back.last?.id
+                    Group {
+                        if retainsView(entry.page) {
+                            retainedPage(entry)
+                        } else {
+                            destination(entry.page)
+                        }
+                    }
+                    .environment(\.navigationPreview, visible ? nil : entry)
                     .environment(\.riffInteractionEnabled, interactionEnabled && visible)
                     .allowsHitTesting(visible)
                     .accessibilityHidden(!visible)
+                    .frame(width: width)
+                    .frame(maxHeight: .infinity)
+                    .background(Color.paneRI)
+                    .shadow(color: .black.opacity(visible ? Double(progress) * 0.35 : 0), radius: 12, x: -4)
+                    .offset(x: visible ? backOffset : -width * 0.25 * (1 - progress))
+                    .opacity(visible || revealed ? 1 : 0)
+                    .zIndex(visible ? 2 : revealed ? 1 : 0)
+                }
             }
-            if !retainsView(store.page) { destination }
+            .clipped()
+
         }
+    }
+
+    private var displayEntries: [NavigationEntry] {
+        var entries = retainedEntries
+        if let previous = store.back.last, !retainsView(previous.page) {
+            entries.append(previous)
+        }
+        if !retainsView(store.page) { entries.append(store.navigation) }
+        return entries
     }
 
     private func retainsView(_ page: Page) -> Bool {
@@ -387,9 +483,9 @@ struct MainPage: View {
         }
     }
 
-    private var destination: some View {
+    private func destination(_ page: Page) -> some View {
         Group {
-            switch store.page {
+            switch page {
             case .home: EmptyView()
             case .releaseNews: ReleaseNewsView()
             case .settings: SettingsPage()
@@ -405,6 +501,6 @@ struct MainPage: View {
             case .albums: AlbumsView()
             case .playlists: PlaylistsView()
             }
-        }.id(store.navigation.id)
+        }
     }
 }

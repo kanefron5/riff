@@ -7,6 +7,8 @@ import WelcomeFeature
 
 package struct CatalogPage<Action: View>: View {
     @Environment(Store.self) private var store
+    @Environment(\.navigationPreview) private var preview
+    private var currentEntry: NavigationEntry { preview ?? store.navigation }
     private let page: Page
     private let action: Action
 
@@ -18,7 +20,7 @@ package struct CatalogPage<Action: View>: View {
     package var body: some View {
         GeometryReader { geo in
             let inset: CGFloat = geo.size.width < 600 ? 22 : 40
-            NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
+            NavigationScrollView(saved: { [entry = currentEntry] in entry.scroll.offset }, save: { [entry = currentEntry] in entry.scroll.offset = $0 }) {
                 VStack(alignment: .leading, spacing: 0) {
                     CatalogTabs()
                     HStack {

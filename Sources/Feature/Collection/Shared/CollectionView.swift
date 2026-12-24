@@ -8,6 +8,7 @@ import WelcomeFeature
 
 package struct CollectionView<Supplement: View>: View {
     @Environment(Store.self) private var store
+    @Environment(\.navigationPreview) private var preview
     private let make: (NavigationEntry) -> CollectionContentView<Supplement>
 
     package init(page: Page, colors: (Color, Color), emptyTitle: String = L("no.tracks.found"),
@@ -21,7 +22,7 @@ package struct CollectionView<Supplement: View>: View {
         make = { CollectionContentView(entry: $0, results: results, revision: revision, loading: loading, lyricIDs: lyricIDs, header: header) }
     }
 
-    package var body: some View { make(store.navigation) }
+    package var body: some View { make(preview ?? store.navigation) }
 }
 
 private struct CollectionContentView<Supplement: View>: View {
@@ -65,6 +66,8 @@ private struct CollectionContentView<Supplement: View>: View {
     private let searchingNow: Bool
     @State private var model: CollectionViewModel
     @Environment(Store.self) var store
+    @Environment(\.navigationPreview) private var preview
+    private var entry: NavigationEntry { preview ?? store.navigation }
     let page: Page
     @State private var scrollPosition = ScrollPosition()
     @State private var restored = false
@@ -93,8 +96,10 @@ private struct CollectionContentView<Supplement: View>: View {
         Group {
             if let snapshot = model.snapshot {
                 collection(snapshot)
-            } else {
+            } else if preview == nil {
                 ProgressView()
+            } else {
+                Color.paneRI
             }
         }
         .task(id: request) {
@@ -133,7 +138,7 @@ private struct CollectionContentView<Supplement: View>: View {
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         CollectionControls(page: page, playlist: playlist, tracks: shown, width: width,
-                                           sort: $model.sort, filter: $model.filter, searching: Bindable(store.navigation).searching, focused: $focused)
+                                           sort: $model.sort, filter: $model.filter, searching: Bindable(entry).searching, focused: $focused)
                         if !page.isArtist && !page.isAlbum && content.showsGenres {
                             HStack(spacing: 8) {
                                 if content.activeGenre != nil {
@@ -157,7 +162,7 @@ private struct CollectionContentView<Supplement: View>: View {
                         }
                         if shown.isEmpty { empty }
                         if !shown.isEmpty {
-                            let count = collapsible && !store.navigation.expanded ? previewCount : shown.count
+                            let count = collapsible && !entry.expanded ? previewCount : shown.count
                             let list = playlist
                             ReusableTable(version: TableVersion(layout: model.layoutID, width: width), count: count,
                                           height: rowHeight, embedded: true) { index in
@@ -174,9 +179,9 @@ private struct CollectionContentView<Supplement: View>: View {
                                 }
                         }
                         if collapsible {
-                            Button(store.navigation.expanded ? L("collapse") : L("more")) {
-                                if store.navigation.expanded { scrollPosition.scrollTo(edge: .top) }
-                                store.navigation.expanded.toggle()
+                            Button(entry.expanded ? L("collapse") : L("more")) {
+                                if entry.expanded { scrollPosition.scrollTo(edge: .top) }
+                                entry.expanded.toggle()
                             }
                             .buttonStyle(.plain).handCursor()
                             .font(.riffBold)
@@ -214,16 +219,16 @@ private struct CollectionContentView<Supplement: View>: View {
                         }
                     }
                 }
-                store.navigation.scroll = saved
+                entry.scroll = saved
             }
             .onChange(of: model.snapshot?.0.catalog) { old, new in
                 guard restored, old != nil, old != new else { return }
-                let saved = store.navigation.scroll
+                let saved = entry.scroll
                 scrollPosition.scrollTo(y: saved.restoredOffset(ids: shown.map(\.id)))
             }
             .task(id: RestoreKey(search: model.snapshot?.0.search, loading: searchingNow)) {
                 guard !restored, !searchingNow, model.snapshot?.0.search == (searchRevision ?? store.catalog.revision) else { return }
-                let saved = store.navigation.scroll
+                let saved = entry.scroll
                 if saved.offset > 0 {
                     scrollPosition.scrollTo(y: saved.restoredOffset(ids: shown.map(\.id)))
                 }
@@ -237,7 +242,9 @@ private struct CollectionContentView<Supplement: View>: View {
     }
 
     @ViewBuilder private var empty: some View {
-        if searchingNow {
+        if searchingNow && preview != nil {
+            Color.clear
+        } else if searchingNow {
             ProgressView().frame(maxWidth: .infinity).padding(40)
         } else if store.catalog.tracks.isEmpty { Welcome() }
         else {

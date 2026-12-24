@@ -142,6 +142,6 @@ package struct HistoryView: View {
                 Spacer()
                 Text(time).foregroundStyle(Color.muted).monospacedDigit().fixedSize()
             }.padding(RiffLayout.trackInset)
-        }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }.trackSwipeActions(t)
+        }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }
     }
 }

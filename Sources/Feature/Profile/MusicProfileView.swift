@@ -10,15 +10,17 @@ package struct MusicProfileView: View {
     package init() {}
     @State private var day = Date()
     @Environment(Store.self) private var store
-    private var days: Int { store.navigation.profileDays }
+    @Environment(\.navigationPreview) private var preview
+    private var currentEntry: NavigationEntry { preview ?? store.navigation }
+    private var days: Int { currentEntry.profileDays }
     @State private var model = ReportModel<MusicProfile>()
     package var body: some View {
-        NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
+        NavigationScrollView(saved: { [entry = currentEntry] in entry.scroll.offset }, save: { [entry = currentEntry] in entry.scroll.offset = $0 }) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     Text(store.profileDestination.name).font(.system(size: 30, weight: .heavy))
                     Spacer()
-                    Picker(L("period"), selection: Bindable(store.navigation).profileDays) {
+                    Picker(L("period"), selection: Bindable(currentEntry).profileDays) {
                         Text(L("history.allTime")).tag(0)
                         Text(L("7.days")).tag(7)
                         Text(L("30.days")).tag(30)
@@ -27,11 +29,11 @@ package struct MusicProfileView: View {
                 }
                 if store.recommendations {
                     HStack {
-                        Chip(title: L("overview"), active: store.page == .profile) { store.go(.profile) }
-                        Chip(title: L("history"), active: store.page == .history) { store.go(.history) }
+                        Chip(title: L("overview"), active: currentEntry.page == .profile) { store.go(.profile) }
+                        Chip(title: L("history"), active: currentEntry.page == .history) { store.go(.history) }
                     }
                 }
-                if !store.recommendations || store.page == .history {
+                if !store.recommendations || currentEntry.page == .history {
                     HistoryView(days: days)
                 } else {
                     let key = ReportKey(store: store, days: days, now: store.fixedDisplayDate ?? day)

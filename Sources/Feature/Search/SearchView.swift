@@ -9,11 +9,12 @@ package struct SearchView: View {
     package init() {}
 
     @Environment(Store.self) private var store
+    @Environment(\.navigationPreview) private var preview
     @State private var model = SearchViewModel()
 
     package var body: some View {
         let catalog = store.catalog
-        let query = store.query
+        let query = preview?.searchQuery ?? store.query
         CollectionView(results: model.results, revision: model.revision, loading: model.loading || model.completedQuery != query, lyricIDs: model.lyricIDs) {
             Text(query.isEmpty ? L("search.library") : L("search.results"))
                 .font(.system(size: 28, weight: .bold)).padding(.horizontal, 20).padding(.top, 24)
@@ -25,7 +26,7 @@ package struct SearchView: View {
     }
 
     @ViewBuilder private var searchMatches: some View {
-        let links = store.catalog.searchLinks(store.query)
+        let links = store.catalog.searchLinks(preview?.searchQuery ?? store.query)
         if !links.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {

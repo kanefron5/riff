@@ -44,10 +44,9 @@ enum GoldenWindowCapture {
                 try await capture(window: window, directory: directory, name: name)
             }
             store.go(.home)
-            store.show(.queue)
+            store.panel = .queue
             try await capture(window: window, directory: directory, name: "queue")
-            store.show(.nowPlaying)
-            if store.panel == nil { store.show(.nowPlaying) }
+            store.panel = .nowPlaying
             try await capture(window: window, directory: directory, name: "now-playing")
             store.lyrics = SongLyrics("[00:00.00]Первая строка\n[00:04.00]Вторая строка\n[00:08.00]Третья строка")
             store.showingLyrics = true
