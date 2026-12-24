@@ -22,8 +22,8 @@ final class StreamingGainPrototype: @unchecked Sendable {
         self.correction = correction.isFinite ? Float(max(0, min(correction, 16))) : 1
         engine.attach(node)
         engine.attach(gain)
-        engine.connect(node, to: gain, format: file.processingFormat)
-        engine.connect(gain, to: engine.mainMixerNode, format: file.processingFormat)
+        try engine.connectNode(node, to: gain, format: file.processingFormat)
+        try engine.connectNode(gain, to: engine.mainMixerNode, format: file.processingFormat)
         connected = true
         updateGain()
     }
@@ -54,7 +54,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
         if !engine.isRunning { try engine.start() }
         if !node.isPlaying {
             if generation == nil { schedule() }
-            node.play()
+            try node.playAudio()
         }
     }
 
