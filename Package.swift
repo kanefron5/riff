@@ -111,21 +111,9 @@ let package = Package(
 
         // Tests
         .testTarget(name: "RiffTests", dependencies: [
-            "AppState",
-            "AudioSupport",
-            "CollectionFeature",
-            "HistoryFeature",
-            "ProfileFeature",
-            "HomeFeature",
-            "MusicUI",
-            "RiffData",
-            "RiffDomain",
-            "RiffNetwork",
-            "RiffPlayback",
-            "RiffUI",
-            "SearchFeature",
-            "SettingsFeature",
-            "SidebarFeature"
+            "AppState", "AudioSupport", "CollectionFeature", "HistoryFeature", "ProfileFeature",
+            "HomeFeature", "MusicUI", "RiffData", "RiffDomain", "RiffNetwork",
+            "RiffPlayback", "RiffUI", "SearchFeature", "SettingsFeature", "SidebarFeature"
         ])
     ],
     swiftLanguageModes: [.v5]

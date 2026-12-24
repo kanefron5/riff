@@ -45,6 +45,9 @@ struct RiffPointerPermission: DynamicProperty {
     @Environment(\.riffDialogContent) private var dialogContent
     @Environment(\.riffInteractionEnabled) private var interactionEnabled
     @MainActor var allowed: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["RIFF_WINDOW_GOLDENS"] != nil { return false }
+        #endif
         guard interactionEnabled else { return false }
         if dialogContent { return true }
         return modal?.isPresented != true

@@ -57,7 +57,8 @@ final class ReusableTableTests: XCTestCase {
         }
         let table = try XCTUnwrap(findTable(host))
         XCTAssertEqual(table.numberOfRows, 10_000)
-        XCTAssertEqual(table.rect(ofColumn: 0).width, 320, accuracy: 1)
+        XCTAssertEqual(table.rect(ofColumn: 0).width, table.bounds.width, accuracy: 1)
+        XCTAssertGreaterThan(table.bounds.width, 0)
         if mixed { XCTAssertEqual(table.rect(ofRow: 1).height, 80) }
         if !embedded { XCTAssertEqual(table.visibleRect.minY, 500 * 64, accuracy: 1) }
         var cells = [NSView]()

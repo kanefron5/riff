@@ -68,6 +68,21 @@ final class StoreHost: ObservableObject {
             }
             #endif
             self.directory = directory
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["RIFF_WINDOW_GOLDENS"] != nil {
+                let library = try Library(directory: directory)
+                Task {
+                    do {
+                        try await library.prepareDemo(now: GoldenWindowCapture.date)
+                        install(Store(library: library, systemIntegration: false, demo: true))
+                    } catch {
+                        FileHandle.standardError.write(Data(error.localizedDescription.utf8))
+                        exit(1)
+                    }
+                }
+                return
+            }
+            #endif
             install(try Store(library: Library(directory: directory), systemIntegration: integrate))
         } catch { failure = error.localizedDescription }
     }
@@ -127,6 +142,16 @@ struct RiffApp: App {
                     .task(id: ObjectIdentifier(store)) {
                         delegate.store = store
                         await store.start()
+                        #if DEBUG
+                        if let output = ProcessInfo.processInfo.environment["RIFF_WINDOW_GOLDENS"] {
+                            while delegate.mainWindow == nil {
+                                try? await Task.sleep(nanoseconds: 50_000_000)
+                            }
+                            if let window = delegate.mainWindow {
+                                await GoldenWindowCapture.run(store: store, window: window, output: output)
+                            }
+                        }
+                        #endif
                     }
             } else {
                 ContentUnavailableView(L("could.not.open.library"), systemImage: "externaldrive.badge.exclamationmark",

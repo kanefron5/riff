@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 extension Library {
     /// The demo database and its generated files live outside the user's library.
-    package func prepareDemo() throws {
+    package func prepareDemo(now: Date = Date()) throws {
         let count = try db.query("SELECT COUNT(*) FROM sources") { $0.integer(0) }
         guard count.first == 0 else { return }
         let media = directory.appendingPathComponent("Media", isDirectory: true)
@@ -43,7 +43,6 @@ extension Library {
             ("David Bowie", "Let's Dance", "Pop", 1983, ["Modern Love", "China Girl", "Let's Dance", "Cat People"]),
             ("Radiohead", "OK Computer", "Alternative", 1997, ["Airbag", "Paranoid Android", "Karma Police", "No Surprises"])
         ]
-        let now = Date()
         try db.transaction {
             let source = try add(media, automatic: false)
             for (albumIndex, album) in albums.enumerated() {

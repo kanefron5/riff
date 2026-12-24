@@ -8,6 +8,8 @@ import RiffPlayback
 @Observable @MainActor
 package final class Store {
     package let isDemo: Bool
+    package var fixedDisplayDate: Date?
+    package var displayDate: Date { fixedDisplayDate ?? Date() }
     package var requestDemoMode: ((Bool) -> Void)?
     package let player: Player
     package let directory: URL
@@ -182,7 +184,8 @@ package final class Store {
         self.library = library
         directory = library.directory
         ranker = library.makeRanker()
-        player = Player(systemIntegration: systemIntegration, defaults: demo ? (UserDefaults(suiteName: "Riff.Demo") ?? .standard) : .standard)
+        let demoDefaults = ProcessInfo.processInfo.environment["RIFF_GOLDEN_DEFAULTS"] ?? "Riff.Demo"
+        player = Player(systemIntegration: systemIntegration, defaults: demo ? (UserDefaults(suiteName: demoDefaults) ?? .standard) : .standard)
         player.streamingGain = streamingGain
         player.currentTracks.sink { [weak self] track in
             self?.currentID = track?.id

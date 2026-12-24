@@ -22,7 +22,7 @@ final class ReleaseFeed {
         start(catalog: catalog, years: years)
     }
 
-    func seedDemo(directory: URL) {
+    func seedDemo(directory: URL, now: Date = Date()) {
         let entries = [("Adele", "New Horizons"), ("Daft Punk", "Neon Signals"),
                        ("The Weeknd", "Midnight Drive"), ("Queen", "Golden Hour"),
                        ("Taylor Swift", "Daylight Stories"), ("Radiohead", "Open Skies")]
@@ -31,7 +31,7 @@ final class ReleaseFeed {
         date.dateFormat = "yyyy-MM-dd"
         releases = entries.enumerated().map { index, entry in
             NewRelease(id: "demo-release-\(index)", artist: entry.0, title: entry.1,
-                       date: date.string(from: Date().addingTimeInterval(Double(-index * 86400))), type: "Album",
+                       date: date.string(from: now.addingTimeInterval(Double(-index * 86400))), type: "Album",
                        localArtwork: directory.appendingPathComponent("Artwork/demo-\(index + 5).png"))
         }
         visible = releases

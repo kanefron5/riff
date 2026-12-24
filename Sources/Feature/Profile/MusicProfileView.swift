@@ -8,10 +8,10 @@ import SwiftUI
 
 package struct MusicProfileView: View {
     package init() {}
+    @State private var day = Date()
     @Environment(Store.self) private var store
     private var days: Int { store.navigation.profileDays }
     @State private var model = ReportModel<MusicProfile>()
-    @State private var day = Date()
     package var body: some View {
         NavigationScrollView(saved: { [entry = store.navigation] in entry.scroll.offset }, save: { [entry = store.navigation] in entry.scroll.offset = $0 }) {
             VStack(alignment: .leading, spacing: 18) {
@@ -34,7 +34,7 @@ package struct MusicProfileView: View {
                 if !store.recommendations || store.page == .history {
                     HistoryView(days: days)
                 } else {
-                    let key = ReportKey(store: store, days: days, now: day)
+                    let key = ReportKey(store: store, days: days, now: store.fixedDisplayDate ?? day)
                     VStack(alignment: .leading, spacing: 18) {
                         if let data = model.value {
                             overview(data)

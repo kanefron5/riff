@@ -32,7 +32,7 @@ package struct Discover: View {
                     shortcuts(columns: cols, width: geo.size.width - 2 * inset)
                     if let first = catalog.tracks.first {
                         TimelineView(.everyMinute) { clock in
-                            HomeAlbums(first: first, width: geo.size.width - 2 * inset, now: clock.date)
+                            HomeAlbums(first: first, width: geo.size.width - 2 * inset, now: store.fixedDisplayDate ?? clock.date)
                         }
                         if store.releaseDiscoveryEnabled || store.isDemo {
                             HomeNewReleases(width: geo.size.width - 2 * inset)
@@ -82,4 +82,8 @@ package struct Discover: View {
             }
         }.onPreferenceChange(ShortcutTintKey.self) { tint = $0 }
     }
+}
+
+@MainActor package func prepareDemoScreens(directory: URL, now: Date) {
+    ReleaseFeed.demo.seedDemo(directory: directory, now: now)
 }

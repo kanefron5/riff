@@ -1,0 +1,82 @@
+#if DEBUG
+import AppKit
+import AppState
+import Foundation
+import RiffDomain
+import HomeFeature
+
+/// Captures the same native window and Shell used by the app.
+@MainActor
+enum GoldenWindowCapture {
+    static let date = Date(timeIntervalSince1970: 1_767_225_600)
+
+    static func run(store: Store, window: NSWindow, output: String) async {
+        do {
+            guard store.isDemo, store.libraryLaunchState == .loaded,
+                  let track = store.catalog.tracks.first,
+                  let playlist = store.catalog.playlists.sorted(by: { $0.id < $1.id }).first?.id else {
+                throw NSError(domain: "RiffGoldens", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "Демо-медиатека не загружена"])
+            }
+            store.fixedDisplayDate = date
+            prepareDemoScreens(directory: store.directory, now: date)
+            window.setContentSize(NSSize(width: 1110, height: 780))
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            let directory = URL(fileURLWithPath: output, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let pages: [(String, Page)] = [
+                ("home", .home), ("tracks", .tracks), ("albums", .albums), ("artists", .artists),
+                ("playlists", .playlists), ("album", .album(track.albumKey)), ("artist", .artist(track.artist)),
+                ("playlist", .playlist(playlist)), ("favorites", .favorites), ("replays", .replays),
+                ("history", .history), ("profile", .profile), ("search", .search),
+                ("releases", .releaseNews), ("settings", .settings)
+            ]
+            // The demo files contain silence. Pausing keeps the player and queue visible.
+            store.player.play(Array(store.catalog.tracks.prefix(20)), at: 0)
+            store.player.pause()
+            for (name, page) in pages {
+                store.panel = nil
+                if store.page == .search { store.query = "" }
+                if name == "search" { store.query = "Michael" }
+                store.go(page)
+                if name == "home" { store.go(.home) }
+                try await capture(window: window, directory: directory, name: name)
+            }
+            store.go(.home)
+            store.show(.queue)
+            try await capture(window: window, directory: directory, name: "queue")
+            store.show(.nowPlaying)
+            if store.panel == nil { store.show(.nowPlaying) }
+            try await capture(window: window, directory: directory, name: "now-playing")
+            store.lyrics = SongLyrics("[00:00.00]Первая строка\n[00:04.00]Вторая строка\n[00:08.00]Третья строка")
+            store.showingLyrics = true
+            try await capture(window: window, directory: directory, name: "lyrics")
+            await store.shutdown()
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data(("Ошибка снимка окна: " + error.localizedDescription + "\n").utf8))
+            exit(1)
+        }
+    }
+
+    private static func capture(window: NSWindow, directory: URL, name: String) async throws {
+        print("Снимок окна: \(name)")
+        window.displayIfNeeded()
+        try await Task.sleep(nanoseconds: 800_000_000)
+        let path = directory.appendingPathComponent(name + ".png").path
+        for _ in 0..<6 {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            process.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            try process.run()
+            process.waitUntilExit()
+            if process.terminationStatus == 0, FileManager.default.fileExists(atPath: path) { return }
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(nanoseconds: 400_000_000)
+        }
+        throw NSError(domain: "RiffGoldens", code: 2,
+                      userInfo: [NSLocalizedDescriptionKey: "Не удалось снять окно. Проверьте разрешение на запись экрана."])
+    }
+}
+#endif

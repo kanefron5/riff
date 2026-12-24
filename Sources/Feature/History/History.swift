@@ -10,8 +10,8 @@ package struct HistoryView: View {
     let days: Int
     package init(days: Int) { self.days = days }
 
-    @Environment(Store.self) var store
     @State private var day = Date()
+    @Environment(Store.self) var store
     @State private var model = ReportModel<HistoryViewModel>()
 
     private struct Removal {
@@ -21,7 +21,7 @@ package struct HistoryView: View {
     @State private var removal: Removal?
 
     package var body: some View {
-        let key = ReportKey(store: store, days: days, now: day)
+        let key = ReportKey(store: store, days: days, now: store.fixedDisplayDate ?? day)
         Group {
             if let snapshot = model.value, let revision = model.key {
                 content(snapshot, revision: revision)
@@ -111,7 +111,7 @@ package struct HistoryView: View {
 
     func week(_ stats: HistoryStats) -> some View {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
+        let today = calendar.startOfDay(for: store.displayDate)
         let days = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let values = days.map { stats.days[$0] ?? 0 }
         let peak = values.max() ?? 0
