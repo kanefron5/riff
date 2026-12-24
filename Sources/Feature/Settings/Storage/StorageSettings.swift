@@ -32,12 +32,20 @@ package struct StorageSettings: View {
                     Text(StorageUsage.formatted(usage.artwork)).monospacedDigit()
                 }
             }
+            SettingRow(title: L("release.artwork.cache"), detail: model.usage.map { StorageUsage.formatted($0.releaseArtwork) } ?? L("size.unavailable")) {
+                Button(L("clear")) { model.clearReleaseArtwork(in: directory) }
+                    .buttonStyle(SettingsButton())
+                    .disabled(model.clearing || model.usage?.releaseArtwork == 0)
+            }
             SettingRow(title: L("lyrics.cache"), detail: L("delete.lrclib.lyrics.and.failed")) {
                 Button(model.clearing ? L("clearing") : L("clear")) { model.clearLyrics(in: store) }.buttonStyle(SettingsButton()).disabled(model.clearing)
             }
             SettingRow(title: L("storage.folder"), detail: directory.path) {
                 Button(L("open.in.finder")) { NSWorkspace.shared.open(directory) }.buttonStyle(SettingsButton())
             }
+        }
+        .alert(L("release.artwork.clear.failed"), isPresented: $model.artworkClearFailed) {
+            Button(L("close"), role: .cancel) {}
         }
         .font(.riffBody)
         .task(id: model.revision, priority: .utility) {

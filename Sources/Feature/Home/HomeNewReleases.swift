@@ -36,7 +36,7 @@ struct HomeNewReleases: View {
             if !releases.isEmpty {
                 CatalogCarousel(step: step, restorationID: "releases", initialOffset: home?.offset("releases") ?? 0) {
                     ForEach(Array(releases.prefix(10))) { release in
-                        ReleaseCard(release: release, size: step - 2 * inset)
+                        ReleaseCard(release: release, size: step - 2 * inset, directory: store.directory)
                             .padding(inset - 8)
                     }
                     Button { store.go(.releaseNews) } label: {

@@ -2,6 +2,7 @@ import XCTest
 @testable import AppState
 @testable import RiffData
 @testable import RiffDomain
+import RiffUI
 @testable import SettingsFeature
 
 final class SettingsTests: XCTestCase {
@@ -48,6 +49,23 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(matches("выравнивание громкости"), [.playback])
         XCTAssertEqual(matches("концерты usb"), [.library])
         XCTAssertTrue(matches("несуществующий параметр").isEmpty)
+    }
+
+    func testReleaseArtworkStorageAndClear() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("RiffReleaseArtwork-\(UUID().uuidString)")
+        let artwork = StorageUsage.releaseArtworkDirectory(in: directory)
+        try FileManager.default.createDirectory(at: artwork, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data(count: 4096).write(to: artwork.appendingPathComponent("cover"))
+        try Data(count: 1024).write(to: directory.appendingPathComponent("Library.sqlite"))
+        let before = try StorageUsage.measure(in: directory)
+        XCTAssertGreaterThan(before.releaseArtwork, 0)
+        XCTAssertEqual(before.artwork, 0)
+        try await RemoteArtwork.clearCache(in: directory)
+        let after = try StorageUsage.measure(in: directory)
+        XCTAssertEqual(after.releaseArtwork, 0)
+        XCTAssertEqual(after.database, before.database)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: artwork.path))
     }
 
     func testStorageUsage() throws {

@@ -462,3 +462,6 @@
 "update.tomorrow" = "Remind me tomorrow";
 
 "undo.removal" = "Undo removal";
+
+"release.artwork.cache" = "New release artwork";
+"release.artwork.clear.failed" = "Could not clear the artwork cache.";

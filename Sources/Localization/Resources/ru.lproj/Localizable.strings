@@ -462,3 +462,6 @@
 "update.tomorrow" = "Напомнить завтра";
 
 "undo.removal" = "Отменить удаление";
+
+"release.artwork.cache" = "Обложки новых релизов";
+"release.artwork.clear.failed" = "Не удалось очистить кеш обложек.";

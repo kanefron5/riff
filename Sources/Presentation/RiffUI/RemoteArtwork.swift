@@ -1,9 +1,22 @@
+import CryptoKit
 import Foundation
 import ImageIO
+import RiffDomain
 import SwiftUI
 
 private struct ArtworkBitmap: @unchecked Sendable {
     let image: CGImage
+
+    static func decode(_ data: Data) -> Self? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 500,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { Self(image: $0) }
+    }
 }
 
 private actor RemoteArtworkLoader {
@@ -14,73 +27,113 @@ private actor RemoteArtworkLoader {
         init(_ bitmap: ArtworkBitmap) { self.bitmap = bitmap }
     }
 
-    private let cache: NSCache<NSURL, Box> = {
-        let cache = NSCache<NSURL, Box>()
+    private struct Key: Hashable {
+        let url: URL
+        let directory: URL
+
+        var memoryKey: NSString { (directory.absoluteString + "|" + url.absoluteString) as NSString }
+        var file: URL {
+            let hash = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+            return StorageUsage.releaseArtworkDirectory(in: directory).appendingPathComponent(hash)
+        }
+    }
+
+    private struct Result: Sendable {
+        var bitmap: ArtworkBitmap?
+        var data: Data?
+        var missing = false
+    }
+
+    private let cache: NSCache<NSString, Box> = {
+        let cache = NSCache<NSString, Box>()
         cache.totalCostLimit = 64 * 1024 * 1024
         cache.countLimit = 400
         return cache
     }()
     private let session: URLSession = {
-        let config = URLSessionConfiguration.default
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
         config.httpMaximumConnectionsPerHost = 4
         config.timeoutIntervalForRequest = 20
         return URLSession(configuration: config)
     }()
-    private var inFlight: [URL: Task<ArtworkBitmap?, Never>] = [:]
-    private var missing = Set<URL>()
+    private var inFlight: [Key: Task<Result, Never>] = [:]
+    private var missing = Set<Key>()
+    private var generation = 0
 
-    func load(_ url: URL) async -> ArtworkBitmap? {
-        if let box = cache.object(forKey: url as NSURL) { return box.bitmap }
-        if missing.contains(url) { return nil }
-        if let task = inFlight[url] { return await task.value }
+    func load(_ url: URL, directory: URL) async -> ArtworkBitmap? {
+        let key = Key(url: url, directory: directory)
+        if let box = cache.object(forKey: key.memoryKey) { return box.bitmap }
+        if missing.contains(key) { return nil }
+        if let task = inFlight[key] { return await task.value.bitmap }
         let session = session
-        let task = Task.detached(priority: .utility) { () -> (ArtworkBitmap?, Bool) in
+        let currentGeneration = generation
+        let task = Task.detached(priority: .utility) { () -> Result in
+            if url.isFileURL {
+                let bitmap = (try? Data(contentsOf: url)).flatMap(ArtworkBitmap.decode)
+                return Result(bitmap: bitmap)
+            }
+            if let data = try? Data(contentsOf: key.file), let bitmap = ArtworkBitmap.decode(data) {
+                return Result(bitmap: bitmap)
+            }
             do {
-                if url.isFileURL {
-                    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return (nil, false) }
-                    return (ArtworkBitmap(image: image), false)
-                }
                 let (data, response) = try await session.data(from: url)
                 let status = (response as? HTTPURLResponse)?.statusCode
-                if status == 404 { return (nil, true) }
-                guard status == 200,
-                      let source = CGImageSourceCreateWithData(data as CFData, nil) else { return (nil, false) }
-                let options: [CFString: Any] = [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 500,
-                    kCGImageSourceShouldCacheImmediately: true
-                ]
-                guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-                    return (nil, false)
-                }
-                return (ArtworkBitmap(image: image), false)
+                if status == 404 { return Result(missing: true) }
+                guard status == 200, let bitmap = ArtworkBitmap.decode(data) else { return Result() }
+                return Result(bitmap: bitmap, data: data)
             } catch {
-                return (nil, false)
+                return Result()
             }
         }
-        let result = Task { await task.value.0 }
-        inFlight[url] = result
-        let (bitmap, notFound) = await task.value
-        inFlight[url] = nil
-        if let bitmap {
-            cache.setObject(Box(bitmap), forKey: url as NSURL, cost: bitmap.image.bytesPerRow * bitmap.image.height)
-        } else if notFound {
-            missing.insert(url)
+        inFlight[key] = task
+        let result = await task.value
+        guard generation == currentGeneration else { return nil }
+        inFlight[key] = nil
+        if let bitmap = result.bitmap {
+            cache.setObject(Box(bitmap), forKey: key.memoryKey, cost: bitmap.image.bytesPerRow * bitmap.image.height)
+            if let data = result.data {
+                let folder = StorageUsage.releaseArtworkDirectory(in: directory)
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try data.write(to: key.file, options: .atomic)
+                } catch {
+                    // The image can still be displayed if storage is unavailable.
+                }
+            }
+        } else if result.missing {
+            missing.insert(key)
         }
-        return bitmap
+        return result.bitmap
+    }
+
+    func clear(in directory: URL) throws {
+        generation += 1
+        for task in inFlight.values { task.cancel() }
+        inFlight.removeAll()
+        missing.removeAll()
+        cache.removeAllObjects()
+        let folder = StorageUsage.releaseArtworkDirectory(in: directory)
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
     }
 }
 
 public struct RemoteArtwork: View {
     private let url: URL?
     private let size: CGFloat
+    private let directory: URL
     @State private var bitmap: ArtworkBitmap?
 
-    public init(url: URL?, size: CGFloat) {
+    public init(url: URL?, size: CGFloat, directory: URL) {
         self.url = url
         self.size = size
+        self.directory = directory
+    }
+
+    public static func clearCache(in directory: URL) async throws {
+        try await RemoteArtworkLoader.shared.clear(in: directory)
     }
 
     public var body: some View {
@@ -102,7 +155,7 @@ public struct RemoteArtwork: View {
         .task(id: url) {
             bitmap = nil
             guard let url else { return }
-            let image = await RemoteArtworkLoader.shared.load(url)
+            let image = await RemoteArtworkLoader.shared.load(url, directory: directory)
             if !Task.isCancelled { bitmap = image }
         }
     }

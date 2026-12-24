@@ -19,10 +19,12 @@ extension StorageUsage {
             }) else { throw CocoaError(.fileReadUnknown) }
         var result = StorageUsage()
         let databaseFiles = ["Library.sqlite", "Library.sqlite-wal", "Library.sqlite-shm", "Library.sqlite-journal"]
+        var releaseArtwork = false
         for case let url as URL in enumerator {
             try Task.checkCancellation()
             if enumerator.level == 1 {
-                if url.lastPathComponent == "Artwork" { continue }
+                releaseArtwork = url.lastPathComponent == "ReleaseArtwork"
+                if url.lastPathComponent == "Artwork" || releaseArtwork { continue }
                 if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
                     enumerator.skipDescendants()
                     continue
@@ -33,6 +35,7 @@ extension StorageUsage {
             guard values.isRegularFile == true else { continue }
             let bytes = Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
             if enumerator.level == 1 { result.database += bytes }
+            else if releaseArtwork { result.releaseArtwork += bytes }
             else { result.artwork += bytes }
         }
         if let failure { throw failure }

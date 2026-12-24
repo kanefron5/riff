@@ -1,11 +1,14 @@
+import Foundation
 import AppState
 import Observation
 import RiffDomain
+import RiffUI
 
 @MainActor @Observable final class StorageViewModel {
     private(set) var usage: StorageUsage?
     private(set) var loading = true
     private(set) var clearing = false
+    var artworkClearFailed = false
     private(set) var revision = 0
 
     func refresh() { revision += 1 }
@@ -16,6 +19,20 @@ import RiffDomain
         guard !Task.isCancelled else { return }
         usage = result
         loading = false
+    }
+
+    func clearReleaseArtwork(in directory: URL) {
+        guard !clearing else { return }
+        clearing = true
+        Task {
+            do {
+                try await RemoteArtwork.clearCache(in: directory)
+            } catch {
+                artworkClearFailed = true
+            }
+            refresh()
+            clearing = false
+        }
     }
 
     func clearLyrics(in store: Store) {

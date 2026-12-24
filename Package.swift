@@ -107,7 +107,7 @@ let package = Package(
         // Presentation
         .target(name: "AppState", dependencies: ["RiffDomain", "RiffPlayback"], path: "Sources/Presentation/AppState"),
         .target(name: "MusicUI", dependencies: ["AppState", "RiffDomain", "RiffUI"], path: "Sources/Presentation/MusicUI"),
-        .target(name: "RiffUI", path: "Sources/Presentation/RiffUI"),
+        .target(name: "RiffUI", dependencies: ["RiffDomain"], path: "Sources/Presentation/RiffUI"),
 
         // Tests
         .testTarget(name: "RiffTests", dependencies: [
