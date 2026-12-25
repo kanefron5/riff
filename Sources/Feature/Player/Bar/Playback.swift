@@ -49,9 +49,6 @@ package struct PlaybackBar: View {
                 store.showingLyrics.toggle()
             }
             .disabled(store.lyrics == nil)
-            .overlay(alignment: .bottom) {
-                if store.showingLyrics { Circle().fill(Color.greenRI).frame(width: 4, height: 4) }
-            }
             Glyph("list.bullet", L("queue.title"), side: 30, active: store.panel == .queue) { store.show(.queue) }
             Glyph(player.volume == 0 ? "speaker.slash" : player.volume < 0.4 ? "speaker.wave.1" : "speaker.wave.2",
                   L("mute.or.unmute"), side: 28) { player.toggleMute() }
