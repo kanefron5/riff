@@ -44,8 +44,12 @@ swift build -c release --product Riffvelio
 cp "$(swift build -c release --show-bin-path)/Riffvelio" "$app/Contents/MacOS/Riffvelio"
 cp -R "$(swift build -c release --show-bin-path)/Riffvelio_SettingsFeature.bundle" "$app/Contents/Resources/"
 cp -R "$(swift build -c release --show-bin-path)/Riffvelio_RiffvelioLocalization.bundle" "$app/Contents/Resources/"
-swift Resources/Icon.swift "$stage/Riffvelio.iconset"
-iconutil -c icns "$stage/Riffvelio.iconset" -o "$app/Contents/Resources/Riffvelio.icns"
+cp Resources/Riffvelio.icns "$app/Contents/Resources/Riffvelio.icns"
+mkdir -p "$stage/icons"
+xcrun actool Resources/RiffvelioIcon.icon --compile "$stage/icons" --platform macosx \
+    --minimum-deployment-target 27.0 --app-icon RiffvelioIcon \
+    --output-partial-info-plist "$stage/icons/info.plist" --output-format human-readable-text
+cp "$stage/icons/Assets.car" "$app/Contents/Resources/"
 python3 bundle_audio.py "$app"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"

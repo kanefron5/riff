@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="340" y1="268" x2="644" y2="764">
+      <stop offset="0" stop-color="#24c79c"/>
+      <stop offset=".6" stop-color="#0a9973"/>
+      <stop offset="1" stop-color="#036350"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512 512) scale(1.2018779342723005) translate(-512 -512)">
+    <rect x="209" y="429.0" width="60" height="166" rx="30" fill="url(#wave)"/>
+    <rect x="287" y="359.5" width="60" height="305" rx="30" fill="url(#wave)"/>
+    <rect x="365" y="267.0" width="60" height="490" rx="30" fill="url(#wave)"/>
+    <rect x="443" y="335.5" width="60" height="353" rx="30" fill="url(#wave)"/>
+    <rect x="521" y="409.5" width="60" height="205" rx="30" fill="url(#wave)"/>
+    <rect x="599" y="323.5" width="60" height="377" rx="30" fill="url(#wave)"/>
+    <rect x="677" y="372.0" width="60" height="280" rx="30" fill="url(#wave)"/>
+    <rect x="755" y="439.5" width="60" height="145" rx="30" fill="url(#wave)"/>
+  </g>
+</svg>
