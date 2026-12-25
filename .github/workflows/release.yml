@@ -42,8 +42,11 @@ jobs:
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
 
       - name: Build and verify app
+        env:
+          RIFFVELIO_SIGN_P12_BASE64: ${{ secrets.RIFFVELIO_SIGN_P12_BASE64 }}
+          RIFFVELIO_SIGN_P12_PASSWORD: ${{ secrets.RIFFVELIO_SIGN_P12_PASSWORD }}
         run: |
-          ./build.sh "$RUNNER_TEMP/riffvelio-release"
+          /bin/bash Tools/ci_signed_build.sh "$RUNNER_TEMP/riffvelio-release"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/riffvelio-release/Riffvelio.app"
 
       - name: Archive app

@@ -2,6 +2,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 source environment.sh
+# Prefer the persistent local signing identity when available.
+if [[ -z "${RIFFVELIO_SIGN_IDENTITY:-}" ]]; then
+    if security find-identity -v -p codesigning | grep -q '"Riffvelio Code Signing"'; then
+        export RIFFVELIO_SIGN_IDENTITY="Riffvelio Code Signing"
+    else
+        export RIFFVELIO_SIGN_IDENTITY="-"
+    fi
+fi
+if [[ "$RIFFVELIO_SIGN_IDENTITY" != "-" ]]; then
+    if ! security find-identity -v -p codesigning | grep -Fq "\"$RIFFVELIO_SIGN_IDENTITY\""; then
+        echo "Сертификат подписи не найден." >&2
+        exit 1
+    fi
+fi
 mode=build
 dest=""
 if [[ $# -gt 1 ]]; then
@@ -51,7 +65,7 @@ xcrun actool Resources/RiffvelioIcon.icon --compile "$stage/icons" --platform ma
     --output-partial-info-plist "$stage/icons/info.plist" --output-format human-readable-text
 cp "$stage/icons/Assets.car" "$app/Contents/Resources/"
 python3 bundle_audio.py "$app"
-codesign --force --sign - --timestamp=none "$app"
+codesign --force --sign "$RIFFVELIO_SIGN_IDENTITY" --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ "$mode" != build ]]; then
     /bin/bash Tools/install_app.sh "$mode" "$app" /Applications

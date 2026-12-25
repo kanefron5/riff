@@ -7,6 +7,7 @@ Doesn't run brew or contact the network. Sign the .app after running this file.
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -139,7 +140,8 @@ def bundle(app):
             flags.extend(["-delete_rpath", path])
         if flags:
             run("/usr/bin/install_name_tool", *flags, dest)
-        run("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", dest)
+        run("/usr/bin/codesign", "--force", "--sign", os.environ.get("RIFFVELIO_SIGN_IDENTITY", "-"),
+            "--timestamp=none", dest)
         run("/usr/bin/codesign", "--verify", "--strict", dest)
 
     for name, _ in nodes.values():
