@@ -103,9 +103,10 @@ final class ReleaseFeed {
             var albums = Set<String>()
             var singles = Set<String>()
             for track in catalog.tracks {
-                albums.insert(Self.key(track.creditedArtist, track.album))
-                albums.insert(Self.key(track.artist, track.album))
-                singles.insert(Self.key(track.artist, track.title))
+                for artist in NewRelease.libraryArtists(for: track) {
+                    albums.insert(Self.key(artist, track.album))
+                    singles.insert(Self.key(artist, track.title))
+                }
             }
             albumKeys = albums
             singleKeys = singles
@@ -223,7 +224,7 @@ final class ReleaseFeed {
     }
 
     private static func key(_ artist: String, _ title: String) -> String {
-        NewRelease.normalized(artist) + "\u{1f}" + NewRelease.normalized(title)
+        NewRelease.normalized(artist) + "\u{1f}" + NewRelease.normalizedTitle(title)
     }
 
     func isAvailable(_ release: NewRelease) -> Bool {

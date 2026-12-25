@@ -28,14 +28,22 @@ package struct NewRelease: Codable, Identifiable, Hashable, Sendable {
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    package static func normalizedTitle(_ value: String) -> String {
+        normalized(value).trimmingCharacters(in: CharacterSet(charactersIn: ".…?! "))
+    }
+
     package func exists(in catalog: Catalog) -> Bool {
         let name = Self.normalized(artist)
-        let album = Self.normalized(title)
+        let album = Self.normalizedTitle(title)
         return catalog.tracks.contains {
-            Self.normalized($0.album) == album &&
-            (Self.normalized($0.creditedArtist) == name || Self.normalized($0.artist) == name)
+            Self.normalizedTitle($0.album) == album &&
+            Self.libraryArtists(for: $0).contains(name)
         } || (type == "Single" && catalog.tracks.contains {
-            Self.normalized($0.title) == album && Self.normalized($0.artist) == name
+            Self.normalizedTitle($0.title) == album && Self.libraryArtists(for: $0).contains(name)
         })
+    }
+
+    package static func libraryArtists(for track: Track) -> Set<String> {
+        Set(([track.creditedArtist, track.artist] + track.artists).map(normalized).filter { !$0.isEmpty })
     }
 }
