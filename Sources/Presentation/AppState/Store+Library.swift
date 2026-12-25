@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import Foundation
 import RiffDomain
@@ -38,7 +39,8 @@ extension Store {
                 writes.deletedListens.formUnion(ids)
                 listens.removeAll { ids.contains($0.id) }
                 updateWeights()
-            } catch { alert = error.localizedDescription }
+                Diagnostics.shared.log(.info, .historyChanged)
+            } catch { Diagnostics.shared.log(.warning, .libraryEditFailed, failure: .classify(error)); alert = error.localizedDescription }
         }
     }
 
@@ -58,8 +60,9 @@ extension Store {
             await previous?.value
             // Deletion may have completed while this checkpoint was queued.
             guard !writes.deletedListens.contains(event.id) else { return }
-            do { try await library.record(event) }
-            catch { alert = error.localizedDescription }
+            let trace = Diagnostics.shared.begin(.history)
+            do { try await trace.run(.write) { try await library.record(event) } }
+            catch { Diagnostics.shared.log(.warning, .historyChanged, failure: .classify(error)); alert = error.localizedDescription }
         }
     }
 
@@ -136,15 +139,21 @@ extension Store {
 
     func edit(_ body: @escaping @MainActor (any LibraryRepository) async throws -> Void) {
         serialized { [self] in
-            do { try await body(library) }
-            catch { alert = error.localizedDescription }
+            let trace = Diagnostics.shared.begin(.library)
+            do { try await trace.run(.write) { try await body(library) } }
+            catch {
+                Diagnostics.shared.log(.warning, .libraryEditFailed, failure: .classify(error))
+                alert = error.localizedDescription
+            }
         }
     }
 
     func editPlaylist(_ id: String, _ body: @escaping @MainActor (any LibraryRepository) async throws -> Void) {
         edit { db in
-            try await body(db)
-            try await self.refreshPlaylist(id)
+            let trace = Diagnostics.shared.begin(.playlist)
+            try await trace.run(.write) { try await body(db) }
+            Diagnostics.shared.log(.info, .playlistChanged)
+            try await trace.run(.read) { try await self.refreshPlaylist(id) }
         }
     }
 
@@ -173,6 +182,7 @@ extension Store {
         edit { db in
             let add = !self.liked(t)
             let liked = try await db.like(t.id, add)
+            Diagnostics.shared.log(.info, .favoritesChanged, metrics: [.enabled: liked == nil ? 0 : 1])
             self.catalog.updateLike(t.id, liked: liked)
             self.updateWeights()
             self.message(add ? L("added.to.favorite.tracks") : L("removed.from.favorite.tracks"))

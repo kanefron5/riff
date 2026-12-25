@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import Combine
 import Foundation
@@ -73,7 +74,7 @@ package final class Store {
     package private(set) var libraryLaunchState: LibraryLaunchState = .loading
     @ObservationIgnored private var started = false
     package var releaseDiscoveryEnabled = UserDefaults.standard.bool(forKey: "online.releaseDiscovery") {
-        didSet { UserDefaults.standard.set(releaseDiscoveryEnabled, forKey: "online.releaseDiscovery") }
+        didSet { UserDefaults.standard.set(releaseDiscoveryEnabled, forKey: "online.releaseDiscovery"); Diagnostics.shared.log(.info, .settingsChanged) }
     }
     package var releaseSearchYears = ReleaseSearchDepth.validated(
         UserDefaults.standard.integer(forKey: "releases.searchYears")
@@ -86,7 +87,7 @@ package final class Store {
     }
     package var recommendations = UserDefaults.standard.bool(forKey: "mix.enabled") {
         didSet {
-            UserDefaults.standard.set(recommendations, forKey: "mix.enabled")
+            UserDefaults.standard.set(recommendations, forKey: "mix.enabled"); Diagnostics.shared.log(.info, .settingsChanged)
             if !recommendations {
                 if page == .profile { navigation.page = .history }
                 player.stopMix()
@@ -97,13 +98,13 @@ package final class Store {
     }
     package var continuation = UserDefaults.standard.bool(forKey: "mix.auto") {
         didSet {
-            UserDefaults.standard.set(continuation, forKey: "mix.auto")
+            UserDefaults.standard.set(continuation, forKey: "mix.auto"); Diagnostics.shared.log(.info, .settingsChanged)
             configurePlayer()
         }
     }
     package var paused = UserDefaults.standard.bool(forKey: "mix.paused") {
         didSet {
-            UserDefaults.standard.set(paused, forKey: "mix.paused")
+            UserDefaults.standard.set(paused, forKey: "mix.paused"); Diagnostics.shared.log(.info, .settingsChanged)
             refreshAudio()
         }
     }
@@ -127,11 +128,11 @@ package final class Store {
     }
 
     package var onlineLyricSearch = UserDefaults.standard.bool(forKey: "developer.onlineLyricSearch") {
-        didSet { UserDefaults.standard.set(onlineLyricSearch, forKey: "developer.onlineLyricSearch") }
+        didSet { UserDefaults.standard.set(onlineLyricSearch, forKey: "developer.onlineLyricSearch"); Diagnostics.shared.log(.info, .settingsChanged) }
     }
     package var onlineLyricsEnabled = UserDefaults.standard.bool(forKey: "online.lyricsEnabled") {
         didSet {
-            UserDefaults.standard.set(onlineLyricsEnabled, forKey: "online.lyricsEnabled")
+            UserDefaults.standard.set(onlineLyricsEnabled, forKey: "online.lyricsEnabled"); Diagnostics.shared.log(.info, .settingsChanged)
             guard oldValue != onlineLyricsEnabled else { return }
             lyricsTask?.cancel()
             lyricsTask = nil
@@ -149,7 +150,7 @@ package final class Store {
     package var loudnessStatus = ""
     package var normalization = UserDefaults.standard.bool(forKey: "player.normalize") {
         didSet {
-            UserDefaults.standard.set(normalization, forKey: "player.normalize")
+            UserDefaults.standard.set(normalization, forKey: "player.normalize"); Diagnostics.shared.log(.info, .settingsChanged)
             refreshAudio()
         }
     }
@@ -364,15 +365,23 @@ extension Store {
             return Array(catalog.tracks.filter { !excluded.contains($0.id) }.prefix(limit))
         }
         do {
-            let result = try await ranker.ranked(mode, limit: limit,
-                catalog: catalog, sources: sources, history: listens, recent: recent, discover: player.discoveryDue)
+            let trace = Diagnostics.shared.begin(.recommendations)
+            let result = try await trace.run(.rank) {
+                try await ranker.ranked(mode, limit: limit, catalog: catalog, sources: sources,
+                                        history: listens, recent: recent, discover: player.discoveryDue)
+            }
             guard !Task.isCancelled, recommendations, !resetting else { return [] }
             let available = result.filter { !offline($0) && catalog.byID[$0.id] != nil }
+            if available.isEmpty { trace.note(.rank, outcome: result.isEmpty ? .empty : .offline) }
+            Diagnostics.shared.log(.debug, .recommendationReady, metrics: [.count: available.count])
             if !available.isEmpty { return available }
             if !Task.isCancelled {
                 message(L("no.tracks.available.for.selection"))
             }
-        } catch { if !Task.isCancelled { message(error.localizedDescription) } }
+        } catch {
+            Diagnostics.shared.log(.warning, .recommendationFailed, failure: .classify(error))
+            if !Task.isCancelled { message(error.localizedDescription) }
+        }
         return []
     }
 }

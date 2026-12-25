@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import Foundation
 import RiffDomain
 
@@ -38,7 +39,10 @@ package actor NewReleaseProvider {
 
     private func entry(for artist: String) -> Entry? {
         let key = "newReleases.mb.v3." + NewRelease.normalized(artist)
-        return defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Entry.self, from: $0) }
+        guard let data = defaults.data(forKey: key) else { return nil }
+        let trace = Diagnostics.shared.begin(.releases)
+        do { return try trace.run(.cacheRead) { try JSONDecoder().decode(Entry.self, from: data) } }
+        catch { return nil }
     }
 
     package func cached(artists: [String]) -> [String: Cached] {
@@ -69,6 +73,7 @@ package actor NewReleaseProvider {
             }
             do {
                 let found = try await request(artist, years: years)
+                Diagnostics.shared.log(.debug, .releasesLoaded, metrics: [.count: found.count])
                 try Task.checkCancellation()
                 // Keep discoveries even after they leave the search window.
                 var byID = Dictionary((previous?.releases ?? []).map { ($0.id, $0) },
@@ -76,11 +81,18 @@ package actor NewReleaseProvider {
                 for release in found { byID[release.id] = release }
                 let updated = Entry(date: Date(), releases: Array(byID.values), years: years)
                 let key = "newReleases.mb.v3." + NewRelease.normalized(artist)
-                if let data = try? JSONEncoder().encode(updated) { defaults.set(data, forKey: key) }
+                let cacheTrace = Diagnostics.shared.begin(.releases)
+                do {
+                    let data = try cacheTrace.run(.cacheWrite) { try JSONEncoder().encode(updated) }
+                    defaults.set(data, forKey: key)
+                } catch {
+                    // The fetched releases remain available for this session.
+                }
                 consecutiveFailures = 0
                 await success(artist, Cached(date: updated.date, releases: updated.releases, years: years))
             } catch {
                 if Task.isCancelled { break }
+                Diagnostics.shared.log(.warning, .releasesFailed, failure: .classify(error))
                 await failure(artist, error.localizedDescription)
                 consecutiveFailures += 1
                 if consecutiveFailures >= 3 { break }
@@ -89,6 +101,7 @@ package actor NewReleaseProvider {
     }
 
     private func request(_ artist: String, years: Int) async throws -> [NewRelease] {
+        let trace = Diagnostics.shared.begin(.releases)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -111,8 +124,8 @@ package actor NewReleaseProvider {
             guard let endpoint = url.url else { throw URLError(.badURL) }
             var request = URLRequest(url: endpoint, timeoutInterval: 15)
             request.setValue("Riff/6.0.0 (https://musicbrainz.org/doc/MusicBrainz_API)", forHTTPHeaderField: "User-Agent")
-            let data = try await send(request)
-            let response = try JSONDecoder().decode(Response.self, from: data)
+            let data = try await send(request, trace: trace)
+            let response = try trace.run(.decode) { try JSONDecoder().decode(Response.self, from: data) }
             guard let page = response.`release-groups`, !page.isEmpty else { break }
             groups += page
             offset += page.count
@@ -128,20 +141,22 @@ package actor NewReleaseProvider {
         }
     }
 
-    private func send(_ request: URLRequest) async throws -> Data {
+    private func send(_ request: URLRequest, trace: DiagnosticTrace) async throws -> Data {
         for attempt in 0..<3 {
             let slot = max(Date(), nextRequest)
             nextRequest = slot.addingTimeInterval(1.1)
             let delay = slot.timeIntervalSinceNow
             if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
             try Task.checkCancellation()
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await Diagnostics.shared.request(request, session: session, service: .releases, trace: trace)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 200 { return data }
             if (status == 503 || status == 429), attempt < 2 {
+                trace.note(.request, metrics: [.attempt: attempt + 1, .code: status])
                 try await Task.sleep(for: .seconds(2 * (attempt + 1)))
                 continue
             }
+            trace.failed(.response, failure: status == 0 ? .invalidResponse : .http, metrics: [.code: status, .attempt: attempt + 1])
             throw CatalogHTTPError(status: status)
         }
         throw CatalogHTTPError(status: 503)

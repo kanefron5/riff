@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import Foundation
 import RiffDomain
@@ -13,6 +14,7 @@ package enum LyricsProvider {
     }
 
     package static func fetch(_ track: Track) async throws -> DownloadedLyrics? {
+        let trace = Diagnostics.shared.begin(.lyrics)
         var components = URLComponents(string: "https://lrclib.net/api/get")!
         var items = [
             URLQueryItem(name: "artist_name", value: track.artist),
@@ -29,8 +31,13 @@ package enum LyricsProvider {
         guard let url = components.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("Riff (macOS music player)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        return try decode(data, status: (response as? HTTPURLResponse)?.statusCode)
+        let (data, response) = try await Diagnostics.shared.request(request, service: .lyrics, trace: trace)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        guard status == 200 || status == 404 else {
+            trace.failed(.response, failure: status == nil ? .invalidResponse : .http, metrics: [.code: status ?? 0])
+            throw URLError(.badServerResponse)
+        }
+        return try trace.run(.decode) { try decode(data, status: status) }
     }
 
     package static func decode(_ data: Data, status: Int?) throws -> DownloadedLyrics? {

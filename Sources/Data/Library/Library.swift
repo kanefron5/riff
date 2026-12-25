@@ -1,5 +1,6 @@
 import RiffLocalization
 import Foundation
+import RiffDiagnostics
 import RiffDomain
 
 package actor Library: LibraryRepository {
@@ -95,6 +96,7 @@ package actor Library: LibraryRepository {
     }
 
     package func scan(_ id: String, progress: @Sendable @escaping (Int) -> Void) async throws -> ScanResult {
+        let trace = Diagnostics.shared.begin(.scan)
         guard jobs[id] == nil else { throw LibraryError(L("folder.is.already.being.scanned")) }
         guard let source = try sources().first(where: { $0.id == id }), source.online else {
             throw LibraryScanner.interrupted
@@ -108,17 +110,17 @@ package actor Library: LibraryRepository {
         let token = UUID()
         let task = Task.detached(priority: .utility) { [cache, reader] in
             try await LibraryScanner.run(source: source, previous: previous, cache: cache,
-                                         reader: reader, progress: progress)
+                                         reader: reader, trace: trace, progress: progress)
         }
         jobs[id] = (token, task)
         defer { if jobs[id]?.id == token { jobs[id] = nil } }
-        let batch = try await withTaskCancellationHandler {
+        let batch = try await trace.run(.enumerate) { try await withTaskCancellationHandler {
             try await task.value
-        } onCancel: { task.cancel() }
+        } onCancel: { task.cancel() } }
         guard jobs[id]?.id == token else { throw CancellationError() }
-        try batch.validate(source)
+        try trace.run(.validate) { try batch.validate(source) }
         let date = Date()
-        try db.transaction {
+        try trace.run(.commit) { try db.transaction {
             for change in batch.changes {
                 try Task.checkCancellation()
                 let item = change.item
@@ -155,7 +157,7 @@ package actor Library: LibraryRepository {
             try db.execute("UPDATE sources SET last_scan=? WHERE id=?", [.date(date), .text(id)])
             // Also covers an eject during a large transaction. Throwing here rolls it all back.
             try batch.validate(source)
-        }
+        } }
         var ids = Set(batch.changes.map(\.id))
         ids.formUnion(batch.restored)
         let audioIDs = ids.subtracting(batch.artworkOnly)

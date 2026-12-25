@@ -1,5 +1,6 @@
 import AudioSupport
 import Foundation
+import RiffDiagnostics
 import RiffDomain
 
 struct LoudnessEntry: Sendable {
@@ -55,7 +56,7 @@ final class LoudnessScan: @unchecked Sendable {
         }
     }
 
-    func run(_ url: URL, sampling duration: Double? = nil) async throws -> Output {
+    func run(_ url: URL, sampling duration: Double? = nil, trace: DiagnosticTrace? = nil) async throws -> Output {
         guard let tool = AudioTools.url("ffmpeg") else { throw AudioDecodingError.noDecoder }
         let exited = DispatchGroup()
         let log = Pipe()
@@ -94,7 +95,10 @@ final class LoudnessScan: @unchecked Sendable {
                 exited.notify(queue: .global(qos: .utility)) { continuation.resume() }
             }
             try Task.checkCancellation()
-            guard process.terminationStatus == 0 else { throw AudioDecodingError.unreadable }
+            guard process.terminationStatus == 0 else {
+                trace?.failed(.decode, failure: .decoding, metrics: [.code: Int(process.terminationStatus)])
+                throw AudioDecodingError.unreadable
+            }
             return Output(gain: Self.gain(from: String(decoding: data, as: UTF8.self)), windows: windows)
         } onCancel: { self.cancel() }
     }

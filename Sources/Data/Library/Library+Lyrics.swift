@@ -1,4 +1,5 @@
 import Foundation
+import RiffDiagnostics
 import RiffDomain
 import RiffNetwork
 
@@ -27,29 +28,40 @@ extension LibrarySQLite {
 extension Library {
     func downloadedLyrics(for track: Track, allowRemote: Bool = true,
                           fetch: (Track) async throws -> DownloadedLyrics? = LyricsProvider.fetch) async throws -> DownloadedLyrics? {
+        let trace = Diagnostics.shared.begin(.lyrics)
         let id = track.id
         let key = try track.lyricsLookupKey.storageKey
-        if let cached = try db.query("SELECT text,source,url FROM lyrics WHERE track_id=? AND tag_key=?", [.text(id), .text(key)], {
+        let cached = try trace.run(.cacheRead) {
+            try db.query("SELECT text,source,url FROM lyrics WHERE track_id=? AND tag_key=?", [.text(id), .text(key)], {
             DownloadedLyrics(text: $0.text(0), source: $0.text(1), url: $0.string(2))
-        }).first { return cached }
+            }).first
+        }
+        if let cached {
+            trace.note(.cacheRead, outcome: .hit)
+            return cached
+        }
+        trace.note(.cacheRead, outcome: .miss)
 
-        guard allowRemote else { return nil }
+        guard allowRemote else { trace.note(.request, outcome: .disabled); return nil }
         let source = LyricsProvider.source
         let misses = try db.query("SELECT tried_at FROM lyrics_miss WHERE track_id=? AND source=? AND tag_key=?",
                                   [.text(id), .text(source), .text(key)]) { $0.date(0) }
-        if let last = misses.first, last.timeIntervalSinceNow > -86400 { return nil }
+        if let last = misses.first, last.timeIntervalSinceNow > -86400 {
+            trace.note(.cacheRead, outcome: .empty)
+            return nil
+        }
 
         let generation = lyricsGeneration
         try Task.checkCancellation()
-        let result = try await fetch(track)
+        let result = try await trace.run(.request) { try await fetch(track) }
         try Task.checkCancellation()
-        guard generation == lyricsGeneration else { return nil }
+        guard generation == lyricsGeneration else { trace.note(.validate, outcome: .stale); return nil }
         let current = try db.query("SELECT artist,title,album,duration FROM tracks WHERE id=?", [.text(id)]) {
             LyricsLookupKey(artist: $0.text(0), title: $0.text(1), album: $0.text(2), duration: $0.real(3))
         }.first
-        guard current == track.lyricsLookupKey else { return nil }
+        guard current == track.lyricsLookupKey else { trace.note(.validate, outcome: .stale); return nil }
         if let result {
-            try db.transaction {
+            try trace.run(.cacheWrite) { try db.transaction {
                 try db.execute("""
                     INSERT INTO lyrics(track_id,source,text,url,fetched_at,tag_key) VALUES(?,?,?,?,?,?)
                     ON CONFLICT(track_id) DO UPDATE SET source=excluded.source,text=excluded.text,url=excluded.url,
@@ -57,10 +69,12 @@ extension Library {
                     WHERE lyrics.source != 'embedded'
                     """, [.text(id), .text(result.source), .text(result.text), .string(result.url), .date(Date()), .text(key)])
                 try db.execute("DELETE FROM lyrics_miss WHERE track_id=?", [.text(id)])
-            }
+            } }
         } else {
-            try db.execute("INSERT OR REPLACE INTO lyrics_miss(track_id,source,tried_at,tag_key) VALUES(?,?,?,?)",
-                           [.text(id), .text(source), .date(Date()), .text(key)])
+            try trace.run(.cacheWrite) {
+                try db.execute("INSERT OR REPLACE INTO lyrics_miss(track_id,source,tried_at,tag_key) VALUES(?,?,?,?)",
+                               [.text(id), .text(source), .date(Date()), .text(key)])
+            }
         }
         return result
     }

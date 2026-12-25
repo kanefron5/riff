@@ -1,5 +1,6 @@
 import AudioSupport
 import Foundation
+import RiffDiagnostics
 import RiffDomain
 
 extension Library {
@@ -31,9 +32,11 @@ private actor AudioIndexer {
 
     func process(_ track: Track, source: Source, library: Library, level: LoudnessEntry?,
                  item: IndexItem?) async throws -> AudioAnalysisResult {
+        let trace = Diagnostics.shared.begin(.analysis)
         try Task.checkCancellation()
         var result = AudioAnalysisResult()
         guard let root = LibraryVolumes.resolve(source) else {
+            trace.note(.open, outcome: .offline)
             result.offline = true
             return result
         }
@@ -45,27 +48,29 @@ private actor AudioIndexer {
             var windows: [Data]?
             if let level {
                 do {
-                    let output = try await LoudnessScan().run(url, sampling: item == nil ? nil : track.duration)
+                    let output = try await trace.run(.analyze) {
+                        try await LoudnessScan().run(url, sampling: item == nil ? nil : track.duration, trace: trace)
+                    }
                     guard file.matches(url), LibraryVolumes.resolve(source) == root else { throw LibraryScanner.interrupted }
                     if item != nil { windows = output.windows }
-                    result.gain = try await library.saveGain(output.gain, for: level)
+                    result.gain = try await trace.run(.cacheWrite) { try await library.saveGain(output.gain, for: level) }
                 } catch {
                     try Task.checkCancellation()
                     // A broken full decode can still have readable excerpts.
                     guard item != nil, file.matches(url) else { throw error }
+                    trace.note(.analyze, outcome: .fallback)
                 }
             }
             if let item {
                 try Task.checkCancellation()
                 let worker = try predictor()
                 let vector: [Float]?
-                if let windows {
-                    vector = try await worker.analyze(windows: windows)
-                } else {
-                    vector = try await worker.analyze(url, duration: track.duration)
+                vector = try await trace.run(.analyze) {
+                    if let windows { return try await worker.analyze(windows: windows) }
+                    return try await worker.analyze(url, duration: track.duration)
                 }
                 guard file.matches(url), LibraryVolumes.resolve(source) == root else { throw LibraryScanner.interrupted }
-                try await library.save(vector, for: item)
+                try await trace.run(.cacheWrite) { try await library.save(vector, for: item) }
                 result.indexed = true
             }
         } catch {

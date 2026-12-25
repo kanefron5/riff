@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import AppKit
 
@@ -107,6 +108,7 @@ extension Store {
     package func scan(_ id: String) {
         guard !isDemo else { return }
         guard scans[id] == nil else { return }
+        Diagnostics.shared.log(.info, .scanStarted)
         scans[id] = 0
         report[id] = nil
         scanning.tasks[id] = Task { [self] in
@@ -116,9 +118,11 @@ extension Store {
                     Task { @MainActor [weak self] in if self?.scans[id] != nil { self?.scans[id] = n } }
                 }
                 try await applyScan(result, sourceID: id)
+                Diagnostics.shared.log(result.errors > 0 ? .warning : .info, .scanFinished, metrics: [.count: result.errors])
                 if result.errors > 0 { report[id] = L("could.not.read.files", [String(describing: result.errors)]) }
                 else if page == .settings { message(L("library.updated")) }
             } catch {
+                Diagnostics.shared.log(Task.isCancelled ? .debug : .warning, .scanFailed, failure: .classify(error))
                 if !Task.isCancelled { report[id] = error.localizedDescription }
                 await checkVolumes()
             }

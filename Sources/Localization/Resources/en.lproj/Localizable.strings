@@ -470,3 +470,22 @@
 "developer.interactiveBack.detail" = "Return to the previous page by swiping right on the trackpad.";
 
 "cloud.network" = "Data from the internet";
+
+"diagnostics.export" = "Export log";
+"diagnostics.export.detail" = "Your personal data is not saved.";
+"diagnostics.verbose" = "Detailed logging";
+"diagnostics.verbose.detail" = "Record additional events to help diagnose problems.";
+"diagnostics.export.failed" = "Could not save the log.";
+
+"diagnostics.title" = "Diagnostic log";
+"diagnostics.manage" = "Manage log";
+"diagnostics.start" = "Log started";
+"diagnostics.size" = "Size";
+"diagnostics.events" = "Events";
+"diagnostics.retention" = "Retention";
+"diagnostics.retention.hour" = "Up to 1 hour";
+"diagnostics.empty" = "No events";
+"diagnostics.clear" = "Clear log";
+"diagnostics.clear.confirm" = "Clear log?";
+"diagnostics.clear.detail" = "All saved events will be removed.";
+"diagnostics.clear.failed" = "Could not clear the log.";

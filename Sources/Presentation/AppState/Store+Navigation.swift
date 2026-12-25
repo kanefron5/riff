@@ -1,5 +1,28 @@
+import RiffDiagnostics
 import RiffDomain
 import SwiftUI
+
+extension Page {
+    var diagnosticRoute: DiagnosticRoute {
+        switch self {
+        case .home: .home
+        case .tracks: .tracks
+        case .artists: .artists
+        case .albums: .albums
+        case .playlists: .playlists
+        case .favorites: .favorites
+        case .replays: .replays
+        case .history: .history
+        case .profile: .profile
+        case .settings: .settings
+        case .search: .search
+        case .releaseNews: .releaseNews
+        case .artist: .artist
+        case .album: .album
+        case .playlist: .playlist
+        }
+    }
+}
 
 package enum Panel { case queue, nowPlaying }
 package enum Dialog: Identifiable {
@@ -23,6 +46,7 @@ extension Store {
 
     private func activate(_ entry: NavigationEntry) {
         entry.page = resolved(entry.page)
+        Diagnostics.shared.log(.info, .navigationChanged, fromRoute: page.diagnosticRoute, toRoute: entry.page.diagnosticRoute)
         navigation = entry
         if entry.page == .search { query = entry.searchQuery }
     }

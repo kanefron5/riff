@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import CryptoKit
 import Foundation
 import ImageIO
@@ -68,19 +69,32 @@ private actor RemoteArtworkLoader {
         if let task = inFlight[key] { return await task.value.bitmap }
         let session = session
         let currentGeneration = generation
+        let trace = Diagnostics.shared.begin(.artwork)
         let task = Task.detached(priority: .utility) { () -> Result in
             if url.isFileURL {
                 let bitmap = (try? Data(contentsOf: url)).flatMap(ArtworkBitmap.decode)
                 return Result(bitmap: bitmap)
             }
-            if let data = try? Data(contentsOf: key.file), let bitmap = ArtworkBitmap.decode(data) {
-                return Result(bitmap: bitmap)
+            if let data = try? Data(contentsOf: key.file) {
+                if let bitmap = ArtworkBitmap.decode(data) {
+                    trace.note(.cacheRead, outcome: .hit)
+                    return Result(bitmap: bitmap)
+                }
+                trace.failed(.cacheRead, failure: .corrupted)
+                trace.note(.cacheRead, outcome: .fallback)
             }
             do {
-                let (data, response) = try await session.data(from: url)
+                let (data, response) = try await Diagnostics.shared.request(URLRequest(url: url), session: session, service: .artwork, trace: trace)
                 let status = (response as? HTTPURLResponse)?.statusCode
                 if status == 404 { return Result(missing: true) }
-                guard status == 200, let bitmap = ArtworkBitmap.decode(data) else { return Result() }
+                guard status == 200 else {
+                    trace.failed(.response, failure: status == nil ? .invalidResponse : .http, metrics: [.code: status ?? 0])
+                    return Result()
+                }
+                guard let bitmap = ArtworkBitmap.decode(data) else {
+                    trace.failed(.decode, failure: .decoding)
+                    return Result()
+                }
                 return Result(bitmap: bitmap, data: data)
             } catch {
                 return Result()
@@ -99,6 +113,7 @@ private actor RemoteArtworkLoader {
                     try data.write(to: key.file, options: .atomic)
                 } catch {
                     // The image can still be displayed if storage is unavailable.
+                    trace.failed(.cacheWrite, error: error)
                 }
             }
         } else if result.missing {

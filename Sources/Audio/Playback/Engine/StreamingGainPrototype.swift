@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import AVFAudio
 import Foundation
 
@@ -79,6 +80,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
     // Core Audio stops the engine when the output device configuration changes.
     // The old schedule is no longer reliable after that stop.
     private func recoverConfiguration() {
+        Diagnostics.shared.log(.info, .outputChanged)
         guard connected, wantsPlayback, !engine.isRunning else { return }
         let position = lastPosition
         let token = UUID()
@@ -94,6 +96,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
         guard connected, wantsPlayback, recoveryID == token else { return }
         do {
             try play()
+            Diagnostics.shared.log(.info, .playbackRecovered)
             recoveryID = nil
         } catch {
             guard remaining > 0 else {

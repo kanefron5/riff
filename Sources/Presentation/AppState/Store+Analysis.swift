@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import Foundation
 import RiffDomain
@@ -9,6 +10,7 @@ extension Store {
     }
 
     func runAnalysis(priorityID: String?) async {
+        Diagnostics.shared.log(.info, .analysisStarted)
         let rank = recommendations && !paused
         let levels = normalization
         // New vectors are immediately available to playback. Batch home updates
@@ -16,6 +18,7 @@ extension Store {
         var publishedAt: Double?
         var unpublished = false
         defer {
+            Diagnostics.shared.log(Task.isCancelled ? .debug : .info, Task.isCancelled ? .analysisCancelled : .analysisFinished)
             if unpublished { audioRevision += 1 }
             if !Task.isCancelled {
                 pendingAnalysisIDs.removeAll()
@@ -118,6 +121,7 @@ extension Store {
                 }
             })
         } catch {
+            Diagnostics.shared.log(.warning, .analysisFailed, failure: .classify(error))
             guard !Task.isCancelled else { return }
             if levels { loudnessStatus = error.localizedDescription }
             if rank { progress.error = error.localizedDescription }

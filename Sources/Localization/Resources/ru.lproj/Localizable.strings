@@ -470,3 +470,22 @@
 "developer.interactiveBack.detail" = "Возврат на предыдущую страницу свайпом вправо по трекпаду.";
 
 "cloud.network" = "Данные из сети";
+
+"diagnostics.export" = "Экспорт журнала";
+"diagnostics.export.detail" = "Ваши личные данные не сохраняются.";
+"diagnostics.verbose" = "Подробный журнал";
+"diagnostics.verbose.detail" = "Записывать дополнительные события для поиска причин сбоев.";
+"diagnostics.export.failed" = "Не удалось сохранить журнал.";
+
+"diagnostics.title" = "Журнал диагностики";
+"diagnostics.manage" = "Управление журналом";
+"diagnostics.start" = "Начало журнала";
+"diagnostics.size" = "Размер";
+"diagnostics.events" = "События";
+"diagnostics.retention" = "Хранение";
+"diagnostics.retention.hour" = "До 1 часа";
+"diagnostics.empty" = "Нет событий";
+"diagnostics.clear" = "Очистить журнал";
+"diagnostics.clear.confirm" = "Очистить журнал?";
+"diagnostics.clear.detail" = "Все сохранённые события будут удалены.";
+"diagnostics.clear.failed" = "Не удалось очистить журнал.";

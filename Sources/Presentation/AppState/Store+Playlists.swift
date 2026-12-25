@@ -1,11 +1,13 @@
 import RiffLocalization
+import RiffDiagnostics
 import Foundation
 import RiffDomain
 
 extension Store {
     package func create(_ name: String, with trackIDs: [String]) {
         edit { db in
-            let id = try await db.createPlaylist(name)
+            let trace = Diagnostics.shared.begin(.playlist)
+            let id = try await trace.run(.write) { try await db.createPlaylist(name) }
             if !trackIDs.isEmpty { try await db.editPlaylist(id, .append(trackIDs)) }
             try await self.refreshPlaylist(id)
             self.go(.playlist(id))

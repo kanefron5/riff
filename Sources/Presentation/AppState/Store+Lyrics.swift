@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import Foundation
 import RiffDomain
@@ -29,6 +30,7 @@ extension Store {
         }
         guard !Task.isCancelled, player.current?.id == track.id, player.current?.lyricsLookupKey == track.lyricsLookupKey else { return }
         lyrics = text
+        Diagnostics.shared.log(.debug, .lyricsLoaded, metrics: [.success: text == nil ? 0 : 1])
         if text == nil { showingLyrics = false }
     }
 

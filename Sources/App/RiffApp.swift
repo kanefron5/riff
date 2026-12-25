@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import RiffLocalization
 import AlbumFeature
@@ -30,6 +31,12 @@ import TracksFeature
 final class RiffDelegate: NSObject, NSApplicationDelegate {
     var store: Store?
     weak var mainWindow: NSWindow?
+    private let audioDiagnostics = AudioDiagnosticsMonitor()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Diagnostics.shared.log(.info, .appStarted, environment: .current())
+        audioDiagnostics.start()
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -40,9 +47,12 @@ final class RiffDelegate: NSObject, NSApplicationDelegate {
         return true
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        audioDiagnostics.stop()
+        Diagnostics.shared.log(.info, .appStopping)
         guard let store else { return .terminateNow }
         Task {
             await store.shutdown()
+            Diagnostics.shared.flush()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -76,7 +86,7 @@ final class StoreHost: ObservableObject {
                     do {
                         try await library.prepareDemo()
                         install(Store(library: library, systemIntegration: false, demo: true))
-                    } catch { failure = error.localizedDescription }
+                    } catch { Diagnostics.shared.log(.error, .appFailed, failure: .classify(error)); failure = error.localizedDescription }
                 }
                 return
             }

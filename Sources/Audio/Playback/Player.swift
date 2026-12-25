@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import RiffLocalization
 import AVFAudio
 import AudioSupport
@@ -169,6 +170,8 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var audio: PlayerAudio? { output.audio }
     private var sourceURL: URL? { output.sourceURL }
     private var ticker: Task<Void, Never>?
+    private var playbackTrace: DiagnosticTrace?
+    private var clockRevision = 0
     private var session: PlayerSession?
     private var lastPlayedID: String?
     private var heardInQueue: Set<String> = []
@@ -210,6 +213,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     package func play(_ tracks: [Track], at position: Int) {
         guard tracks.indices.contains(position) else { return }
+        Diagnostics.shared.log(.info, .playbackLoaded, metrics: [.count: tracks.count])
         stopMix()
         recommendations.suppressContinuation = false
         endSession(skipped: true)
@@ -269,6 +273,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recommendations.cancel()
         guard let track = current, !playing else { return }
         willResume = true
+        Diagnostics.shared.log(.info, .playbackStarted)
         guard let url = resolve(track) else { waitForSource(); return }
         waiting = false
         if sourceURL != url { releaseFile() }
@@ -280,6 +285,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         defer { savePosition() }
         recommendations.cancel()
         willResume = false
+        Diagnostics.shared.log(.info, .playbackPaused)
         pauseAudio()
         remote?.publish(self)
     }
@@ -297,6 +303,8 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     package func seek(_ seconds: Double) {
         defer { savePosition() }
         guard current != nil, seconds.isFinite, duration > 0 else { return }
+        clockRevision &+= 1
+        Diagnostics.shared.log(.debug, .playbackSeeked)
         cancelFade()
         checkpoint()
         elapsed = min(max(0, seconds), max(0, duration - 0.01))
@@ -364,6 +372,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private func advance(automatic: Bool) {
         guard current != nil else { return }
+        Diagnostics.shared.log(.info, .playbackAdvanced, metrics: [.automatic: automatic ? 1 : 0])
         let next = automatic ? takeIncoming() : nil
         let target = next?.target ?? nextTarget(automatic: automatic)
         endSession(skipped: !automatic)
@@ -389,6 +398,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func requestRecommendation(_ mode: Mix) {
+        Diagnostics.shared.log(.debug, .recommendationRequested)
         mix = mode
         elapsed = 0
         recommendations.request(mode, current: current, suggest: suggest) { [weak self] track in
@@ -425,8 +435,10 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func load(_ url: URL, convert: Bool = false) {
+        let trace = Diagnostics.shared.begin(.playback)
+        playbackTrace = trace
         loading = true
-        output.load(url, convert: convert, gain: gain(current), streaming: streamingGain) { [weak self] result in
+        output.load(url, convert: convert, gain: gain(current), streaming: streamingGain, trace: trace) { [weak self] result in
             guard let self else { return }
             self.loading = false
             guard let track = self.current, let resolved = self.resolve(track) else {
@@ -436,6 +448,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             guard resolved == url else { self.refreshAvailability(); return }
             switch result {
             case let .success(file):
+                trace.note(.open, outcome: convert ? .fallback : .complete)
                 self.output.attach(file, url: url, delegate: self)
                 self.duration = file.player.duration
                 self.elapsed = min(self.elapsed, max(0, self.duration - 0.01))
@@ -443,6 +456,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 if self.willResume { self.start(file) }
                 else { self.remote?.publish(self) }
             case let .failure(error):
+                Diagnostics.shared.log(.warning, .playbackFailed, failure: .classify(error))
                 if !FileManager.default.fileExists(atPath: url.path) { self.waitForSource() }
                 else { self.fail(error.localizedDescription) }
             }
@@ -453,7 +467,13 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         defer { savePlayback() }
         guard let track = current else { return }
         updateVolumes()
-        if !file.player.isPlaying && !file.player.play() { decodingFailed(); return }
+        if playbackTrace == nil { playbackTrace = Diagnostics.shared.begin(.playback) }
+        if !file.player.isPlaying && !file.player.play() {
+            playbackTrace?.failed(.play, failure: .unavailable)
+            decodingFailed()
+            return
+        }
+        playbackTrace?.note(.play, outcome: .complete)
         resumeIncoming()
         if session == nil {
             let repeated = lastPlayedID == track.id || (repeatMode == .all && heardInQueue.contains(track.id))
@@ -466,10 +486,40 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         playing = true
         ticker?.cancel()
         ticker = Task { [weak self] in
+            var lastTick = ProcessInfo.processInfo.systemUptime
+            var lastProgress = lastTick
+            var lastElapsed = self?.elapsed ?? 0
+            var stalled = false
+            var revision = self?.clockRevision ?? 0
+            var probe = PlaybackClockProbe(position: lastElapsed, uptime: lastTick)
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: self?.tickInterval ?? 250_000_000) } catch { return }
                 guard let self, self.playing else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - lastTick > 1 {
+                    Diagnostics.shared.log(.warning, .playbackTickDelayed, metrics: [.durationMS: Int((now - lastTick) * 1000)],
+                                           trace: self.playbackTrace, stage: .render)
+                }
+                lastTick = now
                 self.checkpoint(force: false)
+                if revision != self.clockRevision {
+                    revision = self.clockRevision
+                    probe = PlaybackClockProbe(position: self.elapsed, uptime: now)
+                } else if let gap = probe.sample(position: self.elapsed, uptime: now), gap < 800, !stalled {
+                    Diagnostics.shared.log(.warning, .playbackClockGap, metrics: [.durationMS: gap],
+                                           trace: self.playbackTrace, stage: .render)
+                }
+                if abs(self.elapsed - lastElapsed) > 0.02 {
+                    lastElapsed = self.elapsed
+                    lastProgress = now
+                    if stalled {
+                        Diagnostics.shared.log(.info, .playbackClockResumed, trace: self.playbackTrace, stage: .render)
+                        stalled = false
+                    }
+                } else if now - lastProgress > 1.5 && !stalled {
+                    Diagnostics.shared.log(.warning, .playbackStalled, trace: self.playbackTrace, stage: .render)
+                    stalled = true
+                }
                 if self.elapsed - self.persistence.savedPosition >= 1 { self.savePosition() }
                 self.tickFade()
             }
@@ -506,6 +556,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         cancelFade()
         pauseAudio()
         output.releaseFile()
+        playbackTrace = nil
         loading = false
     }
 
@@ -527,6 +578,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard !waiting else { return }
         releaseFile()
         waiting = true
+        Diagnostics.shared.log(.warning, .playbackWaiting, failure: .unavailable)
         remote?.publish(self)
     }
 
@@ -544,6 +596,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func fail(_ message: String) {
+        Diagnostics.shared.log(.error, .playbackFailed, failure: .decoding)
         releaseFile()
         willResume = false
         remote?.publish(self)
@@ -557,6 +610,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     func streamRecoveryFailed(_ player: PlaybackFile) {
         guard player === audio?.player, playing else { return }
+        Diagnostics.shared.log(.warning, .playbackFailed, failure: .unavailable)
         decodingFailed()
     }
 

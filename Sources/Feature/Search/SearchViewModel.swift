@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import AppState
 import Foundation
 import Observation
@@ -13,6 +14,8 @@ import RiffDomain
     private var request = UUID()
 
     func search(_ query: String, catalog: Catalog, store: Store) async {
+        let trace = Diagnostics.shared.begin(.search)
+        Diagnostics.shared.log(.debug, .searchStarted)
         let id = UUID()
         request = id
         remoteIDs = []
@@ -20,7 +23,12 @@ import RiffDomain
         defer { if request == id { loading = false } }
         guard let tags = await catalog.searchTracks(query), !Task.isCancelled, request == id else { return }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let local = text.isEmpty ? [] : ((try? await store.localLyricIDs(text)) ?? [])
+        let local: [String]
+        if text.isEmpty { local = []; trace.note(.read, outcome: .skipped) }
+        else {
+            do { local = try await trace.run(.read) { try await store.localLyricIDs(text) } }
+            catch { local = [] }
+        }
         guard !Task.isCancelled, request == id else { return }
         let tagIDs = Set(tags.map(\.id))
         let localSet = Set(local)
@@ -30,12 +38,15 @@ import RiffDomain
         lyricIDs = localSet.subtracting(tagIDs)
         completedQuery = query
         revision = UUID()
+        Diagnostics.shared.log(.debug, .searchFinished, metrics: [.count: combined.count])
 
         guard store.onlineLyricSearch, text.count >= 3 else { return }
         // Avoid sending successive keystrokes to the service.
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled, request == id, store.onlineLyricSearch else { return }
-        let hits = (try? await store.remoteLyricHits(text)) ?? []
+        let hits: [LyricSearchHit]
+        do { hits = try await trace.run(.request) { try await store.remoteLyricHits(text) } }
+        catch { hits = [] }
         guard !Task.isCancelled, request == id, store.onlineLyricSearch else { return }
         let existing = Set(combined.map(\.id))
         let remote = catalog.matchLyricHits(hits).filter { !existing.contains($0.id) }

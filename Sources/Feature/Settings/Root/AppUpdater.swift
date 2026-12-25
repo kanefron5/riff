@@ -1,3 +1,4 @@
+import RiffDiagnostics
 import AppKit
 import CryptoKit
 import RiffLocalization
@@ -24,8 +25,16 @@ struct UpdateRelease: Decodable, Equatable {
     }
 }
 
-enum UpdateError: Error {
+enum UpdateError: Error, DiagnosticClassifiedError {
     case response, version, archive, checksum, installation
+
+    var diagnosticFailure: DiagnosticFailure {
+        switch self {
+        case .response, .version, .archive: return .invalidResponse
+        case .checksum: return .corrupted
+        case .installation: return .storage
+        }
+    }
 }
 
 enum UpdateVersion {
@@ -63,6 +72,8 @@ final class AppUpdater: ObservableObject {
 
     func check(current: String) async {
         guard !isInstalling else { return }
+        let trace = Diagnostics.shared.begin(.updates)
+        var stage = DiagnosticStage.request
         let id = UUID()
         checkID = id
         refreshFailed = false
@@ -78,28 +89,38 @@ final class AppUpdater: ObservableObject {
             request.timeoutInterval = 15
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             request.setValue("Riff/\(current)", forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await Self.fetch(request, session: session, timeout: checkTimeout)
+            let (data, response) = try await Self.fetch(request, session: session, timeout: checkTimeout, trace: trace)
             guard checkID == id, !Task.isCancelled else { return }
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.response }
-            let release = try JSONDecoder().decode(UpdateRelease.self, from: data)
+            stage = .response
+            let status = (response as? HTTPURLResponse)?.statusCode
+            guard status == 200 else {
+                trace.failed(.response, failure: status == nil ? .invalidResponse : .http, metrics: [.code: status ?? 0])
+                throw UpdateError.response
+            }
+            stage = .decode
+            let release = try trace.run(.decode) { try JSONDecoder().decode(UpdateRelease.self, from: data) }
+            stage = .validate
             guard let version = release.version else { throw UpdateError.version }
             let result: Phase = try UpdateVersion.isNewer(version, than: current) ? .available(release) : .current
+            Diagnostics.shared.log(.info, .updateChecked)
             if !isInstalling && phase != result { phase = result }
         } catch {
             guard checkID == id, !isInstalling else { return }
+            trace.failed(stage, error: error)
             if Task.isCancelled {
                 if !hasResult { phase = .idle }
                 return
             }
+            Diagnostics.shared.log(.warning, .updateFailed, failure: .classify(error))
             if hasResult { refreshFailed = true }
             else { phase = .failed }
         }
     }
 
     nonisolated private static func fetch(_ request: URLRequest, session: URLSession,
-                                          timeout: Duration) async throws -> (Data, URLResponse) {
+                                          timeout: Duration, trace: DiagnosticTrace) async throws -> (Data, URLResponse) {
         try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
-            group.addTask { try await session.data(for: request) }
+            group.addTask { try await Diagnostics.shared.request(request, session: session, service: .updates, trace: trace) }
             group.addTask {
                 try await Task.sleep(for: timeout)
                 throw URLError(.timedOut)
@@ -114,6 +135,8 @@ final class AppUpdater: ObservableObject {
 
     func install(_ release: UpdateRelease, prepareToQuit: @MainActor () async -> Void) async {
         guard !isInstalling else { return }
+        let trace = Diagnostics.shared.begin(.updates)
+        var stage = DiagnosticStage.validate
         downloadProgress = 0
         refreshFailed = false
         phase = .downloading
@@ -138,7 +161,8 @@ final class AppUpdater: ObservableObject {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             workspace = dir
             let archive = dir.appendingPathComponent("update.zip")
-            let progress = UpdateDownload { [weak self] received in
+            stage = .request
+            let progress = UpdateDownload(trace: trace) { [weak self] received in
                 let fraction = Self.downloadFraction(received: received, total: Int64(asset.size))
                 Task { @MainActor in
                     guard let self, self.phase == .downloading else { return }
@@ -148,10 +172,12 @@ final class AppUpdater: ObservableObject {
             try await progress.save(from: asset.browser_download_url, to: archive, configuration: session.configuration)
             downloadProgress = 1
             phase = .verifying
+            stage = .validate
             let expected = digest.lowercased()
             let actual = try await Task.detached { try Self.sha256(archive) }.value
             let size = try archive.resourceValues(forKeys: [.fileSizeKey]).fileSize
             guard actual == expected, size == asset.size else { throw UpdateError.checksum }
+            stage = .install
             let script = dir.appendingPathComponent("install-update.sh")
             try FileManager.default.copyItem(at: helper, to: script)
             let process = Process()
@@ -163,6 +189,7 @@ final class AppUpdater: ObservableObject {
             exit(EXIT_SUCCESS)
             #endif
         } catch {
+            trace.failed(stage, error: error)
             if let workspace { try? FileManager.default.removeItem(at: workspace) }
             phase = .failed
         }
@@ -186,11 +213,13 @@ final class AppUpdater: ObservableObject {
 // does not deliver download delegate callbacks on all macOS versions.
 final class UpdateDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let onProgress: @Sendable (Int64) -> Void
+    private let trace: DiagnosticTrace
     private var destination: URL?
     private var continuation: CheckedContinuation<Void, Error>?
     private var result: Result<Void, Error>?
 
-    init(onProgress: @escaping @Sendable (Int64) -> Void) {
+    init(trace: DiagnosticTrace = Diagnostics.shared.begin(.updates), onProgress: @escaping @Sendable (Int64) -> Void) {
+        self.trace = trace
         self.onProgress = onProgress
     }
 
@@ -212,8 +241,12 @@ final class UpdateDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
         result = Result {
-            guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200,
-                  let destination else { throw UpdateError.response }
+            let status = (downloadTask.response as? HTTPURLResponse)?.statusCode
+            guard status == 200 else {
+                trace.failed(.response, failure: status == nil ? .invalidResponse : .http, metrics: [.code: status ?? 0])
+                throw UpdateError.response
+            }
+            guard let destination else { throw UpdateError.installation }
             // The temporary URL is valid only during this callback.
             try FileManager.default.moveItem(at: location, to: destination)
         }

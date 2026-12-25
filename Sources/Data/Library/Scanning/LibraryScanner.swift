@@ -1,4 +1,5 @@
 import RiffLocalization
+import RiffDiagnostics
 import Darwin
 import Foundation
 import RiffDomain
@@ -32,7 +33,7 @@ enum LibraryScanner {
     }
 
     private enum ReadResult: Sendable {
-        case success(Change), failed, ignored
+        case success(Change), failed(DiagnosticFailure), ignored
     }
 
     struct Batch: Sendable {
@@ -69,7 +70,7 @@ enum LibraryScanner {
         }
     }
 
-    static let interrupted = LibraryError(L("folder.changed.or.drive.disconnected"))
+    static let interrupted = LibraryError(L("folder.changed.or.drive.disconnected"), failure: .unavailable)
 
     private struct Directory {
         let url: URL
@@ -125,7 +126,9 @@ enum LibraryScanner {
     }
 
     static func run(source: Source, previous: [Previous], cache: URL, reader: @escaping Reader,
+                    trace suppliedTrace: DiagnosticTrace? = nil,
                     progress: @escaping @Sendable (Int) -> Void) async throws -> Batch {
+        let trace = suppliedTrace ?? Diagnostics.shared.begin(.scan)
         guard let root = LibraryVolumes.resolve(source) else { throw interrupted }
         let stamp = try Stamp(root)
         guard stamp.kind == S_IFDIR else { throw interrupted }
@@ -154,6 +157,7 @@ enum LibraryScanner {
             pending.append((item, id ?? UUID().uuidString))
         }
         var completed = items.count - pending.count
+        var failures: [DiagnosticFailure: Int] = [:]
         progress(completed)
         // Bounded parallelism also limits the number of external decoders and
         // open files when reading a large directory from a mechanical USB disk.
@@ -174,7 +178,7 @@ enum LibraryScanner {
                         // A bad audio file is recoverable. A missing file means
                         // the filesystem changed underneath the running scan.
                         guard FileManager.default.isReadableFile(atPath: item.url.path) else { throw interrupted }
-                        return .failed
+                        return .failed(error is Metadata.Failure ? .decoding : .classify(error))
                     }
                 }
             }
@@ -188,13 +192,18 @@ enum LibraryScanner {
                        old.signature.prefix(while: { $0 != "|" }) == item.signature.prefix(while: { $0 != "|" }) {
                         batch.artworkOnly.insert(change.id)
                     }
-                case .failed: batch.errors += 1
+                case .failed(let reason):
+                    batch.errors += 1
+                    failures[reason, default: 0] += 1
                 case .ignored: break
                 }
                 completed += 1
                 if completed % 16 == 0 || completed == items.count { progress(completed) }
                 if next < pending.count { enqueue() }
             }
+        }
+        for (reason, count) in failures {
+            trace.failed(.read, failure: reason, metrics: [.count: count])
         }
         for folder in folders {
             try Task.checkCancellation()

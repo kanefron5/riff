@@ -6,6 +6,7 @@ let package = Package(
     defaultLocalization: "ru",
     platforms: [.macOS("27.0")],
     targets: [
+        .target(name: "RiffDiagnostics", path: "Sources/Diagnostics"),
         .target(name: "RiffLocalization", path: "Sources/Localization", resources: [.process("Resources")]),
         // App
         .executableTarget(name: "Riff", dependencies: [
@@ -121,6 +122,10 @@ let package = Package(
 
 for target in package.targets where target.name != "RiffLocalization" {
     target.dependencies.append("RiffLocalization")
+}
+
+for target in package.targets where target.name != "RiffDiagnostics" && target.name != "RiffLocalization" {
+    target.dependencies.append("RiffDiagnostics")
 }
 
 for target in package.targets {

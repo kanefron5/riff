@@ -1,4 +1,5 @@
 import RiffLocalization
+import RiffDiagnostics
 import Foundation
 
 package enum AudioTools {
@@ -32,8 +33,16 @@ package enum AudioTools {
     }
 }
 
-package enum AudioDecodingError: LocalizedError {
+package enum AudioDecodingError: LocalizedError, DiagnosticClassifiedError {
     case missing, noDecoder, unreadable
+
+    package var diagnosticFailure: DiagnosticFailure {
+        switch self {
+        case .missing: return .unavailable
+        case .noDecoder: return .unavailable
+        case .unreadable: return .decoding
+        }
+    }
 
     package var errorDescription: String? {
         switch self {

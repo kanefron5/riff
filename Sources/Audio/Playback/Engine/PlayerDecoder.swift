@@ -1,6 +1,7 @@
 import AVFAudio
 import AudioSupport
 import Foundation
+import RiffDiagnostics
 
 /// A temporary decode belongs to one open file. It also gets cleaned up when an
 /// obsolete loading task completes after the user has selected another track.
@@ -54,23 +55,46 @@ final class PlayerDecoder: @unchecked Sendable {
 
     // Only called on a background worker. The AVAudioPlayer is handed off to
     // the main actor once, before playback, delegate or timer setup.
-    func open(_ url: URL, convert: Bool = false, gain: Double? = nil, streaming: Bool = false) throws -> PlayerAudio {
+    func open(_ url: URL, convert: Bool = false, gain: Double? = nil, streaming: Bool = false,
+              trace suppliedTrace: DiagnosticTrace? = nil) throws -> PlayerAudio {
+        let trace = suppliedTrace ?? Diagnostics.shared.begin(.playback)
+        return try trace.run(.open) {
+            try openFile(url, convert: convert, gain: gain, streaming: streaming, trace: trace)
+        }
+    }
+
+    private func openFile(_ url: URL, convert: Bool, gain: Double?, streaming: Bool,
+                          trace: DiagnosticTrace) throws -> PlayerAudio {
         if streaming && !convert {
             try checkCancellation()
-            if let file = try? PlayerAudio(url: url, gain: gain, preamp: gain ?? 1, streaming: true) { return file }
+            do { return try PlayerAudio(url: url, gain: gain, preamp: gain ?? 1, streaming: true) }
+            catch {
+                trace.failed(.open, error: error)
+                trace.note(.open, outcome: .fallback)
+            }
         }
         // AVAudioPlayer only attenuates. Apply positive gain during lossless PCM preparation.
         if let gain, gain > 1 {
-            do { return try decode(url, convert: true, gain: gain, preamp: gain) }
-            catch { try checkCancellation() }
+            do { return try decode(url, convert: true, gain: gain, preamp: gain, trace: trace) }
+            catch {
+                trace.failed(.decode, error: error)
+                try checkCancellation()
+                trace.note(.decode, outcome: .fallback)
+            }
         }
-        return try decode(url, convert: convert, gain: gain, preamp: 1)
+        return try decode(url, convert: convert, gain: gain, preamp: 1, trace: trace)
     }
 
-    private func decode(_ url: URL, convert: Bool, gain: Double?, preamp: Double) throws -> PlayerAudio {
+    private func decode(_ url: URL, convert: Bool, gain: Double?, preamp: Double, trace: DiagnosticTrace) throws -> PlayerAudio {
         try checkCancellation()
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw Failure.missing }
-        if !convert, let file = try? PlayerAudio(url: url, gain: gain) { return file }
+        if !convert {
+            do { return try PlayerAudio(url: url, gain: gain) }
+            catch {
+                trace.failed(.open, error: error)
+                trace.note(.open, outcome: .fallback)
+            }
+        }
         try checkCancellation()
         guard let executable = AudioTools.url("ffmpeg") else { throw Failure.noDecoder }
 
@@ -95,7 +119,10 @@ final class PlayerDecoder: @unchecked Sendable {
             ffmpeg.waitUntilExit()
             lock.withLock { process = nil }
             try checkCancellation()
-            guard ffmpeg.terminationStatus == 0 else { throw Failure.unreadable }
+            guard ffmpeg.terminationStatus == 0 else {
+                trace.failed(.decode, failure: .decoding, metrics: [.code: Int(ffmpeg.terminationStatus)])
+                throw Failure.unreadable
+            }
             return try PlayerAudio(url: output, temporary: true, gain: gain, preamp: preamp)
         } catch {
             try? FileManager.default.removeItem(at: output)

@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import RiffDiagnostics
 
 @MainActor
 final class PlayerAudioSession {
@@ -7,13 +8,13 @@ final class PlayerAudioSession {
     private(set) var sourceURL: URL?
     private(set) var audio: PlayerAudio?
 
-    func load(_ url: URL, convert: Bool, gain: Double?, streaming: Bool, completion: @escaping @MainActor @Sendable (Result<PlayerAudio, Error>) -> Void) {
+    func load(_ url: URL, convert: Bool, gain: Double?, streaming: Bool, trace: DiagnosticTrace, completion: @escaping @MainActor @Sendable (Result<PlayerAudio, Error>) -> Void) {
         let worker = PlayerDecoder()
         decoder = worker
         sourceURL = url
         // Process.waitUntilExit and potentially slow reads on USB never block UI.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try worker.open(url, convert: convert, gain: gain, streaming: streaming) }
+            let result = Result { try worker.open(url, convert: convert, gain: gain, streaming: streaming, trace: trace) }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.decoder === worker else { return }
                 self.decoder = nil

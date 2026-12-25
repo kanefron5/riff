@@ -1,6 +1,7 @@
 import RiffLocalization
 import AppState
 import MusicUI
+import RiffDiagnostics
 import RiffUI
 import SettingsUI
 import SwiftUI
@@ -10,10 +11,18 @@ package struct DeveloperSettings: View {
 
     @Environment(Store.self) private var store
     @State private var showing = false
+    @State private var showingDiagnostics = false
+    @AppStorage(Diagnostics.verboseKey) private var verbose = false
 
     package var body: some View {
         @Bindable var settings = store
         @Bindable var log = store.weightLog
+        SettingRow(title: L("diagnostics.title"), detail: L("diagnostics.export.detail")) {
+            HStack {
+                Button(L("diagnostics.manage")) { showingDiagnostics = true }.buttonStyle(SettingsButton())
+                Toggle(L("diagnostics.verbose"), isOn: $verbose).labelsHidden().handCursor()
+            }
+        }
         SettingRow(title: L("developer.demo"), detail: L("developer.demo.detail")) {
             Toggle(L("developer.demo"), isOn: Binding(get: { store.isDemo }, set: { store.requestDemoMode?($0) })).handCursor()
         }
@@ -33,6 +42,7 @@ package struct DeveloperSettings: View {
             }
         }
         .riffSheet(isPresented: $showing) { WeightPanel() }
+        .riffSheet(isPresented: $showingDiagnostics) { DiagnosticLogPanel() }
     }
 }
 

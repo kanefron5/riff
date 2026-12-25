@@ -1,10 +1,15 @@
+import RiffDiagnostics
 import RiffLocalization
 import Foundation
 import SQLite3
 
-struct LibraryError: LocalizedError {
+struct LibraryError: LocalizedError, DiagnosticClassifiedError {
     let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    let diagnosticFailure: DiagnosticFailure
+    init(_ message: String, failure: DiagnosticFailure = .unknown) {
+        errorDescription = message
+        diagnosticFailure = failure
+    }
 }
 
 enum SQLValue {
@@ -24,6 +29,7 @@ final class LibrarySQLite {
         var connection: OpaquePointer?
         let status = sqlite3_open_v2(url.path, &connection, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil)
         guard status == SQLITE_OK, let connection else {
+            Diagnostics.shared.log(.error, .databaseFailed, failure: .database, metrics: [.code: Int(status)])
             let message = String(cString: sqlite3_errmsg(connection))
             sqlite3_close(connection)
             throw LibraryError(L("could.not.open.library.database", [String(describing: message)]))
@@ -33,6 +39,7 @@ final class LibrarySQLite {
         try execute("PRAGMA foreign_keys=ON")
         try execute("PRAGMA journal_mode=WAL")
         try execute("PRAGMA synchronous=FULL")
+        Diagnostics.shared.log(.info, .databaseOpened)
     }
 
     deinit {
@@ -40,18 +47,31 @@ final class LibrarySQLite {
         sqlite3_close(handle)
     }
 
-    private func failure() -> LibraryError {
-        LibraryError(L("library.database.error", [String(describing: String(cString: sqlite3_errmsg(handle)))]))
+    private func failure(_ stage: DiagnosticStage) -> LibraryError {
+        let trace = Diagnostics.shared.begin(.database)
+        Diagnostics.shared.log(.error, .databaseFailed, failure: .database,
+                               metrics: [.code: Int(sqlite3_extended_errcode(handle))], trace: trace, stage: stage)
+        return LibraryError(L("library.database.error", [String(describing: String(cString: sqlite3_errmsg(handle)))]), failure: .database)
     }
 
     func transaction<T>(_ block: () throws -> T) throws -> T {
+        let trace = Diagnostics.shared.begin(.database)
         try execute("BEGIN IMMEDIATE")
+        var stage = DiagnosticStage.write
         do {
             let result = try block()
+            stage = .commit
             try execute("COMMIT")
             return result
         } catch {
-            try? execute("ROLLBACK")
+            if error is CancellationError { trace.failed(stage, error: error) }
+            else {
+                let code = sqlite3_extended_errcode(handle)
+                trace.failed(stage, failure: code == SQLITE_OK ? .classify(error) : .database,
+                             metrics: code == SQLITE_OK ? [:] : [.code: Int(code)])
+            }
+            do { try execute("ROLLBACK") }
+            catch { trace.failed(.rollback, failure: .database, metrics: [.code: Int(sqlite3_extended_errcode(handle))]) }
             throw error
         }
     }
@@ -66,7 +86,7 @@ final class LibrarySQLite {
             statement = cached
         } else {
             var prepared: OpaquePointer?
-            guard sqlite3_prepare_v2(handle, sql, -1, &prepared, nil) == SQLITE_OK, let prepared else { throw failure() }
+            guard sqlite3_prepare_v2(handle, sql, -1, &prepared, nil) == SQLITE_OK, let prepared else { throw failure(.prepare) }
             statement = prepared
             statements[sql] = statement
         }
@@ -93,14 +113,14 @@ final class LibrarySQLite {
             case .real(let number): result = sqlite3_bind_double(statement, column, number)
             case .null: result = sqlite3_bind_null(statement, column)
             }
-            guard result == SQLITE_OK else { throw failure() }
+            guard result == SQLITE_OK else { throw failure(.bind) }
         }
         var rows: [T] = []
         while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW: rows.append(try map(Row(statement: statement)))
             case SQLITE_DONE: return rows
-            default: throw failure()
+            default: throw failure(.step)
             }
         }
     }
