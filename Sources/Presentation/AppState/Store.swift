@@ -126,15 +126,6 @@ package final class Store {
         return try await library.profileVectors(ids: ids)
     }
 
-    package var interactiveBackEnabled = UserDefaults.standard.bool(forKey: "developer.interactiveBack") {
-        didSet { UserDefaults.standard.set(interactiveBackEnabled, forKey: "developer.interactiveBack") }
-    }
-    package var streamingGain = UserDefaults.standard.bool(forKey: "developer.streamingGain") {
-        didSet {
-            UserDefaults.standard.set(streamingGain, forKey: "developer.streamingGain")
-            player.streamingGain = streamingGain
-        }
-    }
     package var onlineLyricSearch = UserDefaults.standard.bool(forKey: "developer.onlineLyricSearch") {
         didSet { UserDefaults.standard.set(onlineLyricSearch, forKey: "developer.onlineLyricSearch") }
     }
@@ -189,7 +180,6 @@ package final class Store {
         ranker = library.makeRanker()
         let demoDefaults = ProcessInfo.processInfo.environment["RIFF_GOLDEN_DEFAULTS"] ?? "Riff.Demo"
         player = Player(systemIntegration: systemIntegration, defaults: demo ? (UserDefaults(suiteName: demoDefaults) ?? .standard) : .standard)
-        player.streamingGain = streamingGain
         player.currentTracks.sink { [weak self] track in
             self?.currentID = track?.id
             self?.syncPlayerLyrics(track)

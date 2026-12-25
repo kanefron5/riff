@@ -339,7 +339,7 @@ struct Shell: View {
                 PlaybackBar(player: store.player).frame(height: 88)
             }
             .background(.black)
-            .navigationSwipe(enabled: store.interactiveBackEnabled && !store.back.isEmpty && !store.showingLyrics && store.dialog == nil && store.alert == nil && !settling) { distance, ended, cancelled in
+            .navigationSwipe(enabled: !store.back.isEmpty && !store.showingLyrics && store.dialog == nil && store.alert == nil && !settling) { distance, ended, cancelled in
                 guard !settling else { return }
                 if !ended {
                     if !previewActive {
@@ -407,23 +407,7 @@ struct MainPage: View {
         }
     }
 
-    @ViewBuilder private var page: some View {
-        if store.interactiveBackEnabled {
-            interactivePage
-        } else {
-            ZStack {
-                ForEach(retainedEntries) { entry in
-                    let visible = entry.id == store.navigation.id
-                    retainedPage(entry)
-                        .opacity(visible ? 1 : 0)
-                        .environment(\.riffInteractionEnabled, interactionEnabled && visible)
-                        .allowsHitTesting(visible)
-                        .accessibilityHidden(!visible)
-                }
-                if !retainsView(store.page) { destination(store.page).id(store.navigation.id) }
-            }
-        }
-    }
+    private var page: some View { interactivePage }
 
     private var interactivePage: some View {
         GeometryReader { geometry in

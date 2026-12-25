@@ -17,13 +17,6 @@ package struct DeveloperSettings: View {
         SettingRow(title: L("developer.demo"), detail: L("developer.demo.detail")) {
             Toggle(L("developer.demo"), isOn: Binding(get: { store.isDemo }, set: { store.requestDemoMode?($0) })).handCursor()
         }
-        SettingRow(title: L("developer.interactiveBack"), detail: L("developer.interactiveBack.detail")) {
-            Toggle(L("developer.interactiveBack"), isOn: $settings.interactiveBackEnabled).handCursor()
-        }
-        SettingRow(title: L("streaming.gain"),
-                   detail: L("experimental.core.audio.engine.applied")) {
-            Toggle(L("streaming.gain"), isOn: $settings.streamingGain).handCursor()
-        }
         SettingRow(title: L("volume.leveling.indicator"),
                    detail: L("show.the.current.track.s")) {
             Toggle(L("volume.leveling.indicator"), isOn: $settings.showGainIndicator).handCursor()

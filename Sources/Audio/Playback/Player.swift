@@ -7,7 +7,7 @@ import RiffDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    package var streamingGain = false
+    let streamingGain = true
     package var gains: [String: Double] = [:]
     @Published package var normalizationEnabled = false {
         didSet {
