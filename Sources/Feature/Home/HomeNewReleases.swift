@@ -19,7 +19,7 @@ struct HomeNewReleases: View {
         let visible = max(1, Int((width + 2 * inset) / 190))
         let step = max(110, (width + 2 * inset) / (CGFloat(visible) + 0.4))
         VStack(alignment: .leading, spacing: 0) {
-            HomeHeading(L("releases.title"), page: .releaseNews)
+            HomeHeading(L("releases.title"), page: .releaseNews, online: true)
             if feed.loading || feed.remaining > 0 {
                 HStack(spacing: 8) {
                     if feed.loading {

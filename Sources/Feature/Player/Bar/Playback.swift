@@ -45,7 +45,7 @@ package struct PlaybackBar: View {
     private var options: some View {
         HStack(spacing: 1) {
             Glyph("rectangle.stack", L("player.nowPlaying"), side: 30, active: store.panel == .nowPlaying) { store.show(.nowPlaying) }
-            LyricsButton(active: store.showingLyrics) {
+            LyricsButton(active: store.showingLyrics, online: store.lyrics?.url != nil) {
                 store.showingLyrics.toggle()
             }
             .disabled(store.lyrics == nil)

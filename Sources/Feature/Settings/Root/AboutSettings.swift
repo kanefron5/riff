@@ -21,8 +21,13 @@ struct AboutSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SettingRow(title: L("version"), detail: version) {
-                Button(L("check.for.updates")) {
+                Button {
                     showsUpdate = true
+                } label: {
+                    HStack(spacing: 5) {
+                        CloudIndicator()
+                        Text(L("check.for.updates"))
+                    }
                 }
                 .buttonStyle(SettingsButton())
                 .disabled(showsUpdate)

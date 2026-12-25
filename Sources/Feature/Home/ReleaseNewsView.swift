@@ -81,7 +81,10 @@ package struct ReleaseNewsView: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
-                            Text(L("releases.title")).font(.riffHeading)
+                            HStack(spacing: 8) {
+                                CloudIndicator()
+                                Text(L("releases.title")).font(.riffHeading)
+                            }
                             Spacer()
                             FilterMenu(ReleaseTimeWindow.allCases.map { ($0,  $0.title) },
                                        selection: $period, symbol: "calendar")

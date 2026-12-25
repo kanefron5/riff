@@ -468,3 +468,5 @@
 
 "developer.interactiveBack" = "Swipe back";
 "developer.interactiveBack.detail" = "Return to the previous page by swiping right on the trackpad.";
+
+"cloud.network" = "Data from the internet";

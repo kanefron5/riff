@@ -7,9 +7,12 @@ final class WindowGoldenTests: XCTestCase {
             throw XCTSkip("Запустите Tools/window_goldens.py для проверки окна Riff")
         }
         let directory = URL(fileURLWithPath: path, isDirectory: true)
-        let names = ["home", "tracks", "albums", "artists", "playlists", "album", "artist", "playlist",
+        let allNames = ["home", "tracks", "albums", "artists", "playlists", "album", "artist", "playlist",
                      "favorites", "replays", "history", "profile", "search", "releases", "settings",
                      "queue", "now-playing", "lyrics"]
+        let selected = ProcessInfo.processInfo.environment["RIFF_GOLDEN_FRAMES"]?.split(separator: ",").map(String.init)
+        let names = selected ?? allNames
+        XCTAssertTrue(names.allSatisfy { allNames.contains($0) })
         for name in names {
             let png = try Data(contentsOf: directory.appendingPathComponent(name + ".png"))
             let normalized = try GoldenComparison.resized(png, width: 1110, height: 780)

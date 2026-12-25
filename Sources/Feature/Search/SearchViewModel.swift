@@ -6,6 +6,7 @@ import RiffDomain
 @MainActor @Observable final class SearchViewModel {
     private(set) var results = [Track]()
     private(set) var lyricIDs = Set<String>()
+    private(set) var remoteIDs = Set<String>()
     private(set) var revision = UUID()
     private(set) var loading = false
     private(set) var completedQuery: String?
@@ -14,6 +15,7 @@ import RiffDomain
     func search(_ query: String, catalog: Catalog, store: Store) async {
         let id = UUID()
         request = id
+        remoteIDs = []
         loading = true
         defer { if request == id { loading = false } }
         guard let tags = await catalog.searchTracks(query), !Task.isCancelled, request == id else { return }
@@ -40,6 +42,7 @@ import RiffDomain
         combined += remote
         results = combined
         lyricIDs.formUnion(remote.map(\.id))
+        remoteIDs = Set(remote.map(\.id))
         revision = UUID()
     }
 }

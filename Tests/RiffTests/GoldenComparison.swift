@@ -16,9 +16,11 @@ enum GoldenComparison {
     static func check(_ png: Data, name: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("WindowGoldens")
-        let reference = directory.appendingPathComponent(name)
+        let feature = ProcessInfo.processInfo.environment["RIFF_GOLDEN_FEATURE"]
+        let references = feature.map { directory.appendingPathComponent("Features").appendingPathComponent($0) } ?? directory
+        let reference = references.appendingPathComponent(name)
         if ProcessInfo.processInfo.environment["RIFF_UPDATE_GOLDENS"] == "1" {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: references, withIntermediateDirectories: true)
             try png.write(to: reference)
             return
         }

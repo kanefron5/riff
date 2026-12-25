@@ -18,6 +18,10 @@ enum GoldenWindowCapture {
                 throw NSError(domain: "RiffGoldens", code: 1,
                               userInfo: [NSLocalizedDescriptionKey: "Демо-медиатека не загружена"])
             }
+            if let flag = ProcessInfo.processInfo.environment["RIFF_GOLDEN_FLAG"],
+               !UserDefaults.standard.bool(forKey: flag) {
+                throw NSError(domain: "RiffGoldens", code: 3, userInfo: [NSLocalizedDescriptionKey: "Флаг не включён: \(flag)"])
+            }
             store.fixedDisplayDate = date
             prepareDemoScreens(directory: store.directory, now: date)
             window.setContentSize(NSSize(width: 1110, height: 780))
@@ -46,9 +50,10 @@ enum GoldenWindowCapture {
             store.go(.home)
             store.panel = .queue
             try await capture(window: window, directory: directory, name: "queue")
+            store.lyrics = SongLyrics("[00:00.00]Первая строка\n[00:04.00]Вторая строка\n[00:08.00]Третья строка",
+                                      source: "LRCLIB", url: "https://lrclib.net")
             store.panel = .nowPlaying
             try await capture(window: window, directory: directory, name: "now-playing")
-            store.lyrics = SongLyrics("[00:00.00]Первая строка\n[00:04.00]Вторая строка\n[00:08.00]Третья строка")
             store.showingLyrics = true
             try await capture(window: window, directory: directory, name: "lyrics")
             await store.shutdown()

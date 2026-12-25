@@ -1,0 +1,31 @@
+import unittest
+
+from window_goldens import select_scenarios
+
+
+class ScenarioSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.features = [
+            {"name": "example-feature", "flag": "developer.example"},
+            {"name": "other", "flag": "developer.other"},
+        ]
+
+    def test_feature_branch_runs_only_its_enabled_scenario(self):
+        self.assertEqual(select_scenarios("feature/example-feature", self.features),
+                         [self.features[0]])
+
+    def test_main_and_unregistered_branches_use_baseline(self):
+        for branch in ("main", "feature/technical-fix", "", "release/1"):
+            with self.subTest(branch=branch):
+                self.assertEqual(select_scenarios(branch, self.features), [None])
+
+    def test_manual_modes(self):
+        self.assertEqual(select_scenarios("feature/other", self.features, "baseline"), [None])
+        self.assertEqual(select_scenarios("main", self.features, "all"), [None, *self.features])
+        self.assertEqual(select_scenarios("main", self.features, "feature", "other"), [self.features[1]])
+        with self.assertRaises(ValueError):
+            select_scenarios("main", self.features, "feature", "missing")
+
+
+if __name__ == "__main__":
+    unittest.main()

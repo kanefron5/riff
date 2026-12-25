@@ -468,3 +468,5 @@
 
 "developer.interactiveBack" = "Свайп назад";
 "developer.interactiveBack.detail" = "Возврат на предыдущую страницу свайпом вправо по трекпаду.";
+
+"cloud.network" = "Данные из сети";

@@ -45,7 +45,10 @@ package struct SettingsPage: View {
                     ForEach(sections, id: \.self) { section in
                         if section != sections.first { Divider() }
                         VStack(alignment: .leading, spacing: 18) {
-                            Text(section.title).font(.system(size: 16, weight: .bold))
+                            HStack(spacing: 6) {
+                                if section == .online { CloudIndicator() }
+                                Text(section.title).font(.system(size: 16, weight: .bold))
+                            }
                             switch section {
                             case .language: LanguageSettings()
                             case .developer: DeveloperSettings()

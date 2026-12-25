@@ -63,7 +63,7 @@ let package = Package(
         .target(name: "HistoryFeature", dependencies: ["AppState", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/History"),
         .target(name: "ProfileFeature", dependencies: ["HistoryFeature", "AppState", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/Profile"),
         .target(name: "HomeFeature", dependencies: ["AppState", "MusicUI", "RiffDomain", "RiffNetwork", "RiffUI", "WelcomeFeature"], path: "Sources/Feature/Home"),
-        .target(name: "SearchFeature", dependencies: ["AppState", "CollectionFeature", "MusicUI", "RiffDomain"], path: "Sources/Feature/Search"),
+        .target(name: "SearchFeature", dependencies: ["AppState", "CollectionFeature", "MusicUI", "RiffDomain", "RiffUI"], path: "Sources/Feature/Search"),
         .target(name: "WelcomeFeature", dependencies: ["AppState", "RiffUI"], path: "Sources/Feature/Welcome"),
 
         // Feature / Navigation
