@@ -36,6 +36,13 @@ final class PlaybackFile: @unchecked Sendable {
         }
     }
 
+    var isStreaming: Bool { stream != nil }
+    var correctionDecibels: Float? { stream?.correctionDecibels }
+
+    func setNormalizationEnabled(_ enabled: Bool) {
+        stream?.setNormalizationEnabled(enabled)
+    }
+
     func matches(_ player: AVAudioPlayer) -> Bool { native === player }
 
     var duration: Double { native?.duration ?? stream?.duration ?? 0 }

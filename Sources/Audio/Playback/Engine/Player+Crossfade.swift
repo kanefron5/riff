@@ -48,7 +48,9 @@ extension Player {
         let normalized = normalizationEnabled
         let master = volume
         func level(_ file: PlayerAudio) -> Double {
-            master * file.effectiveGain(volume: master, enabled: normalized) / file.preamp
+            file.player.setNormalizationEnabled(normalized)
+            if file.player.isStreaming { return master }
+            return master * file.effectiveGain(volume: master, enabled: normalized) / file.preamp
         }
         if let audio {
             audio.player.setVolume(Float(level(audio) * (1 - fraction)), fadeDuration: ramp)
@@ -99,6 +101,7 @@ extension Player {
         let player = incoming.file.player
         guard remaining <= min(Double(crossfade), duration / 2, player.duration / 2),
               resolve(incoming.track) == incoming.url else { return }
+        player.setNormalizationEnabled(normalizationEnabled)
         player.volume = 0
         guard player.play() else { fade.incoming = nil; return }
         fade.overlap = remaining

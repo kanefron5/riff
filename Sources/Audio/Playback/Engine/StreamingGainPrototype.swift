@@ -14,8 +14,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
     private var startFrame: AVAudioFramePosition = 0
     private var generation: UUID?
     private var correction: Float
-    private var master: Float = 1
-    private var enabled = true
+    private var enabled = false
     private var connected = false
     private var wantsPlayback = false
     private var lastPosition = 0.0
@@ -54,16 +53,17 @@ final class StreamingGainPrototype: @unchecked Sendable {
         return current
     }
 
-    func setGain(enabled: Bool, volume: Float) {
+    var correctionDecibels: Float { gain.globalGain }
+
+    func setNormalizationEnabled(_ enabled: Bool) {
+        guard self.enabled != enabled else { return }
         self.enabled = enabled
-        master = min(1, max(0, volume))
         updateGain()
     }
 
     private func updateGain() {
         let factor = enabled ? correction : 1
         gain.globalGain = factor > 0 ? 20 * log10(max(0.001, factor)) : -60
-        engine.mainMixerNode.outputVolume = master
     }
 
     func play() throws {

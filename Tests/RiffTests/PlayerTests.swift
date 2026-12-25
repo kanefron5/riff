@@ -613,11 +613,21 @@ extension PlayerTests {
         player.volume = 0.6
         XCTAssertEqual(first.volume, 0.6, accuracy: 0.001)
         player.play(at: 0)
-        for _ in 0..<100 where !player.playing { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<100 where player.normalizationState != .applied(decibels: 20 * log10(0.5)) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         let second = try XCTUnwrap(player.audio?.player)
-        XCTAssertEqual(second.volume, 0.3, accuracy: 0.001)
+        if second.isStreaming {
+            XCTAssertEqual(second.volume, 0.6, accuracy: 0.001)
+            XCTAssertEqual(try XCTUnwrap(second.correctionDecibels), Float(20 * log10(0.5)), accuracy: 0.001)
+        } else {
+            XCTAssertEqual(second.volume, 0.3, accuracy: 0.001)
+        }
         XCTAssertEqual(player.normalizationState, .applied(decibels: 20 * log10(0.5)))
         player.normalizationEnabled = false
         XCTAssertEqual(player.normalizationState, .disabled)
+        if second.isStreaming {
+            XCTAssertEqual(try XCTUnwrap(second.correctionDecibels), 0, accuracy: 0.001)
+        }
     }
 }

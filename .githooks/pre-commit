@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+echo "Проверка тестов Riff перед коммитом..."
+swift test --disable-sandbox

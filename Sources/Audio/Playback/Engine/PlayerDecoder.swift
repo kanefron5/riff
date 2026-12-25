@@ -23,6 +23,7 @@ final class PlayerAudio: @unchecked Sendable {
     // Exclude the master level and crossfade envelope from the displayed correction.
     func effectiveGain(volume: Double, enabled: Bool) -> Double {
         let target = enabled ? (gain ?? 1) : 1
+        if player.isStreaming { return target }
         return volume > 0 ? min(target, preamp / volume) : target
     }
 
