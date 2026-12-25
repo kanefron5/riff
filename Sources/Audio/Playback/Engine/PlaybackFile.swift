@@ -15,6 +15,12 @@ final class PlaybackFile: @unchecked Sendable {
                     (self.delegate as? Player)?.streamFinished(self)
                 }
             }
+            stream?.onRecoveryFailed = { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    (self.delegate as? Player)?.streamRecoveryFailed(self)
+                }
+            }
         }
     }
 

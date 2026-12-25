@@ -7,7 +7,9 @@ import RiffDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    let streamingGain = true
+    // Bluetooth output can stall on wake with the scheduled-file engine.
+    // Use the native file player for tracks opened on this route.
+    var streamingGain: Bool { !AudioOutputRoute.isBluetooth }
     package var gains: [String: Double] = [:]
     @Published package var normalizationEnabled = false {
         didSet {
@@ -551,6 +553,11 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func streamFinished(_ player: PlaybackFile) {
         guard player === audio?.player, playing else { return }
         finishCurrentPlayback(success: true)
+    }
+
+    func streamRecoveryFailed(_ player: PlaybackFile) {
+        guard player === audio?.player, playing else { return }
+        decodingFailed()
     }
 
     package func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

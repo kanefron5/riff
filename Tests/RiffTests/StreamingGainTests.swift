@@ -3,6 +3,37 @@ import XCTest
 @testable import RiffPlayback
 
 final class StreamingGainTests: XCTestCase {
+    @MainActor
+    func testConfigurationChangeRestartsOnlyPlayingStream() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 441000)!
+            buffer.frameLength = 441000
+            try file.write(from: buffer)
+        }
+        let stream = try StreamingGainPrototype(url: url, correction: 1)
+        defer { stream.close() }
+        try stream.seek(2)
+        do { try stream.play() }
+        catch { throw XCTSkip("Нет доступа к аудиовыводу") }
+        stream.engine.stop()
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: stream.engine)
+        XCTAssertTrue(stream.engine.isRunning)
+        XCTAssertGreaterThanOrEqual(stream.position, 1.9)
+        stream.pause()
+        let pausedPosition = stream.position
+        XCTAssertFalse(stream.engine.isRunning)
+        NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: stream.engine)
+        XCTAssertFalse(stream.engine.isRunning)
+        XCTAssertEqual(stream.position, pausedPosition, accuracy: 0.001)
+        try stream.play()
+        XCTAssertTrue(stream.engine.isRunning)
+        XCTAssertGreaterThanOrEqual(stream.position, pausedPosition - 0.1)
+    }
+
     func testStreamingOpenSeekAndCancellation() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

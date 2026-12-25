@@ -4,9 +4,10 @@ import Foundation
 /// Experimental file playback using Core Audio's scheduled file reader.
 final class StreamingGainPrototype: @unchecked Sendable {
     var onFinish: (() -> Void)?
+    var onRecoveryFailed: (() -> Void)?
     var isPlaying: Bool { node.isPlaying }
     var volume: Float = 1 { didSet { engine.mainMixerNode.outputVolume = min(1, max(0, volume)) } }
-    private let engine = AVAudioEngine()
+    let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
     private let gain = AVAudioUnitEQ(numberOfBands: 0)
     private let file: AVAudioFile
@@ -16,6 +17,10 @@ final class StreamingGainPrototype: @unchecked Sendable {
     private var master: Float = 1
     private var enabled = true
     private var connected = false
+    private var wantsPlayback = false
+    private var lastPosition = 0.0
+    private var configurationObserver: NSObjectProtocol?
+    private var recoveryID: UUID?
 
     init(url: URL, correction: Double) throws {
         file = try AVAudioFile(forReading: url)
@@ -26,15 +31,27 @@ final class StreamingGainPrototype: @unchecked Sendable {
         try engine.connectNode(gain, to: engine.mainMixerNode, format: file.processingFormat)
         connected = true
         updateGain()
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            self?.recoverConfiguration()
+        }
+    }
+
+    deinit {
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
     }
 
     var duration: Double { Double(file.length) / file.processingFormat.sampleRate }
 
     var position: Double {
+        guard wantsPlayback else { return Double(startFrame) / file.processingFormat.sampleRate }
         guard let time = node.lastRenderTime, let playerTime = node.playerTime(forNodeTime: time) else {
-            return Double(startFrame) / file.processingFormat.sampleRate
+            return lastPosition
         }
-        return min(duration, Double(startFrame + playerTime.sampleTime) / file.processingFormat.sampleRate)
+        let current = min(duration, Double(startFrame + playerTime.sampleTime) / file.processingFormat.sampleRate)
+        lastPosition = current
+        return current
     }
 
     func setGain(enabled: Bool, volume: Float) {
@@ -55,6 +72,39 @@ final class StreamingGainPrototype: @unchecked Sendable {
         if !node.isPlaying {
             if generation == nil { schedule() }
             try node.playAudio()
+        }
+        wantsPlayback = true
+    }
+
+    // Core Audio stops the engine when the output device configuration changes.
+    // The old schedule is no longer reliable after that stop.
+    private func recoverConfiguration() {
+        guard connected, wantsPlayback, !engine.isRunning else { return }
+        let position = lastPosition
+        let token = UUID()
+        recoveryID = token
+        generation = nil
+        node.stop()
+        startFrame = min(file.length, max(0, AVAudioFramePosition(position * file.processingFormat.sampleRate)))
+        schedule()
+        attemptRecovery(token, remaining: 3)
+    }
+
+    private func attemptRecovery(_ token: UUID, remaining: Int) {
+        guard connected, wantsPlayback, recoveryID == token else { return }
+        do {
+            try play()
+            recoveryID = nil
+        } catch {
+            guard remaining > 0 else {
+                recoveryID = nil
+                wantsPlayback = false
+                onRecoveryFailed?()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.attemptRecovery(token, remaining: remaining - 1)
+            }
         }
     }
 
@@ -77,7 +127,17 @@ final class StreamingGainPrototype: @unchecked Sendable {
         }
     }
 
-    func pause() { node.pause() }
+    func pause() {
+        guard wantsPlayback else { return }
+        let pausedPosition = position
+        wantsPlayback = false
+        recoveryID = nil
+        generation = nil
+        node.stop()
+        engine.stop()
+        startFrame = min(file.length, max(0, AVAudioFramePosition(pausedPosition * file.processingFormat.sampleRate)))
+        lastPosition = Double(startFrame) / file.processingFormat.sampleRate
+    }
 
     func setVolume(_ value: Float, fadeDuration: TimeInterval) {
         volume = value
@@ -89,11 +149,14 @@ final class StreamingGainPrototype: @unchecked Sendable {
         generation = nil
         node.stop()
         startFrame = min(file.length, max(0, AVAudioFramePosition(seconds * file.processingFormat.sampleRate)))
+        lastPosition = Double(startFrame) / file.processingFormat.sampleRate
         schedule()
         if playing { try play() }
     }
 
     func stop() {
+        wantsPlayback = false
+        recoveryID = nil
         generation = nil
         node.stop()
         engine.stop()
