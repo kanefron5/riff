@@ -12,6 +12,9 @@ final class StreamingGainPrototype: @unchecked Sendable {
     private let node = AVAudioPlayerNode()
     private let gain = AVAudioUnitEQ(numberOfBands: 0)
     private let file: AVAudioFile
+    private let renderProbe: AudioRenderProbe
+    private var renderTapInstalled = false
+    private var diagnosticTrace: DiagnosticTrace?
     private var startFrame: AVAudioFramePosition = 0
     private var generation: UUID?
     private var correction: Float
@@ -22,13 +25,38 @@ final class StreamingGainPrototype: @unchecked Sendable {
     private var configurationObserver: NSObjectProtocol?
     private var recoveryID: UUID?
 
-    init(url: URL, correction: Double) throws {
+    init(url: URL, correction: Double, renderProbe: AudioRenderProbe = AudioRenderProbe()) throws {
+        self.renderProbe = renderProbe
         file = try AVAudioFile(forReading: url)
         self.correction = correction.isFinite ? Float(max(0, min(correction, 16))) : 1
         engine.attach(node)
         engine.attach(gain)
         try engine.connectNode(node, to: gain, format: file.processingFormat)
         try engine.connectNode(gain, to: engine.mainMixerNode, format: file.processingFormat)
+        let probe = renderProbe
+        do {
+            try engine.mainMixerNode.installAudioTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, time in
+                var silent = !buffer.format.isInterleaved && buffer.frameLength > 0
+                if silent {
+                    for channel in 0..<Int(buffer.format.channelCount) {
+                        switch buffer.channelData(channel) {
+                        case .float(let samples):
+                            for index in 0..<samples.count where abs(samples[index]) > 0.00001 {
+                                silent = false
+                                break
+                            }
+                        default: silent = false
+                        }
+                        if !silent { break }
+                    }
+                }
+                probe.record(frameCount: UInt32(clamping: buffer.frameLength), sampleRate: buffer.format.sampleRate,
+                             sampleTime: time.isSampleTimeValid ? time.sampleTime : nil, silent: silent)
+            }
+            renderTapInstalled = true
+        } catch {
+            Diagnostics.shared.log(.warning, .playbackRenderUnavailable, failure: .classify(error), stage: .render)
+        }
         connected = true
         updateGain()
         configurationObserver = NotificationCenter.default.addObserver(
@@ -40,6 +68,13 @@ final class StreamingGainPrototype: @unchecked Sendable {
 
     deinit {
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+        renderProbe.stop()
+        if renderTapInstalled { engine.mainMixerNode.removeTap(onBus: 0) }
+    }
+
+    func observeRender(trace: DiagnosticTrace?) {
+        diagnosticTrace = trace
+        if wantsPlayback && renderTapInstalled { renderProbe.start(trace: trace) }
     }
 
     var duration: Double { Double(file.length) / file.processingFormat.sampleRate }
@@ -75,6 +110,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
             try node.playAudio()
         }
         wantsPlayback = true
+        if renderTapInstalled { renderProbe.start(trace: diagnosticTrace) }
     }
 
     // Core Audio stops the engine when the output device configuration changes.
@@ -131,6 +167,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
     }
 
     func pause() {
+        renderProbe.stop()
         guard wantsPlayback else { return }
         let pausedPosition = position
         wantsPlayback = false
@@ -158,6 +195,7 @@ final class StreamingGainPrototype: @unchecked Sendable {
     }
 
     func stop() {
+        renderProbe.stop()
         wantsPlayback = false
         recoveryID = nil
         generation = nil

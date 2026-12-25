@@ -1,5 +1,6 @@
 import AVFAudio
 import Foundation
+import RiffDiagnostics
 
 /// Common controls for the production player and the experimental file engine.
 final class PlaybackFile: @unchecked Sendable {
@@ -37,6 +38,10 @@ final class PlaybackFile: @unchecked Sendable {
     }
 
     var isStreaming: Bool { stream != nil }
+    func observeRender(trace: DiagnosticTrace?) {
+        if let stream { stream.observeRender(trace: trace) }
+        else { Diagnostics.shared.log(.info, .playbackRenderUnavailable, trace: trace, stage: .render) }
+    }
     var correctionDecibels: Float? { stream?.correctionDecibels }
 
     func setNormalizationEnabled(_ enabled: Bool) {

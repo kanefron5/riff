@@ -26,6 +26,53 @@ private final class DiagnosticClock: @unchecked Sendable {
 }
 
 final class DiagnosticsTests: XCTestCase {
+    func testRenderProbeReportsBufferGapsAndDiscontinuities() throws {
+        let journal = Diagnostics(directory: nil)
+        let reported = expectation(description: "render discontinuity")
+        journal.setSink { record in
+            if record.event == .playbackRenderDiscontinuity { reported.fulfill() }
+        }
+        let probe = AudioRenderProbe(journal: journal)
+        probe.start(trace: nil)
+        probe.record(frameCount: 100, sampleRate: 10_000, sampleTime: 0, silent: true)
+        Thread.sleep(forTimeInterval: 0.08)
+        probe.record(frameCount: 100, sampleRate: 10_000, sampleTime: 1000, silent: false)
+        wait(for: [reported], timeout: 5)
+        journal.setSink(nil)
+        probe.stop()
+        let records = try journal.export().split(separator: 10).map {
+            try JSONDecoder().decode(DiagnosticRecord.self, from: Data($0))
+        }
+        let gap = try XCTUnwrap(records.first { $0.event == .playbackRenderGap })
+        XCTAssertGreaterThanOrEqual(gap.metrics[.renderGapMS] ?? 0, 50)
+        XCTAssertEqual(gap.metrics[.discontinuityFrames], 900)
+        XCTAssertEqual(gap.metrics[.silentFrames], 100)
+        XCTAssertEqual(gap.metrics[.frameCount], 200)
+    }
+
+    func testPlaybackLoadMonitorReportsSamplesAndContext() throws {
+        let journal = Diagnostics(directory: nil)
+        let first = expectation(description: "load sample")
+        let context = expectation(description: "load context")
+        journal.setSink { record in
+            if record.event == .playbackLoadSample { first.fulfill() }
+            if record.event == .playbackLoadContext { context.fulfill() }
+        }
+        let monitor = PlaybackLoadMonitor(journal: journal)
+        monitor.start(trace: nil)
+        wait(for: [first], timeout: 6)
+        monitor.mark()
+        wait(for: [context], timeout: 3)
+        journal.setSink(nil)
+        monitor.stop()
+        let records = try journal.export().split(separator: 10).map {
+            try JSONDecoder().decode(DiagnosticRecord.self, from: Data($0))
+        }
+        let sample = try XCTUnwrap(records.first { $0.event == .playbackLoadContext })
+        XCTAssertNotNil(sample.metrics[.sampleAgeMS])
+        if let cpu = sample.metrics[.systemCPUPercent] { XCTAssertTrue((0...100).contains(cpu)) }
+    }
+
     func testNavigationRecordsOnlyRouteCategories() throws {
         let journal = Diagnostics(directory: nil)
         let previous = Page.artist("Private artist").diagnosticRoute

@@ -8,9 +8,6 @@ import RiffDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
-    // Bluetooth output can stall on wake with the scheduled-file engine.
-    // Use the native file player for tracks opened on this route.
-    var streamingGain: Bool { !AudioOutputRoute.isBluetooth }
     package var gains: [String: Double] = [:]
     @Published package var normalizationEnabled = false {
         didSet {
@@ -167,6 +164,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let defaults: UserDefaults
     private var audibleLevel = 0.75
     private let output = PlayerAudioSession()
+    private let loadMonitor = PlaybackLoadMonitor()
     var audio: PlayerAudio? { output.audio }
     private var sourceURL: URL? { output.sourceURL }
     private var ticker: Task<Void, Never>?
@@ -438,7 +436,8 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let trace = Diagnostics.shared.begin(.playback)
         playbackTrace = trace
         loading = true
-        output.load(url, convert: convert, gain: gain(current), streaming: streamingGain, trace: trace) { [weak self] result in
+        // Use the native file player to avoid the scheduled-file rendering path.
+        output.load(url, convert: convert, gain: gain(current), streaming: false, trace: trace) { [weak self] result in
             guard let self else { return }
             self.loading = false
             guard let track = self.current, let resolved = self.resolve(track) else {
@@ -468,6 +467,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let track = current else { return }
         updateVolumes()
         if playbackTrace == nil { playbackTrace = Diagnostics.shared.begin(.playback) }
+        file.player.observeRender(trace: playbackTrace)
         if !file.player.isPlaying && !file.player.play() {
             playbackTrace?.failed(.play, failure: .unavailable)
             decodingFailed()
@@ -484,6 +484,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             session?.rebase(to: elapsed)
         }
         playing = true
+        loadMonitor.start(trace: playbackTrace)
         ticker?.cancel()
         ticker = Task { [weak self] in
             var lastTick = ProcessInfo.processInfo.systemUptime
@@ -493,11 +494,15 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
             var revision = self?.clockRevision ?? 0
             var probe = PlaybackClockProbe(position: lastElapsed, uptime: lastTick)
             while !Task.isCancelled {
-                do { try await Task.sleep(nanoseconds: self?.tickInterval ?? 250_000_000) } catch { return }
+                let interval = self?.tickInterval ?? 250_000_000
+                do { try await Task.sleep(nanoseconds: interval) } catch { return }
                 guard let self, self.playing else { return }
                 let now = ProcessInfo.processInfo.systemUptime
-                if now - lastTick > 1 {
-                    Diagnostics.shared.log(.warning, .playbackTickDelayed, metrics: [.durationMS: Int((now - lastTick) * 1000)],
+                let delay = max(0, now - lastTick - Double(interval) / 1_000_000_000)
+                if delay >= 0.2 {
+                    self.loadMonitor.mark()
+                    Diagnostics.shared.log(.warning, .playbackTickDelayed,
+                                           metrics: [.durationMS: Int((now - lastTick) * 1000), .schedulerDelayMS: Int(delay * 1000)],
                                            trace: self.playbackTrace, stage: .render)
                 }
                 lastTick = now
@@ -506,6 +511,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     revision = self.clockRevision
                     probe = PlaybackClockProbe(position: self.elapsed, uptime: now)
                 } else if let gap = probe.sample(position: self.elapsed, uptime: now), gap < 800, !stalled {
+                    self.loadMonitor.mark()
                     Diagnostics.shared.log(.warning, .playbackClockGap, metrics: [.durationMS: gap],
                                            trace: self.playbackTrace, stage: .render)
                 }
@@ -517,6 +523,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
                         stalled = false
                     }
                 } else if now - lastProgress > 1.5 && !stalled {
+                    self.loadMonitor.mark()
                     Diagnostics.shared.log(.warning, .playbackStalled, trace: self.playbackTrace, stage: .render)
                     stalled = true
                 }
@@ -543,6 +550,7 @@ package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     private func pauseAudio() {
+        loadMonitor.stop()
         ticker?.cancel()
         ticker = nil
         guard playing else { return }

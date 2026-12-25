@@ -1,8 +1,42 @@
 import AVFAudio
+import RiffDiagnostics
 import XCTest
 @testable import RiffPlayback
 
 final class StreamingGainTests: XCTestCase {
+    @MainActor
+    func testMixerTapReportsRenderedFrames() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 88200)!
+            buffer.frameLength = 88200
+            for channel in 0..<2 { buffer.floatChannelData![channel].initialize(repeating: 0, count: 88200) }
+            try file.write(from: buffer)
+        }
+        let journal = Diagnostics(directory: nil)
+        let rendered = expectation(description: "rendered frames")
+        journal.setSink { record in
+            if record.event == .playbackRenderSample { rendered.fulfill() }
+        }
+        let stream = try StreamingGainPrototype(url: url, correction: 1, renderProbe: AudioRenderProbe(journal: journal))
+        defer { stream.close() }
+        do { try stream.play() }
+        catch { throw XCTSkip("Нет доступа к аудиовыходу") }
+        Thread.sleep(forTimeInterval: 0.6)
+        stream.pause()
+        wait(for: [rendered], timeout: 5)
+        journal.setSink(nil)
+        let records = try journal.export().split(separator: 10).map {
+            try JSONDecoder().decode(DiagnosticRecord.self, from: Data($0))
+        }
+        let sample = try XCTUnwrap(records.first { $0.event == .playbackRenderSample })
+        XCTAssertGreaterThan(sample.metrics[.frameCount] ?? 0, 0)
+        XCTAssertGreaterThan(sample.metrics[.bufferCount] ?? 0, 0)
+    }
+
     @MainActor
     func testConfigurationChangeRestartsOnlyPlayingStream() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")

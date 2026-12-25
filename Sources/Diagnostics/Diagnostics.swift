@@ -10,6 +10,8 @@ package enum DiagnosticEvent: String, Codable, Sendable {
     case playbackLoaded, playbackStarted, playbackPaused, playbackSeeked, playbackAdvanced
     case playbackFailed, playbackWaiting, playbackRecovered, outputChanged
     case playbackStalled, playbackClockResumed, playbackTickDelayed, playbackClockGap, outputOverload
+    case playbackLoadSample, playbackLoadContext, playbackSchedulerDelay
+    case playbackRenderSample, playbackRenderGap, playbackRenderDiscontinuity, playbackRenderUnavailable, playbackRenderSilence
     case scanStarted, scanFinished, scanFailed, sourceUnavailable
     case analysisStarted, analysisFinished, analysisFailed, analysisCancelled
     case databaseFailed, databaseOpened, databaseMigrated, libraryEditFailed
@@ -25,6 +27,9 @@ package enum DiagnosticEvent: String, Codable, Sendable {
 
 package enum DiagnosticMetric: String, Codable, Sendable {
     case count, durationMS, code, bytes, remaining, enabled, cached, automatic, success, attempt, service
+    case systemCPUPercent, processCPUPercent, loadMilli, schedulerDelayMS
+    case peakSystemCPUPercent, peakProcessCPUPercent, sampleAgeMS
+    case bufferCount, frameCount, silentFrames, renderGapMS, discontinuityFrames
 }
 
 package enum DiagnosticRoute: String, Codable, Sendable {
