@@ -498,6 +498,7 @@ struct MainPage: View {
             case .home: EmptyView()
             case .releaseNews: ReleaseNewsView()
             case .settings: SettingsPage()
+            case .developerSettings: DeveloperSettingsPage()
             case .history, .profile: MusicProfileView()
             case .search: SearchView()
             case .tracks: TracksView()

@@ -2,7 +2,7 @@ import RiffLocalization
 import Foundation
 
 package enum Page: Hashable, Identifiable {
-    case home, tracks, artists, albums, playlists, favorites, replays, history, profile, settings, search, releaseNews
+    case home, tracks, artists, albums, playlists, favorites, replays, history, profile, settings, developerSettings, search, releaseNews
     case artist(String), album(String), playlist(String)
     package var id: Self { self }
 
@@ -19,6 +19,7 @@ package enum Page: Hashable, Identifiable {
         case .history: return L("history")
         case .profile: return L("my.music.profile")
         case .settings: return L("settings.title")
+        case .developerSettings: return L("settings.developer.title")
         case .search: return L("search")
         case .artist(let name): return name
         case .album: return L("catalog.album.title")

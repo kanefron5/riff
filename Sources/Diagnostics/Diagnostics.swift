@@ -29,7 +29,7 @@ package enum DiagnosticMetric: String, Codable, Sendable {
 
 package enum DiagnosticRoute: String, Codable, Sendable {
     case home, tracks, artists, albums, playlists, favorites, replays, history, profile, settings, search, releaseNews
-    case artist, album, playlist
+    case artist, album, playlist, developerSettings
 }
 
 package enum DiagnosticService: Int, Sendable {

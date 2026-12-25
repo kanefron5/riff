@@ -8,6 +8,7 @@ import SwiftUI
 
 struct AboutSettings: View {
     let version: String
+    @Environment(Store.self) private var store
     @State private var ffmpegVersion = L("checking")
     @State private var ffprobeVersion = L("checking")
 
@@ -50,6 +51,8 @@ struct AboutSettings: View {
                     Image(nsImage: logo)
                         .resizable().scaledToFit()
                         .frame(width: 72, height: 72)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 3) { store.go(.developerSettings) }
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 4) {

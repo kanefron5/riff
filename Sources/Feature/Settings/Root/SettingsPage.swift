@@ -3,7 +3,6 @@ import RiffLocalization
 import RiffLocalization
 import AppState
 import CrossfadeSettingsFeature
-import DeveloperSettingsFeature
 import LibrarySettingsFeature
 import RecommendationSettingsFeature
 import RiffUI
@@ -53,7 +52,6 @@ package struct SettingsPage: View {
                             case .general:
                                 AppearanceSettings()
                                 LanguageSettings()
-                            case .developer: DeveloperSettings()
                             case .online: OnlineSettings()
                             case .library: LibrarySettings()
                             case .playback: CrossfadeSettings(player: store.player)

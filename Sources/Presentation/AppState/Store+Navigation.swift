@@ -15,6 +15,7 @@ extension Page {
         case .history: .history
         case .profile: .profile
         case .settings: .settings
+        case .developerSettings: .developerSettings
         case .search: .search
         case .releaseNews: .releaseNews
         case .artist: .artist
