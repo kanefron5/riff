@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 struct HomeNewReleases: View {
@@ -23,11 +23,11 @@ struct HomeNewReleases: View {
             if feed.loading || feed.remaining > 0 {
                 HStack(spacing: 8) {
                     if feed.loading {
-                        RiffLinearProgress(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
+                        RiffvelioLinearProgress(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
                             .frame(width: 100)
                     }
                     Text(feed.loading ? feed.progressTitle : feed.failureTitle)
-                        .font(.riffCaption).foregroundStyle(Color.muted)
+                        .font(.riffvelioCaption).foregroundStyle(Color.muted)
                     if !feed.loading, feed.remaining > 0 {
                         Button(L("retry")) { feed.start(catalog: store.catalog, years: store.releaseSearchYears, retry: true) }
                     }
@@ -44,19 +44,19 @@ struct HomeNewReleases: View {
                             ReleaseCollectionArtwork(size: step - 2 * inset)
                                 .shadow(color: .black.opacity(0.35), radius: 8)
                                 .padding(.bottom, 6)
-                            Text(L("all.releases")).font(.riffBold)
+                            Text(L("all.releases")).font(.riffvelioBold)
                         }
                         .frame(width: step - 2 * inset, alignment: .leading)
                         .padding(inset)
                     }.buttonStyle(HoverButton()).handCursor()
                 }
                 .padding(.horizontal, -inset)
-                .riffHover { inside in
+                .riffvelioHover { inside in
                     hovering = inside
                     if !inside { displayed = Array(feed.visible.prefix(10)) }
                 }
             } else if !feed.loading && feed.remaining == 0 {
-                Text(L("no.new.releases.yet")).font(.riffCaption).foregroundStyle(Color.muted)
+                Text(L("no.new.releases.yet")).font(.riffvelioCaption).foregroundStyle(Color.muted)
             }
         }
         .onChange(of: feed.visible, initial: true) { _, items in

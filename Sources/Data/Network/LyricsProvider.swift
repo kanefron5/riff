@@ -1,7 +1,7 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 package enum LyricsProvider {
     package static let source = "LRCLIB"
@@ -30,7 +30,7 @@ package enum LyricsProvider {
         components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = components.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        request.setValue("Riff (macOS music player)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Riffvelio (macOS music player)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await Diagnostics.shared.request(request, service: .lyrics, trace: trace)
         let status = (response as? HTTPURLResponse)?.statusCode
         guard status == 200 || status == 404 else {

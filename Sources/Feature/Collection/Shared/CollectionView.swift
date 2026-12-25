@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 import WelcomeFeature
 
@@ -157,7 +157,7 @@ private struct CollectionContentView<Supplement: View>: View {
                             }.padding(.top, 7).padding(.bottom, 11)
                         }
                         if page.isArtist {
-                            Text(L("track.plural")).font(.riffHeading).padding(.top, 8).padding(.bottom, 16)
+                            Text(L("track.plural")).font(.riffvelioHeading).padding(.top, 8).padding(.bottom, 16)
                         } else if !shown.isEmpty {
                             TrackHeader(width: width, page: page)
                         }
@@ -185,7 +185,7 @@ private struct CollectionContentView<Supplement: View>: View {
                                 entry.expanded.toggle()
                             }
                             .buttonStyle(.plain).handCursor()
-                            .font(.riffBold)
+                            .font(.riffvelioBold)
                             .foregroundStyle(Color.muted)
                             .padding(.horizontal, 16).padding(.vertical, 12)
                         }

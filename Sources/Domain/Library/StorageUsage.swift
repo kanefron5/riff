@@ -1,4 +1,4 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 
 package struct StorageUsage: Sendable {
@@ -13,6 +13,6 @@ package struct StorageUsage: Sendable {
     package var total: Int64 { database + artwork + releaseArtwork }
 
     package static func formatted(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .file, spellsOutZero: false).locale(RiffLanguage.selected.locale))
+        bytes.formatted(.byteCount(style: .file, spellsOutZero: false).locale(RiffvelioLanguage.selected.locale))
     }
 }

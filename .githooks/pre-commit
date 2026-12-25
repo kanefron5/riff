@@ -3,5 +3,5 @@ set -eu
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-echo "Проверка тестов Riff перед коммитом..."
+echo "Проверка тестов Riffvelio перед коммитом..."
 swift test --disable-sandbox

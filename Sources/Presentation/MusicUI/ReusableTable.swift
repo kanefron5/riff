@@ -1,6 +1,6 @@
 import AppKit
 import AppState
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 package struct TableRowUpdate: Equatable {
@@ -39,7 +39,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
     }
 
     @Environment(Store.self) private var store
-    @Environment(\.riffInteractionEnabled) private var interactionEnabled
+    @Environment(\.riffvelioInteractionEnabled) private var interactionEnabled
     @Environment(\.navigationPreview) private var preview
     let version: Version
     let count: Int
@@ -104,10 +104,10 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
         source.previewID = preview?.id
         source.row = { [store, content, interactionEnabled, preview] index in
             AnyView(content(index).id(index).environment(store)
-                .environment(\.riffInteractionEnabled, interactionEnabled)
+                .environment(\.riffvelioInteractionEnabled, interactionEnabled)
                 .environment(\.navigationPreview, preview)
-                .buttonStyle(RiffButtonStyle())
-                .font(.riffBody).foregroundStyle(Color.riffText))
+                .buttonStyle(RiffvelioButtonStyle())
+                .font(.riffvelioBody).foregroundStyle(Color.riffvelioText))
         }
         if !layoutChanged {
             if let rowUpdate, (0..<count).contains(rowUpdate.index) {

@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct CatalogGrid: View {
@@ -111,7 +111,7 @@ package struct CatalogCarousel<Content: View>: View {
         .overlay(alignment: .topTrailing) {
             if hovering && bounds.offset < bounds.end - 1 { arrow(forward: true) }
         }
-        .riffHover { hovering = $0 }
+        .riffvelioHover { hovering = $0 }
     }
 
     private func arrow(forward: Bool) -> some View {

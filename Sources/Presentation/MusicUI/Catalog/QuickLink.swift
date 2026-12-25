@@ -1,6 +1,6 @@
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct ShortcutTintKey: PreferenceKey {
@@ -38,7 +38,7 @@ package struct QuickLink: View {
             HStack(spacing: 8) {
                 Cover(page: page, size: 48, square: home)
                     .shadow(color: .black.opacity(0.28), radius: 8, x: 4)
-                Text(store.catalog.title(page)).font(.riffBold).lineLimit(2)
+                Text(store.catalog.title(page)).font(.riffvelioBold).lineLimit(2)
                 Spacer(minLength: 0)
             }
             .padding(.trailing, home ? 40 : 0)
@@ -46,14 +46,14 @@ package struct QuickLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).handCursor()
-        .background(Color.riffOverlay.opacity(hovered ? 0.21 : 0.105))
-        .clipShape(RoundedRectangle(cornerRadius: RiffLayout.artworkRadius))
+        .background(Color.riffvelioOverlay.opacity(hovered ? 0.21 : 0.105))
+        .clipShape(RoundedRectangle(cornerRadius: RiffvelioLayout.artworkRadius))
         .overlay(alignment: .trailing) {
             if home && hovered && page != .settings && page != .history {
                 CollectionPlayback(page: page, shortcut: true).padding(.trailing, 8)
             }
         }
-        .riffHover { pointerInside = $0 }
+        .riffvelioHover { pointerInside = $0 }
         .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.16), value: hovered)
         .preference(key: ShortcutTintKey.self, value: home && hovered ? tint : nil)
         .task(id: key) {

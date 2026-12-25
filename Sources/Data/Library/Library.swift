@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
-import RiffDiagnostics
-import RiffDomain
+import RiffvelioDiagnostics
+import RiffvelioDomain
 
 package actor Library: LibraryRepository {
     package let directory: URL
@@ -322,7 +322,7 @@ private extension LibrarySQLite {
     func createSchema() throws {
         let version = try query("PRAGMA user_version") { $0.integer(0) }.first
         if version == 1 || version == 2 {
-            // Additive extension. Older Riff versions require user_version=1 and
+            // Additive extension. Older Riffvelio versions require user_version=1 and
             // write explicit column lists. Defaults keep those writes valid.
             try transaction {
                 try createLyricsTables()

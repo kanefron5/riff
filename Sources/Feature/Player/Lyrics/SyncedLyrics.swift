@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Combine
-import RiffDomain
-import RiffPlayback
-import RiffUI
+import RiffvelioDomain
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 struct SyncedLyrics: View {
@@ -65,11 +65,11 @@ struct SyncedLyrics: View {
                     } label: {
                         Label(L("synchronization"), systemImage: "waveform")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(Color.riffOnText)
+                            .foregroundStyle(Color.riffvelioOnText)
                             .padding(.horizontal, 28).padding(.vertical, 14)
-                            .background(Color.riffText, in: Capsule())
+                            .background(Color.riffvelioText, in: Capsule())
                     }
-                    .buttonStyle(RiffButtonStyle())
+                    .buttonStyle(RiffvelioButtonStyle())
                     .padding(.bottom, 28)
                 }
             }
@@ -106,10 +106,10 @@ private struct LyricRow: View, Equatable {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .underline(hovered)
-                .foregroundStyle(current || hovered ? Color.riffText : Color.lyricUpcoming.opacity(past ? (colorScheme == .dark ? 0.5 : 0.8) : 1))
+                .foregroundStyle(current || hovered ? Color.riffvelioText : Color.lyricUpcoming.opacity(past ? (colorScheme == .dark ? 0.5 : 0.8) : 1))
         }
-        .buttonStyle(RiffButtonStyle())
-        .riffHover { hovered = $0 }
+        .buttonStyle(RiffvelioButtonStyle())
+        .riffvelioHover { hovered = $0 }
         .accessibilityHint(L("go.to.line"))
     }
 }

@@ -1,8 +1,8 @@
-import RiffDiagnostics
+import RiffvelioDiagnostics
 import AppState
 import Foundation
 import Observation
-import RiffDomain
+import RiffvelioDomain
 
 @MainActor @Observable final class SearchViewModel {
     private(set) var results = [Track]()

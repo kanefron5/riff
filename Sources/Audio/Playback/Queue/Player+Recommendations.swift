@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Player {
     enum Target: Equatable {

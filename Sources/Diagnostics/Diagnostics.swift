@@ -175,15 +175,15 @@ package struct DiagnosticSummary: Sendable {
 package final class Diagnostics: @unchecked Sendable {
     package static let shared: Diagnostics = {
         let environment = ProcessInfo.processInfo.environment
-        if environment["RIFF_TEST_DATA"] != nil || ProcessInfo.processInfo.processName.contains("xctest") ||
+        if environment["RIFFVELIO_TEST_DATA"] != nil || ProcessInfo.processInfo.processName.contains("xctest") ||
             Bundle.main.bundlePath.contains(".xctest") {
             return Diagnostics(directory: nil)
         }
         return Diagnostics()
     }()
     package static let verboseKey = "diagnostics.verbose"
-    private let queue = DispatchQueue(label: "dev.riff.diagnostics")
-    private let delivery = DispatchQueue(label: "dev.riff.diagnostics.delivery")
+    private let queue = DispatchQueue(label: "dev.riffvelio.diagnostics")
+    private let delivery = DispatchQueue(label: "dev.riffvelio.diagnostics.delivery")
     private let file: URL?
     private let clock: @Sendable () -> Date
     private let ttl: TimeInterval
@@ -197,7 +197,7 @@ package final class Diagnostics: @unchecked Sendable {
     private let decoder = JSONDecoder()
 
     package init(directory: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appendingPathComponent("Riff/Diagnostics", isDirectory: true),
+        .appendingPathComponent("Riffvelio/Diagnostics", isDirectory: true),
         ttl: TimeInterval = 3600, maxBytes: Int = 2_000_000,
         clock: @escaping @Sendable () -> Date = { Date() }) {
         self.file = directory?.appendingPathComponent("events.jsonl")

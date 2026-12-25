@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import RiffDiagnostics
+import RiffvelioDiagnostics
 
 /// Common controls for the production player and the experimental file engine.
 final class PlaybackFile: @unchecked Sendable {

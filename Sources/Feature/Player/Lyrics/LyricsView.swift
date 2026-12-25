@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct LyricsView: View {
@@ -38,7 +38,7 @@ package struct LyricsView: View {
                     SyncedLyrics(lyrics: lyrics, player: store.player, size: size, viewport: geo.size)
                 }
             }
-            .background(Color.riffAdaptive(dark: 0x1f2938, light: 0xffffff))
+            .background(Color.riffvelioAdaptive(dark: 0x1f2938, light: 0xffffff))
             .overlay(alignment: .top) {
                 if colorScheme == .dark {
                     LinearGradient(colors: [.black.opacity(0.9), .clear], startPoint: .top, endPoint: .bottom)
@@ -70,7 +70,7 @@ package struct LyricsView: View {
                         store.showingLyrics = false
                     }
                 }
-                .foregroundStyle(Color.riffText)
+                .foregroundStyle(Color.riffvelioText)
                 .padding(.horizontal, 24)
                 .frame(height: 64)
             }
@@ -79,7 +79,7 @@ package struct LyricsView: View {
 }
 
 extension Color {
-    static let lyricUpcoming = riffAdaptive(dark: 0xc2cfe3, light: 0x536158)
+    static let lyricUpcoming = riffvelioAdaptive(dark: 0xc2cfe3, light: 0x536158)
 }
 
 struct LyricsCredit: View {

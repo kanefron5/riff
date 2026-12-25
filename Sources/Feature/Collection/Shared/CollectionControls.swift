@@ -1,9 +1,9 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffPlayback
-import RiffUI
+import RiffvelioDomain
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 struct CollectionControls: View {
@@ -33,7 +33,7 @@ struct CollectionControls: View {
             if let playlist {
                 Menu { PlaylistActions(list: playlist) } label: {
                     Image(systemName: "ellipsis").icon(23, weight: .bold).foregroundStyle(Color.muted)
-                }.riffMenu()
+                }.riffvelioMenu()
             } else if page == .tracks {
                 Glyph("folder.badge.plus", L("library.addFolder.action"), size: 23) { store.pickFolder() }
             } else if !tracks.isEmpty {
@@ -45,7 +45,7 @@ struct CollectionControls: View {
                     }
                 } label: {
                     Image(systemName: "plus.circle").icon(25).foregroundStyle(Color.muted)
-                }.riffMenu().help(L("add.list.to.playlist"))
+                }.riffvelioMenu().help(L("add.list.to.playlist"))
             }
             Spacer(minLength: 0)
             if page != .search {
@@ -67,7 +67,7 @@ struct CollectionControls: View {
                     if !searching && width > 485 { Text(sortTitle).lineLimit(1) }
                     Image(systemName: "list.bullet").icon(15)
                 }.foregroundStyle(Color.muted)
-            }.riffMenu().help(L("sort")).padding(.trailing, 10)
+            }.riffvelioMenu().help(L("sort")).padding(.trailing, 10)
         }.frame(height: 89)
     }
 }

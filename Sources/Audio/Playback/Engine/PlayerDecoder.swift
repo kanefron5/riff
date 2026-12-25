@@ -1,7 +1,7 @@
 import AVFAudio
 import AudioSupport
 import Foundation
-import RiffDiagnostics
+import RiffvelioDiagnostics
 
 /// A temporary decode belongs to one open file. It also gets cleaned up when an
 /// obsolete loading task completes after the user has selected another track.
@@ -99,7 +99,7 @@ final class PlayerDecoder: @unchecked Sendable {
         guard let executable = AudioTools.url("ffmpeg") else { throw Failure.noDecoder }
 
         let output = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Riff-\(UUID().uuidString).caf")
+            .appendingPathComponent("Riffvelio-\(UUID().uuidString).caf")
         do {
             let ffmpeg = Process()
             ffmpeg.executableURL = executable

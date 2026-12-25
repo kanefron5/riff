@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 struct FolderRow: View {
@@ -11,7 +11,7 @@ struct FolderRow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: source.online ? "externaldrive.fill" : "externaldrive.badge.exclamationmark")
-                    .icon(23).foregroundStyle(source.online ? Color.riffAccent : .orange)
+                    .icon(23).foregroundStyle(source.online ? Color.riffvelioAccent : .orange)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(source.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
                     Text(source.path).lineLimit(1).truncationMode(.middle).foregroundStyle(Color.muted).help(source.path)
@@ -30,7 +30,7 @@ struct FolderRow: View {
                         .disabled(store.scans[source.id] != nil)
                 } label: {
                     Image(systemName: "ellipsis").icon(18, weight: .bold)
-                }.riffMenu()
+                }.riffvelioMenu()
             }
             Divider()
             HStack(spacing: 10) {
@@ -50,6 +50,6 @@ struct FolderRow: View {
                 Text(L("library.updatedAt", [String(describing: date.formatted(date: .abbreviated, time: .shortened))])).foregroundStyle(Color.muted)
             } else { Text(L("scan.incomplete")).foregroundStyle(Color.muted) }
             if let error = store.report[source.id] { Text(error).foregroundStyle(.orange) }
-        }.padding(17).background(Color.riffAdaptive(dark: 0x222222, light: 0xf0f3f1), in: RoundedRectangle(cornerRadius: 10))
+        }.padding(17).background(Color.riffvelioAdaptive(dark: 0x222222, light: 0xf0f3f1), in: RoundedRectangle(cornerRadius: 10))
     }
 }

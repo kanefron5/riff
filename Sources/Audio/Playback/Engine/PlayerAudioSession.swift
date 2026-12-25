@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import RiffDiagnostics
+import RiffvelioDiagnostics
 
 @MainActor
 final class PlayerAudioSession {

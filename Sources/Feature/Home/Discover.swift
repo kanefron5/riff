@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 import WelcomeFeature
 
@@ -55,7 +55,7 @@ package struct Discover: View {
                 scrolling.active = phase.isScrolling
             }
             .background(alignment: .top) {
-                (tint?.opacity(colorScheme == .light ? 0.2 : 1) ?? Color.riffSurface)
+                (tint?.opacity(colorScheme == .light ? 0.2 : 1) ?? Color.riffvelioSurface)
                     .animation(.easeInOut(duration: 0.38), value: tint)
                     .frame(height: cols == 4 ? 254 : 336)
                     .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))

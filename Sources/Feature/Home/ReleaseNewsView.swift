@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct ReleaseNewsView: View {
@@ -83,7 +83,7 @@ package struct ReleaseNewsView: View {
                         HStack {
                             HStack(spacing: 8) {
                                 CloudIndicator()
-                                Text(L("releases.title")).font(.riffHeading)
+                                Text(L("releases.title")).font(.riffvelioHeading)
                             }
                             Spacer()
                             FilterMenu(ReleaseTimeWindow.allCases.map { ($0,  $0.title) },
@@ -103,7 +103,7 @@ package struct ReleaseNewsView: View {
                     if feed.loading || feed.remaining > 0 {
                         HStack {
                             if feed.loading {
-                                RiffLinearProgress(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
+                                RiffvelioLinearProgress(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
                                     .frame(width: 100)
                             }
                             Text(feed.loading ? feed.progressTitle : feed.failureTitle)
@@ -130,7 +130,7 @@ package struct ReleaseNewsView: View {
                         Section {
                             ForEach(section.releases) { release in detail(release) }
                         } header: {
-                            Text(section.title).font(.riffHeading)
+                            Text(section.title).font(.riffvelioHeading)
                                 .padding(.top, 8)
                         }
                     }
@@ -163,9 +163,9 @@ package struct ReleaseNewsView: View {
             HStack(spacing: 12) {
                 RemoteArtwork(url: store.releaseDiscoveryEnabled || store.isDemo ? release.artworkURL : nil, size: 64, directory: store.directory)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(release.title).font(.riffLead).fontWeight(.semibold)
+                    Text(release.title).font(.riffvelioLead).fontWeight(.semibold)
                     Text("\(release.artist) · \(release.type == "Single" ? L("single") : L("catalog.album.title")) · \(release.date)")
-                        .font(.riffCaption).foregroundStyle(Color.muted)
+                        .font(.riffvelioCaption).foregroundStyle(Color.muted)
                 }
                 Spacer()
                 Image(systemName: "arrow.up.right.square")

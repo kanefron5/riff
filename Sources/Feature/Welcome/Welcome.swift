@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 package struct Welcome: View {

@@ -1,4 +1,4 @@
-"""Update Riff's marketing version once per release."""
+"""Update Riffvelio's marketing version once per release."""
 import argparse
 import plistlib
 import re

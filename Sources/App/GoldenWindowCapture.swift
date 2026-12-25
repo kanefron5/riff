@@ -2,8 +2,8 @@
 import AppKit
 import AppState
 import Foundation
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import HomeFeature
 import NavigationFeature
 
@@ -17,18 +17,18 @@ enum GoldenWindowCapture {
             guard store.isDemo, store.libraryLaunchState == .loaded,
                   let track = store.catalog.tracks.first,
                   let playlist = store.catalog.playlists.sorted(by: { $0.id < $1.id }).first?.id else {
-                throw NSError(domain: "RiffGoldens", code: 1,
+                throw NSError(domain: "RiffvelioGoldens", code: 1,
                               userInfo: [NSLocalizedDescriptionKey: "Демо-медиатека не загружена"])
             }
-            if let flag = ProcessInfo.processInfo.environment["RIFF_GOLDEN_FLAG"],
+            if let flag = ProcessInfo.processInfo.environment["RIFFVELIO_GOLDEN_FLAG"],
                !UserDefaults.standard.bool(forKey: flag) {
-                throw NSError(domain: "RiffGoldens", code: 3, userInfo: [NSLocalizedDescriptionKey: "Флаг не включён: \(flag)"])
+                throw NSError(domain: "RiffvelioGoldens", code: 3, userInfo: [NSLocalizedDescriptionKey: "Флаг не включён: \(flag)"])
             }
-            if let expected = ProcessInfo.processInfo.environment["RIFF_GOLDEN_THEME"] {
+            if let expected = ProcessInfo.processInfo.environment["RIFFVELIO_GOLDEN_THEME"] {
                 let defaults = UserDefaults.standard
-                let theme = RiffAppearance.selectedTheme(theme: defaults.string(forKey: RiffAppearance.themeKey) ?? "system")
+                let theme = RiffvelioAppearance.selectedTheme(theme: defaults.string(forKey: RiffvelioAppearance.themeKey) ?? "system")
                 guard theme.rawValue == expected else {
-                    throw NSError(domain: "RiffGoldens", code: 4,
+                    throw NSError(domain: "RiffvelioGoldens", code: 4,
                                   userInfo: [NSLocalizedDescriptionKey: "Тема не совпадает с заданной: \(expected)"])
                 }
             }
@@ -72,6 +72,10 @@ enum GoldenWindowCapture {
             try await capture(window: window, directory: directory, name: "now-playing")
             store.showingLyrics = true
             try await capture(window: window, directory: directory, name: "lyrics")
+            if ProcessInfo.processInfo.environment["RIFFVELIO_README_CAPTURE"] == "1" {
+                store.player.seek(5)
+                try await capture(window: window, directory: directory, name: "lyrics-later")
+            }
             await store.shutdown()
             exit(0)
         } catch {
@@ -83,11 +87,11 @@ enum GoldenWindowCapture {
     private static func validateWindowControls(_ window: NSWindow) throws {
         if let content = window.contentView, !window.styleMask.contains(.fullScreen) {
             func controls(in view: NSView) -> NSView? {
-                if view.identifier?.rawValue == "riff.windowControls" { return view }
+                if view.identifier?.rawValue == "riffvelio.windowControls" { return view }
                 return view.subviews.lazy.compactMap { controls(in: $0) }.first
             }
             guard let controlsView = controls(in: content), controlsView.subviews.count == 3 else {
-                throw NSError(domain: "RiffGoldens", code: 4,
+                throw NSError(domain: "RiffvelioGoldens", code: 4,
                               userInfo: [NSLocalizedDescriptionKey: "Кнопки окна не найдены"])
             }
             let top = content.convert(content.bounds, to: nil).maxY
@@ -96,7 +100,7 @@ enum GoldenWindowCapture {
                 guard !button.isHidden, rect.width > 0, rect.height > 0,
                       abs(rect.midX - (27 + CGFloat(index) * 23)) <= 2,
                       abs(rect.midY - (top - TopBar.barHeight / 2)) <= 2 else {
-                    throw NSError(domain: "RiffGoldens", code: 5,
+                    throw NSError(domain: "RiffvelioGoldens", code: 5,
                                   userInfo: [NSLocalizedDescriptionKey: "Кнопка окна смещена: \(rect)"])
                 }
             }
@@ -119,7 +123,7 @@ enum GoldenWindowCapture {
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(nanoseconds: 400_000_000)
         }
-        throw NSError(domain: "RiffGoldens", code: 2,
+        throw NSError(domain: "RiffvelioGoldens", code: 2,
                       userInfo: [NSLocalizedDescriptionKey: "Не удалось снять окно. Проверьте разрешение на запись экрана."])
     }
 }

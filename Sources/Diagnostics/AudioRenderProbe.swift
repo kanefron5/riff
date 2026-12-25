@@ -15,7 +15,7 @@ package final class AudioRenderProbe: @unchecked Sendable {
     private let silenceRun = Atomic<UInt64>(0)
     private let longestSilence = Atomic<UInt64>(0)
     private let silenceEnded = Atomic<UInt64>(0)
-    private let queue = DispatchQueue(label: "dev.riff.audio-render-probe", qos: .utility)
+    private let queue = DispatchQueue(label: "dev.riffvelio.audio-render-probe", qos: .utility)
     private let journal: Diagnostics
     private var timer: DispatchSourceTimer?
     private var trace: DiagnosticTrace?

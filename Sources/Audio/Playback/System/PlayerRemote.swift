@@ -1,7 +1,7 @@
 import AppKit
 import MediaPlayer
 
-/// Claim system controls only once playback starts. Merely launching Riff or
+/// Claim system controls only once playback starts. Merely launching Riffvelio or
 /// appending to a paused queue should leave any other media session alone.
 @MainActor
 final class PlayerRemote {

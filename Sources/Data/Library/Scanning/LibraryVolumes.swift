@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 /// A path is only a hint. In particular, /Volumes/Music can belong to a different
 /// disk after eject. Never walk or expose a path until the volume identity matches.

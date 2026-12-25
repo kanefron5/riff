@@ -1,15 +1,15 @@
 <div align="center">
-  <img src="Docs/riff-icon.png" width="256" height="256" alt="Иконка Riff">
-  <h1>Riff</h1>
+  <img src="Docs/riffvelio-icon.png" width="256" height="256" alt="Иконка Riffvelio">
+  <h1>Riffvelio</h1>
   <p>Музыкальный плеер для Mac с локальной медиатекой</p>
-  <p><img src="Docs/riff-badges.svg" width="300" height="22" alt="macOS 27, Apple Silicon, Offline-first"></p>
-  <p><a href="https://github.com/kanefron5/riff/releases/latest">Скачать Riff</a></p>
+  <p><img src="Docs/riffvelio-badges.svg" width="300" height="22" alt="macOS 27, Apple Silicon, Offline-first"></p>
+  <p><a href="https://github.com/kanefron5/riffvelio/releases/latest">Скачать Riffvelio</a></p>
 </div>
 
-Добавьте папки с музыкой, соберите любимые треки в плейлисты и слушайте без интернета. Riff хранит медиатеку и историю на вашем Mac. Аккаунт не нужен.
+Добавьте папки с музыкой, соберите любимые треки в плейлисты и слушайте без интернета. Riffvelio хранит медиатеку и историю на вашем Mac. Аккаунт не нужен.
 
 <p align="center">
-  <img src="Docs/screenshots/01-home.png" width="760" alt="Главная страница Riff">
+  <img src="Docs/screenshots/01-home.png" width="760" alt="Главная страница Riffvelio">
 </p>
 
 ## Ваша музыка
@@ -21,12 +21,12 @@
 </p>
 
 <p align="center">
-  <a href="#riff-library-albums"><img src="Docs/screenshots/03-albums.png" width="96" alt="Альбомы"></a>
-  <a href="#riff-library-tracks"><img src="Docs/screenshots/02-tracks.png" width="96" alt="Все треки"></a>
-  <a href="#riff-library-artists"><img src="Docs/screenshots/04-artists.png" width="96" alt="Исполнители"></a>
-  <a href="#riff-library-album"><img src="Docs/screenshots/05-album.png" width="96" alt="Альбом"></a>
-  <a href="#riff-library-artist"><img src="Docs/screenshots/07-artist.png" width="96" alt="Исполнитель"></a>
-  <a href="#riff-library-search"><img src="Docs/screenshots/12-search.png" width="96" alt="Поиск"></a>
+  <a href="#riffvelio-library-albums"><img src="Docs/screenshots/03-albums.png" width="96" alt="Альбомы"></a>
+  <a href="#riffvelio-library-tracks"><img src="Docs/screenshots/02-tracks.png" width="96" alt="Все треки"></a>
+  <a href="#riffvelio-library-artists"><img src="Docs/screenshots/04-artists.png" width="96" alt="Исполнители"></a>
+  <a href="#riffvelio-library-album"><img src="Docs/screenshots/05-album.png" width="96" alt="Альбом"></a>
+  <a href="#riffvelio-library-artist"><img src="Docs/screenshots/07-artist.png" width="96" alt="Исполнитель"></a>
+  <a href="#riffvelio-library-search"><img src="Docs/screenshots/12-search.png" width="96" alt="Поиск"></a>
 </p>
 
 ## Слушайте в своём порядке
@@ -38,15 +38,15 @@
 </p>
 
 <p align="center">
-  <a href="#riff-playback-queue"><img src="Docs/screenshots/10-queue.png" width="96" alt="Очередь"></a>
-  <a href="#riff-playback-playlist"><img src="Docs/screenshots/06-playlist.png" width="96" alt="Плейлист"></a>
-  <a href="#riff-playback-playlists"><img src="Docs/screenshots/09-playlists.png" width="96" alt="Плейлисты"></a>
-  <a href="#riff-playback-favorites"><img src="Docs/screenshots/11-favorites.png" width="96" alt="Любимые треки"></a>
+  <a href="#riffvelio-playback-queue"><img src="Docs/screenshots/10-queue.png" width="96" alt="Очередь"></a>
+  <a href="#riffvelio-playback-playlist"><img src="Docs/screenshots/06-playlist.png" width="96" alt="Плейлист"></a>
+  <a href="#riffvelio-playback-playlists"><img src="Docs/screenshots/09-playlists.png" width="96" alt="Плейлисты"></a>
+  <a href="#riffvelio-playback-favorites"><img src="Docs/screenshots/11-favorites.png" width="96" alt="Любимые треки"></a>
 </p>
 
 ## Тексты песен
 
-Riff находит текст и подсвечивает текущую строку по мере воспроизведения. Нажмите на строку, чтобы перейти к этому моменту трека. Размер текста можно изменить.
+Riffvelio находит текст и подсвечивает текущую строку по мере воспроизведения. Нажмите на строку, чтобы перейти к этому моменту трека. Размер текста можно изменить.
 
 Для поиска и загрузки текста нужен интернет. Загруженные тексты сохраняются на Mac и доступны повторно без сети.
 
@@ -64,7 +64,7 @@ Riff находит текст и подсвечивает текущую стр
 Посмотрите, сколько времени вы провели с музыкой, какие исполнители и жанры звучали чаще. Раздел «Твоё звучание» показывает группы музыки по характеру звучания и позволяет сразу их включить.
 
 <p align="center">
-  <img src="Docs/screenshots/13-profile.png" width="760" alt="Музыкальный профиль Riff">
+  <img src="Docs/screenshots/13-profile.png" width="760" alt="Музыкальный профиль Riffvelio">
 </p>
 
 История помогает вспомнить, что вы слушали и сколько времени провели с музыкой.
@@ -75,15 +75,15 @@ Riff находит текст и подсвечивает текущую стр
 
 ## Как начать
 
-1. Установите [последнюю версию Riff](https://github.com/kanefron5/riff/releases/latest) и откройте приложение.
+1. Установите [последнюю версию Riffvelio](https://github.com/kanefron5/riffvelio/releases/latest) и откройте приложение.
 2. Нажмите «Добавить папку» и выберите папку с музыкой на Mac или внешнем диске.
 3. После сканирования откройте альбом или «Все треки» и нажмите «Слушать».
 
-Riff рассчитан на Mac с Apple Silicon и macOS 27. Сборка подписана локально. При первом запуске macOS может показать предупреждение.
+Riffvelio рассчитан на Mac с Apple Silicon и macOS 27. Сборка подписана локально. При первом запуске macOS может показать предупреждение.
 
 ## Что работает без сети
 
-Прослушивание локальных файлов, поиск, плейлисты, история и рекомендации работают на Mac. Для поиска текстов песен и новых релизов исполнителей Riff обращается к внешним сервисам. Найденные тексты сохраняются локально.
+Прослушивание локальных файлов, поиск, плейлисты, история и рекомендации работают на Mac. Для поиска текстов песен и новых релизов исполнителей Riffvelio обращается к внешним сервисам. Найденные тексты сохраняются локально.
 
 ---
 
@@ -91,9 +91,9 @@ Riff рассчитан на Mac с Apple Silicon и macOS 27. Сборка по
 
 ## Лицензия
 
-Код Riff доступен для бесплатного некоммерческого использования,
-изменения и распространения по [Riff Noncommercial License](LICENSE).
-Для коммерческого использования кода Riff требуется предварительное
+Код Riffvelio доступен для бесплатного некоммерческого использования,
+изменения и распространения по [Riffvelio Noncommercial License](LICENSE).
+Для коммерческого использования кода Riffvelio требуется предварительное
 письменное разрешение правообладателя.
 
 Сторонние компоненты сохраняют свои лицензии. Модель Discogs-EffNet

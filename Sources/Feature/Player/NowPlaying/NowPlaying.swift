@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct NowPlaying: View {
@@ -25,7 +25,7 @@ package struct NowPlaying: View {
                 Spacer()
                 FavoriteButton(track: track, size: 21)
             }
-            ArtistLine(track: track).font(.riffLead)
+            ArtistLine(track: track).font(.riffvelioLead)
             Divider()
             Button { store.go(.album(track.albumKey)) } label: {
                 Text(MetadataPlaceholder.display(track.album)).font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.leading)

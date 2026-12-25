@@ -1,6 +1,6 @@
 import Accelerate
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 struct AudioSampling {
     static let window = 2.064

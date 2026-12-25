@@ -27,5 +27,5 @@ fi
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-echo "Проверка окна Riff перед push для текущей ветки..."
+echo "Проверка окна Riffvelio перед push для текущей ветки..."
 exec python3 Tools/window_goldens.py --push

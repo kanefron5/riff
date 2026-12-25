@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import RiffDomain
+import RiffvelioDomain
 
 // A duration increase leaves play counts and order unchanged. An older
 // listen can still join the next session if it crosses the two-hour gap.

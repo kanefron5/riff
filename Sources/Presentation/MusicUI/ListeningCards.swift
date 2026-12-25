@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import SwiftUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 
 package struct ListeningBanner: View {
     let duration: String
@@ -34,7 +34,7 @@ package struct ListeningBanner: View {
                     .rotationEffect(.degrees(10)).shadow(radius: 9)
             }.frame(width: 160, height: 150).padding(.trailing, 32)
                 .allowsHitTesting(false)
-        }.padding(24).background(Color.profileLilac).clipShape(RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+        }.padding(24).background(Color.profileLilac).clipShape(RoundedRectangle(cornerRadius: RiffvelioLayout.panelRadius))
     }
 }
 
@@ -75,7 +75,7 @@ package struct SoundCard: View {
                 Label(trackCount(tracks.count) + " · " + durationText(seconds), systemImage: "play.fill")
                     .font(.callout.bold())
             }.foregroundStyle(.black).padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(color, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+                .background(color, in: RoundedRectangle(cornerRadius: RiffvelioLayout.panelRadius))
         }.buttonStyle(.plain).handCursor()
             .help(L("play.selection"))
     }

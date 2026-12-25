@@ -1,7 +1,7 @@
 import AppKit
-import RiffDiagnostics
-import RiffLocalization
-import RiffUI
+import RiffvelioDiagnostics
+import RiffvelioLocalization
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -14,7 +14,7 @@ struct DiagnosticLogPanel: View {
     @State private var clearFailed = false
 
     var body: some View {
-        RiffDialog(title: L("diagnostics.manage"), closeLabel: L("close"), onClose: { dismiss() }) {
+        RiffvelioDialog(title: L("diagnostics.manage"), closeLabel: L("close"), onClose: { dismiss() }) {
             VStack(alignment: .leading, spacing: 14) {
                 detail(L("diagnostics.start"), summary?.firstEvent?.formatted(date: .abbreviated, time: .shortened)
                        ?? L("diagnostics.empty"))
@@ -68,7 +68,7 @@ struct DiagnosticLogPanel: View {
 
     private func export() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Riff-diagnostics.jsonl"
+        panel.nameFieldStringValue = "Riffvelio-diagnostics.jsonl"
         panel.allowedContentTypes = [UTType(filenameExtension: "jsonl") ?? .plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {

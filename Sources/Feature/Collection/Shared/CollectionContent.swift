@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 struct CollectionContent {
     let items: [Track]

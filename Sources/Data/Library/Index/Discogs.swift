@@ -1,9 +1,9 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Accelerate
 import AudioSupport
 import CoreML
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 // The setup is immutable after creation and owned until the worker is released.
 private final class FFTStorage: @unchecked Sendable {

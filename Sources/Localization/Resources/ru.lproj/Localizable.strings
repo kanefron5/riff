@@ -141,7 +141,7 @@
 "folder.changed.or.drive.disconnected" = "Папка изменилась или диск отключён. Сохранена предыдущая версия медиатеки.";
 "folder.is.already.being.scanned" = "Папка уже сканируется.";
 "folder.unavailable.waiting.for.drive" = "Папка недоступна. Ждём подключения диска.";
-"for.my.wave.and.radio" = "Для «Моей волны» и радио Riff сравнивает звучание треков по нескольким фрагментам каждой записи. Всё происходит на этом Mac.";
+"for.my.wave.and.radio" = "Для «Моей волны» и радио Riffvelio сравнивает звучание треков по нескольким фрагментам каждой записи. Всё происходит на этом Mac.";
 "forward" = "Вперёд";
 "full.screen" = "На весь экран";
 "genres" = "Жанры";
@@ -168,7 +168,7 @@
 "increase.font.size" = "Увеличить шрифт";
 "invalid.discogs.effnet.output" = "Неверный выход Discogs-EffNet.";
 "invalid.query.parameter.count" = "Неверное число параметров запроса.";
-"keep.the.last.1.000" = "Хранить последние 1 000 изменений в памяти до выхода из Riff или отключения записи.";
+"keep.the.last.1.000" = "Хранить последние 1 000 изменений в памяти до выхода из Riffvelio или отключения записи.";
 "language.english" = "English";
 "last.7.days" = "Последние 7 дней";
 "less.than.a.minute" = "меньше минуты";
@@ -177,7 +177,7 @@
 "library.database" = "База медиатеки";
 "library.database.error" = "Ошибка базы медиатеки. %@";
 "library.empty.description" = "Выберите папки на Mac или внешнем диске. Треки, альбомы и исполнители появятся здесь.";
-"library.folderPicker.description" = "Выберите папки на Mac или внешнем диске. Riff проверит и вложенные папки.";
+"library.folderPicker.description" = "Выберите папки на Mac или внешнем диске. Riffvelio проверит и вложенные папки.";
 "library.update" = "Обновление медиатеки";
 "library.updated" = "Медиатека обновлена";
 "library.updatedAt" = "Обновлено %@";
@@ -296,9 +296,9 @@
 "reset.filters" = "Сбросить фильтры";
 "resume" = "Продолжить";
 "retry" = "Повторить";
-"riff.also.searches.subfolders.for" = "Riff ищет треки и во вложенных папках. При отключении диска список треков сохранится.";
-"riff.analyzes.tracks.in.the" = "Riff анализирует треки в фоне и подбирает громкость для каждого. Исходные файлы сохраняются без изменений.";
-"riff.version.check.updates.releases" = "Riff версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип FFmpeg ffprobe Discogs-EffNet модель";
+"riffvelio.also.searches.subfolders.for" = "Riffvelio ищет треки и во вложенных папках. При отключении диска список треков сохранится.";
+"riffvelio.analyzes.tracks.in.the" = "Riffvelio анализирует треки в фоне и подбирает громкость для каждого. Исходные файлы сохраняются без изменений.";
+"riffvelio.version.check.updates.releases" = "Riffvelio версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип FFmpeg ffprobe Discogs-EffNet модель";
 "s" = " · %@ с · %@%";
 "save" = "Сохранить";
 "scan" = "Сканировать";
@@ -307,7 +307,7 @@
 "scanning.folders" = "Сканируем папки";
 "scroll" = "Прокрутить";
 "search" = "Поиск";
-"search.about" = "Riff версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип FFmpeg ffprobe Discogs-EffNet модель";
+"search.about" = "Riffvelio версия version проверить обновления релизы GitHub разработчик Zabolotskikh Dev логотип FFmpeg ffprobe Discogs-EffNet модель";
 "search.developer" = "debug отладка индикатор выравнивания громкости дБ gain история изменения весов в рекомендациях журнал";
 "search.language" = "язык локализация language system english русский";
 "search.library" = "Поиск по медиатеке";
@@ -324,7 +324,7 @@
 "session.changes" = "Изменения за сеанс";
 "settings.about.title" = "О приложении";
 "settings.developer.title" = "Для разработчиков";
-"settings.language.description" = "Язык интерфейса Riff.";
+"settings.language.description" = "Язык интерфейса Riffvelio.";
 "settings.language.russian" = "Русский";
 "settings.language.system" = "Системный";
 "settings.general.title" = "Основное";
@@ -357,7 +357,7 @@
 "the.selected.entries.will.be" = "%@\nИз истории и рекомендаций будут исключены выбранные записи (%@).";
 "the.track.is.silent.choose" = "В треке тишина. Выберите другую песню для радио.";
 "this.folder.overlaps.with.the" = "Эта папка пересекается с добавленной папкой «%@».";
-"this.library.requires.a.newer" = "Для этой медиатеки нужна более новая версия Riff.";
+"this.library.requires.a.newer" = "Для этой медиатеки нужна более новая версия Riffvelio.";
 "time" = "Время";
 "time.with.music" = "ВРЕМЯ С МУЗЫКОЙ";
 "title" = "Название";
@@ -403,8 +403,8 @@
 "weight" = "Вес";
 "weight.history" = "История весов";
 "what.do.you.want.to" = "Что хочешь включить?";
-"when.an.album.playlist.or" = "Когда закончится альбом, плейлист или очередь, Riff продолжит играть музыку из вашей медиатеки. Он подберёт треки по тому, что вы только что слушали и что вам нравится. Если включён повтор, сначала выключите его. Настройка действует и после последнего трека радио. «Моя волна» работает независимо от неё.";
-"with.auto.update.enabled.riff" = "При автообновлении Riff проверяет папки при запуске и каждые 10 минут.";
+"when.an.album.playlist.or" = "Когда закончится альбом, плейлист или очередь, Riffvelio продолжит играть музыку из вашей медиатеки. Он подберёт треки по тому, что вы только что слушали и что вам нравится. Если включён повтор, сначала выключите его. Настройка действует и после последнего трека радио. «Моя волна» работает независимо от неё.";
+"with.auto.update.enabled.riffvelio" = "При автообновлении Riffvelio проверяет папки при запуске и каждые 10 минут.";
 "without.analysis" = "Без анализа";
 "years" = "%@ лет";
 "you.can.listen.to.music" = " Музыку можно слушать сразу. После перезапуска анализ продолжится.";
@@ -435,7 +435,7 @@
 
 "releases.online.detail" = "Находить новые альбомы и синглы ваших исполнителей. MusicBrainz получает имена исполнителей, Cover Art Archive загружает обложки.";
 
-"update.title" = "Обновление Riff";
+"update.title" = "Обновление Riffvelio";
 "update.checking" = "Проверка обновлений…";
 "update.current" = "Установлена актуальная версия.";
 "update.available" = "Доступна версия %@";
@@ -446,7 +446,7 @@
 "update.install" = "Обновить";
 "update.retry" = "Повторить";
 
-"update.install.failed" = "Не удалось установить обновление. Проверьте доступ к папке Riff и повторите попытку.";
+"update.install.failed" = "Не удалось установить обновление. Проверьте доступ к папке Riffvelio и повторите попытку.";
 
 "update.refresh.failed" = "Не удалось повторно проверить обновления. Показан предыдущий результат.";
 
@@ -454,10 +454,10 @@
 "update.verifying" = "Проверка обновления…";
 
 "update.preparing" = "Подготовка к перезапуску…";
-"update.quit.failed" = "Riff не завершил работу. Закройте приложение и повторите обновление.";
+"update.quit.failed" = "Riffvelio не завершил работу. Закройте приложение и повторите обновление.";
 
-"update.automatic.title" = "Проверять обновления Riff автоматически";
-"update.automatic.detail" = "При запуске и возвращении в Riff проверять GitHub Releases. GitHub получает IP-адрес и версию Riff.";
+"update.automatic.title" = "Проверять обновления Riffvelio автоматически";
+"update.automatic.detail" = "При запуске и возвращении в Riffvelio проверять GitHub Releases. GitHub получает IP-адрес и версию Riffvelio.";
 
 "update.skip" = "Пропустить эту версию";
 "update.tomorrow" = "Напомнить завтра";

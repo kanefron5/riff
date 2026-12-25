@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
+import RiffvelioDomain
 import SwiftUI
 
 struct HomeAlbums: View {

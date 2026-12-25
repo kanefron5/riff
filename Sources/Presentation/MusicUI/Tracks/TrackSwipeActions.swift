@@ -1,7 +1,7 @@
 import AppState
-import RiffLocalization
-import RiffDomain
-import RiffUI
+import RiffvelioLocalization
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 private struct TrackSwipeActions: ViewModifier {

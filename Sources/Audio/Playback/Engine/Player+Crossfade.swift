@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Player {
     struct Incoming {

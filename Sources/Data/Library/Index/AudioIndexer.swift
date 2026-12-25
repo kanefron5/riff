@@ -1,7 +1,7 @@
 import AudioSupport
 import Foundation
-import RiffDiagnostics
-import RiffDomain
+import RiffvelioDiagnostics
+import RiffvelioDomain
 
 extension Library {
     package func analysisPlan(loudness: Bool, recommendations: Bool) throws -> AudioAnalysisPlan {

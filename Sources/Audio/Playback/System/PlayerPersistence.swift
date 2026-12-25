@@ -1,10 +1,10 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 @MainActor
 final class PlayerPersistence {
     var directory: URL?
-    private let writer = DispatchQueue(label: "Riff.playback", qos: .utility)
+    private let writer = DispatchQueue(label: "Riffvelio.playback", qos: .utility)
     private var revision: UUID?
     private(set) var savedPosition = 0.0
 

@@ -1,7 +1,7 @@
 import Foundation
-import RiffDiagnostics
-import RiffDomain
-import RiffNetwork
+import RiffvelioDiagnostics
+import RiffvelioDomain
+import RiffvelioNetwork
 
 extension LibrarySQLite {
     func createLyricsTables() throws {

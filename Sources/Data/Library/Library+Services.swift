@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Library {
     package nonisolated func resolve(_ source: Source) -> URL? {

@@ -1,6 +1,6 @@
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct HomeHeading: View {
@@ -18,7 +18,7 @@ package struct HomeHeading: View {
     package var body: some View {
         let label = HStack(spacing: 8) {
             if online { CloudIndicator() }
-            Text(title).font(.riffHeading).lineLimit(1)
+            Text(title).font(.riffvelioHeading).lineLimit(1)
         }
         Group {
             if let page {

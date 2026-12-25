@@ -1,5 +1,5 @@
-import RiffDiagnostics
-import RiffDomain
+import RiffvelioDiagnostics
+import RiffvelioDomain
 import SwiftUI
 
 extension Page {

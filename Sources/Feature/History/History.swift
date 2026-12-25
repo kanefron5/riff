@@ -1,9 +1,9 @@
-import RiffLocalization
-import RiffLocalization
+import RiffvelioLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct HistoryView: View {
@@ -115,7 +115,7 @@ package struct HistoryView: View {
         let days = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let values = days.map { stats.days[$0] ?? 0 }
         let peak = values.max() ?? 0
-        let locale = RiffLanguage.selected.locale
+        let locale = RiffvelioLanguage.selected.locale
         return ListeningChart(L("last.7.days"), detail: durationText(values.reduce(0, +)),
                               values: values, spacing: 8, label: { i in
             days[i].formatted(.dateTime.locale(locale).weekday(.wide).day().month(.wide)) + " · " + durationText(values[i])
@@ -141,7 +141,7 @@ package struct HistoryView: View {
                 TrackSummary(t.title + " • " + t.artist, detail: detail, style: .history)
                 Spacer()
                 Text(time).foregroundStyle(Color.muted).monospacedDigit().fixedSize()
-            }.padding(RiffLayout.trackInset)
+            }.padding(RiffvelioLayout.trackInset)
         }.buttonStyle(HoverButton()).contextMenu { TrackActions(track: t) }
     }
 }

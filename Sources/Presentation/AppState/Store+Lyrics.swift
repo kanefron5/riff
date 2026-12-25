@@ -1,7 +1,7 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Store {
     func syncPlayerLyrics(_ track: Track?) {

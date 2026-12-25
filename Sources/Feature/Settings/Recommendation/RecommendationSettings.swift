@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 
@@ -51,7 +51,7 @@ private struct IndexSettings: View {
                 Text(L("remaining.you.can.keep.listening", [String(describing: time)]))
                     .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             }
-            RiffLinearProgress(value: Double(state.indexed), total: Double(max(1,state.total)))
+            RiffvelioLinearProgress(value: Double(state.indexed), total: Double(max(1,state.total)))
                 .accessibilityLabel(L("track.analysis.for.recommendations"))
             if state.offline > 0 { Text(L("tracks.unavailable", [String(describing: state.offline)])) }
             if let error = state.error {

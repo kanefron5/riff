@@ -141,7 +141,7 @@
 "folder.changed.or.drive.disconnected" = "Folder changed or drive disconnected. Previous library version retained.";
 "folder.is.already.being.scanned" = "Folder is already being scanned.";
 "folder.unavailable.waiting.for.drive" = "Folder unavailable. Waiting for drive.";
-"for.my.wave.and.radio" = "For My Wave and radio, Riff compares tracks using several excerpts from each recording. Everything happens on this Mac.";
+"for.my.wave.and.radio" = "For My Wave and radio, Riffvelio compares tracks using several excerpts from each recording. Everything happens on this Mac.";
 "forward" = "Forward";
 "full.screen" = "Full screen";
 "genres" = "Genres";
@@ -168,7 +168,7 @@
 "increase.font.size" = "Increase font size";
 "invalid.discogs.effnet.output" = "Invalid Discogs-EffNet output.";
 "invalid.query.parameter.count" = "Invalid query parameter count.";
-"keep.the.last.1.000" = "Keep the last 1,000 changes in memory until Riff exits or recording is disabled.";
+"keep.the.last.1.000" = "Keep the last 1,000 changes in memory until Riffvelio exits or recording is disabled.";
 "language.english" = "English";
 "last.7.days" = "Last 7 days";
 "less.than.a.minute" = "less than a minute";
@@ -177,7 +177,7 @@
 "library.database" = "Library database";
 "library.database.error" = "Library database error. %@";
 "library.empty.description" = "Choose folders on your Mac or an external drive. Tracks, albums and artists will appear here.";
-"library.folderPicker.description" = "Choose folders on your Mac or an external drive. Riff also checks subfolders.";
+"library.folderPicker.description" = "Choose folders on your Mac or an external drive. Riffvelio also checks subfolders.";
 "library.update" = "Library update";
 "library.updated" = "Library updated";
 "library.updatedAt" = "Updated %@";
@@ -296,9 +296,9 @@
 "reset.filters" = "Reset filters";
 "resume" = "Resume";
 "retry" = "Retry";
-"riff.also.searches.subfolders.for" = "Riff also searches subfolders for tracks. The track list is retained when the drive is disconnected.";
-"riff.analyzes.tracks.in.the" = "Riff analyzes tracks in the background and adjusts the volume for each one. Original files remain unchanged.";
-"riff.version.check.updates.releases" = "Riff version check updates releases GitHub developer Zabolotskikh Dev logo FFmpeg ffprobe Discogs-EffNet model";
+"riffvelio.also.searches.subfolders.for" = "Riffvelio also searches subfolders for tracks. The track list is retained when the drive is disconnected.";
+"riffvelio.analyzes.tracks.in.the" = "Riffvelio analyzes tracks in the background and adjusts the volume for each one. Original files remain unchanged.";
+"riffvelio.version.check.updates.releases" = "Riffvelio version check updates releases GitHub developer Zabolotskikh Dev logo FFmpeg ffprobe Discogs-EffNet model";
 "s" = " · %@ s · %@%";
 "save" = "Save";
 "scan" = "Scan";
@@ -307,7 +307,7 @@
 "scanning.folders" = "Scanning folders";
 "scroll" = "Scroll";
 "search" = "Search";
-"search.about" = "Riff version check updates releases GitHub developer Zabolotskikh Dev logo FFmpeg ffprobe Discogs-EffNet model";
+"search.about" = "Riffvelio version check updates releases GitHub developer Zabolotskikh Dev logo FFmpeg ffprobe Discogs-EffNet model";
 "search.developer" = "debug volume leveling indicator dB gain recommendation weight changes history log";
 "search.language" = "language localization system English Russian";
 "search.library" = "Search library";
@@ -324,7 +324,7 @@
 "session.changes" = "Session changes";
 "settings.about.title" = "About";
 "settings.developer.title" = "Developer";
-"settings.language.description" = "Riff interface language.";
+"settings.language.description" = "Riffvelio interface language.";
 "settings.language.russian" = "Русский";
 "settings.language.system" = "System";
 "settings.general.title" = "General";
@@ -357,7 +357,7 @@
 "the.selected.entries.will.be" = "%@\nThe selected entries will be removed from history and recommendations (%@).";
 "the.track.is.silent.choose" = "The track is silent. Choose another song for radio.";
 "this.folder.overlaps.with.the" = "This folder overlaps with the added folder “%@”.";
-"this.library.requires.a.newer" = "This library requires a newer version of Riff.";
+"this.library.requires.a.newer" = "This library requires a newer version of Riffvelio.";
 "time" = "Time";
 "time.with.music" = "TIME WITH MUSIC";
 "title" = "Title";
@@ -403,8 +403,8 @@
 "weight" = "Weight";
 "weight.history" = "Weight history";
 "what.do.you.want.to" = "What do you want to play?";
-"when.an.album.playlist.or" = "When an album, playlist or queue ends, Riff continues playing music from your library. It selects tracks based on recent listening and your preferences. Turn off repeat first if enabled. This setting also applies after the last radio track. My Wave works independently.";
-"with.auto.update.enabled.riff" = "With auto-update enabled, Riff checks folders at launch and every 10 minutes.";
+"when.an.album.playlist.or" = "When an album, playlist or queue ends, Riffvelio continues playing music from your library. It selects tracks based on recent listening and your preferences. Turn off repeat first if enabled. This setting also applies after the last radio track. My Wave works independently.";
+"with.auto.update.enabled.riffvelio" = "With auto-update enabled, Riffvelio checks folders at launch and every 10 minutes.";
 "without.analysis" = "Without analysis";
 "years" = "%@ years";
 "you.can.listen.to.music" = " You can listen to music right away. Analysis resumes after restarting.";
@@ -435,7 +435,7 @@
 
 "releases.online.detail" = "Find new albums and singles by your artists. MusicBrainz receives artist names and Cover Art Archive supplies cover images.";
 
-"update.title" = "Riff update";
+"update.title" = "Riffvelio update";
 "update.checking" = "Checking for updates…";
 "update.current" = "You have the latest version.";
 "update.available" = "Version %@ is available";
@@ -446,7 +446,7 @@
 "update.install" = "Update";
 "update.retry" = "Retry";
 
-"update.install.failed" = "Update installation failed. Check access to the Riff folder and try again.";
+"update.install.failed" = "Update installation failed. Check access to the Riffvelio folder and try again.";
 
 "update.refresh.failed" = "Could not check again. Showing the previous result.";
 
@@ -454,10 +454,10 @@
 "update.verifying" = "Verifying update…";
 
 "update.preparing" = "Preparing to restart…";
-"update.quit.failed" = "Riff did not quit. Close the app and try updating again.";
+"update.quit.failed" = "Riffvelio did not quit. Close the app and try updating again.";
 
-"update.automatic.title" = "Automatically check for Riff updates";
-"update.automatic.detail" = "Check GitHub Releases on launch and when returning to Riff. GitHub receives your IP address and Riff version.";
+"update.automatic.title" = "Automatically check for Riffvelio updates";
+"update.automatic.detail" = "Check GitHub Releases on launch and when returning to Riffvelio. GitHub receives your IP address and Riffvelio version.";
 
 "update.skip" = "Skip this version";
 "update.tomorrow" = "Remind me tomorrow";

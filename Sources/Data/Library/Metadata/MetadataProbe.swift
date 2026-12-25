@@ -1,6 +1,6 @@
 import AudioSupport
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Metadata {
     private struct ProbeResult: Decodable {

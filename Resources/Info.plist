@@ -2,13 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>CFBundleName</key><string>Riff</string>
-<key>CFBundleDisplayName</key><string>Riff</string>
-<key>CFBundleExecutable</key><string>Riff</string>
-<key>CFBundleIdentifier</key><string>local.riff.desktop</string>
+<key>CFBundleName</key><string>Riffvelio</string>
+<key>CFBundleDisplayName</key><string>Riffvelio</string>
+<key>CFBundleExecutable</key><string>Riffvelio</string>
+<key>CFBundleIdentifier</key><string>dev.zabolotskikh.Riffvelio</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleIconFile</key><string>Riff.icns</string>
+<key>CFBundleIconFile</key><string>Riffvelio.icns</string>
 <key>CFBundleShortVersionString</key><string>12.0.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>27.0</string>
@@ -16,10 +16,10 @@
 <key>CFBundleLocalizations</key><array><string>ru</string><string>en</string></array>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
-<key>NSRemovableVolumesUsageDescription</key><string>Riff читает музыку и обложки из выбранных папок на внешних дисках.</string>
-<key>NSMusicUsageDescription</key><string>Riff открывает выбранные вами музыкальные файлы.</string>
-<key>NSDocumentsFolderUsageDescription</key><string>Riff ищет аудиофайлы в выбранных папках с музыкой.</string>
-<key>NSDownloadsFolderUsageDescription</key><string>Riff ищет аудиофайлы в выбранных папках с музыкой.</string>
-<key>NSDesktopFolderUsageDescription</key><string>Riff ищет аудиофайлы в выбранных папках с музыкой.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>Riffvelio читает музыку и обложки из выбранных папок на внешних дисках.</string>
+<key>NSMusicUsageDescription</key><string>Riffvelio открывает выбранные вами музыкальные файлы.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>Riffvelio ищет аудиофайлы в выбранных папках с музыкой.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Riffvelio ищет аудиофайлы в выбранных папках с музыкой.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Riffvelio ищет аудиофайлы в выбранных папках с музыкой.</string>
 </dict>
 </plist>

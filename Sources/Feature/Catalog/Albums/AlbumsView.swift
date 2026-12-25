@@ -1,5 +1,5 @@
 import CatalogFeature
-import RiffDomain
+import RiffvelioDomain
 import SwiftUI
 
 package struct AlbumsView: View {

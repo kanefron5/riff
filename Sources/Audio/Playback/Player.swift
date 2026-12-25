@@ -1,10 +1,10 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import AVFAudio
 import AudioSupport
 import Combine
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 @MainActor
 package final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {

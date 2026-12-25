@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 struct SidebarKey: Equatable {
@@ -66,7 +66,7 @@ package struct Sidebar: View {
             }
             if store.libraryLaunchState != .loaded {
                 if !compact && store.libraryLaunchState == .loading {
-                    RiffProgressLabel(L("loading.library"))
+                    RiffvelioProgressLabel(L("loading.library"))
                         .padding(20)
                         .frame(maxHeight: .infinity)
                 }
@@ -89,8 +89,8 @@ package struct Sidebar: View {
                                         .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
                                         .padding(.horizontal, 15).frame(height: 33).background(.white, in: Capsule())
                                 }.padding(.top, 4)
-                            }.padding(RiffLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.riffSurface, in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius)).padding(.top, 14)
+                            }.padding(RiffvelioLayout.panelInset).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.riffvelioSurface, in: RoundedRectangle(cornerRadius: RiffvelioLayout.panelRadius)).padding(.top, 14)
                         } else if pages.isEmpty && !compact {
                             Text(L("nothing.found")).foregroundStyle(Color.muted).padding(.vertical, 16)
                         }
@@ -101,7 +101,7 @@ package struct Sidebar: View {
                     SidebarEntry(page: pages[index], compact: compact).id(pages[index]).padding(.horizontal, 8)
                 }
             }
-        }.frame(maxHeight: .infinity).riffHover { hovering = $0 }
+        }.frame(maxHeight: .infinity).riffvelioHover { hovering = $0 }
     }
 
     private var filters: some View {
@@ -161,7 +161,7 @@ package struct Sidebar: View {
         } label: {
             Image(systemName: "plus").icon(17).frame(width: 36, height: 36)
                 .foregroundStyle(Color.muted).background(Color.raised, in: Circle())
-        }.riffMenu().help(L("add.to.library"))
+        }.riffvelioMenu().help(L("add.to.library"))
     }
 }
 
@@ -186,12 +186,12 @@ private struct SidebarEntry: View {
                 Cover(page: page, size: 48)
                 if !compact {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(.riffLead)
-                            .foregroundStyle((page == .favorites) ? Color.riffAccent : .riffText)
+                        Text(title).font(.riffvelioLead)
+                            .foregroundStyle((page == .favorites) ? Color.riffvelioAccent : .riffvelioText)
                         HStack(spacing: 4) {
-                            if page == .favorites { Image(systemName: "pin.fill").font(.riffCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.riffAccent) }
+                            if page == .favorites { Image(systemName: "pin.fill").font(.riffvelioCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.riffvelioAccent) }
                             Text(subtitle).foregroundStyle(Color.muted)
-                        }.font(.riffBody)
+                        }.font(.riffvelioBody)
                     }.lineLimit(1)
                     Spacer(minLength: 0)
                 }

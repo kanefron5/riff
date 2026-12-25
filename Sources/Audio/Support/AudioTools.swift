@@ -1,5 +1,5 @@
-import RiffLocalization
-import RiffDiagnostics
+import RiffvelioLocalization
+import RiffvelioDiagnostics
 import Foundation
 
 package enum AudioTools {

@@ -15,7 +15,7 @@
    "settings.language.title" = "Language";
    ```
 
-3. Импортируйте `RiffLocalization` и используйте `L("settings.language.title")`.
+3. Импортируйте `RiffvelioLocalization` и используйте `L("settings.language.title")`.
 
 Для подстановок используйте `%@` в обоих переводах. Передайте значения по порядку.
 

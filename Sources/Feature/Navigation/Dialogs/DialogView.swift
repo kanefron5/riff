@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 package struct DialogView: View {
@@ -47,7 +47,7 @@ package struct DialogView: View {
                 case .remove: Button(L("remove"), role: .destructive) { submit() }.handCursor()
                 }
             }.controlSize(.large).buttonStyle(.bordered)
-        }.padding(24).frame(width: 412).background(Color.riffSurface)
+        }.padding(24).frame(width: 412).background(Color.riffvelioSurface)
     }
     func submit() {
         store.dialog = nil

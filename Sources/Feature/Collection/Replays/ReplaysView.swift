@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import CollectionFeature
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct ReplaysView: View {

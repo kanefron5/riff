@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffPlayback
-import RiffUI
+import RiffvelioDomain
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 package struct PlaybackBar: View {
@@ -35,7 +35,7 @@ package struct PlaybackBar: View {
                                  detail: L("analysis.was.unavailable.when.the"))
         case .applied(let db):
             let value = abs(db) < 0.05 ? 0 : db
-            let text = value == 0 ? L("0.db") : String(format: localized("1f.db"), locale: RiffLanguage.selected.locale, value)
+            let text = value == 0 ? L("0.db") : String(format: localized("1f.db"), locale: RiffvelioLanguage.selected.locale, value)
             let symbol = value == 0 ? "equal" : (value > 0 ? "arrow.up" : "arrow.down")
             let action = value == 0 ? L("no.volume.change") : (value > 0 ? L("amplification") : L("attenuation"))
             return GainIndicator(symbol: symbol, text: text, detail: "\(action) · \(text)", active: value != 0)
@@ -90,7 +90,7 @@ private struct TransportControls: View {
                 Scrubber(value: player.elapsed, maximum: player.duration, label: L("position")) { player.seek($0) }
                 Text(clockText(player.duration)).frame(minWidth: 34, alignment: .leading)
             }
-            .font(.riffCaption).monospacedDigit().foregroundStyle(Color.muted).frame(maxWidth: 585)
+            .font(.riffvelioCaption).monospacedDigit().foregroundStyle(Color.muted).frame(maxWidth: 585)
         }
     }
 }

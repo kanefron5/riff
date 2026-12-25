@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 import AppState
-import RiffDomain
+import RiffvelioDomain
 
 final class HistoryViewModel: ListeningReport, @unchecked Sendable {
     struct SessionHeader {

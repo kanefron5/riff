@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 struct WindowDragArea: NSViewRepresentable {
@@ -36,13 +36,13 @@ package struct TopBar: View {
     package var body: some View {
         GeometryReader { geo in
             HStack(spacing: 0) {
-                RiffWindowControls().frame(width: 90, height: Self.barHeight).background(dragArea)
+                RiffvelioWindowControls().frame(width: 90, height: Self.barHeight).background(dragArea)
                 Glyph("chevron.left", L("back"), size: 22, side: 34) { store.goBack() }.disabled(store.back.isEmpty && !store.showingLyrics)
                 Glyph("chevron.right", L("forward"), size: 22, side: 34) { store.goForward() }.disabled(store.forward.isEmpty)
                 dragArea.frame(minWidth: 4, maxWidth: .infinity)
                 Button { store.go(.home); searching = false } label: {
                     Image(systemName: store.page == .home ? "house.fill" : "house")
-                        .icon(21, weight: .semibold).foregroundStyle(store.page == .home ? Color.riffText : Color.muted)
+                        .icon(21, weight: .semibold).foregroundStyle(store.page == .home ? Color.riffvelioText : Color.muted)
                         .frame(width: 48, height: 48)
                 }.buttonStyle(HoverButton(base: .raised, radius: 24)).help(L("navigation.home"))
                 dragArea.frame(width: 8)
@@ -87,17 +87,17 @@ private struct LibrarySearch: View {
     var body: some View {
         @Bindable var store = store
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").icon(21).foregroundStyle(searching ? Color.riffText : Color.muted)
+            Image(systemName: "magnifyingglass").icon(21).foregroundStyle(searching ? Color.riffvelioText : Color.muted)
                 .allowsHitTesting(false)
             TextField("", text: $store.query)
-                .textFieldStyle(.plain).font(.riffLead).focused($searching)
+                .textFieldStyle(.plain).font(.riffvelioLead).focused($searching)
                 .accessibilityLabel(L("what.do.you.want.to"))
                 .frame(maxWidth: .infinity, minHeight: 24, maxHeight: 24)
                 .overlay(alignment: .leading) {
                     if store.query.isEmpty {
                         Text(L("what.do.you.want.to"))
-                            .font(.riffLead)
-                            .foregroundStyle(Color.riffAdaptive(dark: 0x999999, light: 0x535e57))
+                            .font(.riffvelioLead)
+                            .foregroundStyle(Color.riffvelioAdaptive(dark: 0x999999, light: 0x535e57))
                             .lineLimit(1)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -126,6 +126,6 @@ private struct LibrarySearch: View {
             .handCursor()
             .accessibilityLabel(L("search"))
         }
-        .overlay(Capsule().stroke(searching ? Color.riffText : .clear, lineWidth: 2).allowsHitTesting(false))
+        .overlay(Capsule().stroke(searching ? Color.riffvelioText : .clear, lineWidth: 2).allowsHitTesting(false))
     }
 }

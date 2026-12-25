@@ -1,7 +1,7 @@
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 import WelcomeFeature
 
@@ -36,7 +36,7 @@ package struct CatalogPage<Action: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(alignment: .top) {
-                Color.riffSurface.frame(height: 236)
+                Color.riffvelioSurface.frame(height: 236)
                     .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
             }
         }

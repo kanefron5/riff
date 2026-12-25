@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import MusicUI
-import RiffDomain
-import RiffPlayback
-import RiffUI
+import RiffvelioDomain
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 package struct PlaybackQueue: View {
@@ -41,7 +41,7 @@ package struct PlaybackQueue: View {
                         Text(mode.title).bold()
                         Spacer()
                         Glyph("stop.circle", L("stop.selection"), size: 16) { player.stopForQueue() }
-                    }.foregroundStyle(Color.riffAccent).padding(8)
+                    }.foregroundStyle(Color.riffvelioAccent).padding(8)
                 } else {
                     let i = row - offset
                     let t = tracks[i]
@@ -78,10 +78,10 @@ private struct QueueTrackRow: View {
             .help(running ? L("pause") : L("play"))
             Glyph("xmark", L("remove.from.queue"), size: 12, side: 22, action: remove)
         }
-        .padding(RiffLayout.trackInset)
+        .padding(RiffvelioLayout.trackInset)
         .contentShape(Rectangle())
-        .background(hovered ? Color.riffOverlay.opacity(0.09) : current ? Color.riffOverlay.opacity(0.08) : .clear,
-                    in: RoundedRectangle(cornerRadius: RiffLayout.rowRadius))
-        .riffHover { hovered = $0 }
+        .background(hovered ? Color.riffvelioOverlay.opacity(0.09) : current ? Color.riffvelioOverlay.opacity(0.08) : .clear,
+                    in: RoundedRectangle(cornerRadius: RiffvelioLayout.rowRadius))
+        .riffvelioHover { hovered = $0 }
     }
 }

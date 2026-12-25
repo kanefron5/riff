@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 enum SettingsSection: String, CaseIterable {
     var title: String {

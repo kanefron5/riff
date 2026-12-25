@@ -1,7 +1,7 @@
 import AppState
 import ImageIO
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 // NSCache supports concurrent access. Keep the shared cache behind one owner.
@@ -52,7 +52,7 @@ package func shortcutTint(_ url: URL) -> Color? {
 }
 
 package struct Art: View {
-    package init(key: String?, size: CGFloat, artist: Bool = false, radius: CGFloat = RiffLayout.artworkRadius) {
+    package init(key: String?, size: CGFloat, artist: Bool = false, radius: CGFloat = RiffvelioLayout.artworkRadius) {
         self.key = key
         self.size = size
         self.artist = artist
@@ -63,14 +63,14 @@ package struct Art: View {
     var key: String?
     var size: CGFloat
     var artist = false
-    var radius: CGFloat = RiffLayout.artworkRadius
+    var radius: CGFloat = RiffvelioLayout.artworkRadius
     @State private var loaded: NSImage?
     package var body: some View {
         Group {
             if let loaded { Image(nsImage: loaded).resizable().scaledToFill() }
             else {
                 ZStack {
-                    Color.riffSurface
+                    Color.riffvelioSurface
                     Image(systemName: artist ? "person.wave.2" : "music.note")
                         .font(.system(size: size * 0.32, weight: .light)).foregroundStyle(Color.muted)
                 }
@@ -124,9 +124,9 @@ package struct Cover: View {
                 } else { Art(key: keys.first, size: size) }
             default:
                 Art(key: store.catalog.items(page).first(where: { $0.artwork != nil })?.artwork,
-                    size: size, artist: page.isArtist && !square, radius: square ? 0 : RiffLayout.artworkRadius)
+                    size: size, artist: page.isArtist && !square, radius: square ? 0 : RiffvelioLayout.artworkRadius)
             }
-        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: square ? 0 : (page.isArtist ? size/2 : RiffLayout.artworkRadius)))
+        }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: square ? 0 : (page.isArtist ? size/2 : RiffvelioLayout.artworkRadius)))
     }
 
     func gradient(_ first: Int, _ last: Int, _ symbol: String) -> some View {
@@ -155,7 +155,7 @@ package struct TrackArtwork: View {
         Art(key: key, size: size)
             .overlay {
                 if hovered {
-                    RoundedRectangle(cornerRadius: RiffLayout.artworkRadius)
+                    RoundedRectangle(cornerRadius: RiffvelioLayout.artworkRadius)
                         .fill(.black.opacity(0.35))
                     Image(systemName: running ? "pause.fill" : "play.fill")
                         .font(.system(size: 16, weight: .semibold))

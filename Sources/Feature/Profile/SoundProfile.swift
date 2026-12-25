@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Accelerate
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 struct SoundProfile: Sendable {
     // Playback checkpoints only change the displayed durations, not the set of tracks to analyze.

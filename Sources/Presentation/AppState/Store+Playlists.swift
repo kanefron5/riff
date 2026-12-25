@@ -1,7 +1,7 @@
-import RiffLocalization
-import RiffDiagnostics
+import RiffvelioLocalization
+import RiffvelioDiagnostics
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Store {
     package func create(_ name: String, with trackIDs: [String]) {

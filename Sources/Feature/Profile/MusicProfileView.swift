@@ -1,9 +1,9 @@
-import RiffLocalization
+import RiffvelioLocalization
 import HistoryFeature
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct MusicProfileView: View {

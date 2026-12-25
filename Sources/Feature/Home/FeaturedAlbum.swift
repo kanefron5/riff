@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 struct FeaturedAlbum: View {
@@ -17,8 +17,8 @@ struct FeaturedAlbum: View {
                 HStack(spacing: 12) {
                     Art(key: track.artwork, size: 48, artist: true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(L("recently.added")).font(.riffCaption).foregroundStyle(Color.muted)
-                        Text(artist).font(.riffHeading).lineLimit(1)
+                        Text(L("recently.added")).font(.riffvelioCaption).foregroundStyle(Color.muted)
+                        Text(artist).font(.riffvelioHeading).lineLimit(1)
                     }
                 }
             }
@@ -30,7 +30,7 @@ struct FeaturedAlbum: View {
                     Text((album.count > 1 ? L("catalog.album.title") : L("single")) + " • " + MetadataPlaceholder.display(track.artist))
                         .foregroundStyle(Color.muted).lineLimit(1)
                     Button { store.go(.album(track.albumKey)) } label: {
-                        Text(MetadataPlaceholder.display(track.album)).font(.riffHeading).lineLimit(2)
+                        Text(MetadataPlaceholder.display(track.album)).font(.riffvelioHeading).lineLimit(2)
                     }
                     HStack(spacing: 18) {
                         CollectionPlayControl(store: store, tracks: album).button(side: 32, light: true)

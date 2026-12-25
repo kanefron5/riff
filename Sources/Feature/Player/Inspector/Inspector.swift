@@ -1,10 +1,10 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import NowPlayingFeature
 import QueueFeature
-import RiffDomain
-import RiffPlayback
-import RiffUI
+import RiffvelioDomain
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 package struct Inspector: View {
@@ -17,13 +17,13 @@ package struct Inspector: View {
     package var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(panel == .queue ? L("queue.title") : L("player.nowPlaying")).bold().font(.riffLead)
+                Text(panel == .queue ? L("queue.title") : L("player.nowPlaying")).bold().font(.riffvelioLead)
                 Spacer()
                 Glyph("xmark", L("close"), size: 14) { store.show(panel) }
             }.padding(14)
             if panel == .queue, store.analyzingRadioID != nil {
-                RiffProgressLabel(L("analyzing.track.for.radio"))
-                    .padding(.horizontal, RiffLayout.panelInset).padding(.bottom, 10)
+                RiffvelioProgressLabel(L("analyzing.track.for.radio"))
+                    .padding(.horizontal, RiffvelioLayout.panelInset).padding(.bottom, 10)
             }
             InspectorContent(player: store.player, panel: panel)
         }

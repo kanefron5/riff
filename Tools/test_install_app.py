@@ -17,7 +17,7 @@ class InstallTests(unittest.TestCase):
         self.source = self.root / "source.app"
         self.source.mkdir()
         (self.source / "version").write_text("new")
-        self.target = self.apps / "Riff.app"
+        self.target = self.apps / "Riffvelio.app"
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.log = self.root / "calls"
@@ -26,7 +26,7 @@ class InstallTests(unittest.TestCase):
             "codesign": 'exit "${SIGN_STATUS:-0}"',
             "osascript": 'if [[ "${SCRIPT_FAIL:-}" == yes ]]; then exit 1; fi; if [[ "$2" == *"to quit"* ]]; then touch "$CALL_LOG.quit"; fi; echo "$1 $2" >> "$CALL_LOG"; if [[ "$2" == *"is running"* ]]; then if [[ -e "$CALL_LOG.quit" ]]; then echo false; else echo "${RUNNING:-false}"; fi; fi',
             "open": 'echo "open $1" >> "$CALL_LOG"',
-            "mv": 'if [[ "${FAIL_MOVE:-}" == yes && "$1" == */Riff.app && "$2" == */Riff.app ]]; then exit 1; fi; /bin/mv "$@"',
+            "mv": 'if [[ "${FAIL_MOVE:-}" == yes && "$1" == */Riffvelio.app && "$2" == */Riffvelio.app ]]; then exit 1; fi; /bin/mv "$@"',
         }
         for name, body in commands.items():
             path = self.bin / name
@@ -55,6 +55,15 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.run_install("update").returncode, 0)
         self.assertEqual((self.target / "version").read_text(), "new")
         self.assertIn("open ", self.log.read_text())
+
+    def test_update_legacy_installation(self):
+        legacy = self.apps / "Riff.app"
+        legacy.mkdir()
+        (legacy / "version").write_text("old")
+        self.assertEqual(self.run_install("update", RUNNING="true").returncode, 0)
+        self.assertFalse(legacy.exists())
+        self.assertEqual((self.target / "version").read_text(), "new")
+        self.assertIn("local.riff.desktop", self.log.read_text())
 
     def test_running_app_is_quit_before_update(self):
         self.existing()

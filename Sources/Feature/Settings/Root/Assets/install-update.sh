@@ -16,7 +16,7 @@ cleanup() {
       mv "$backup" "$app" || { echo "Backup preserved at $backup" >&2; exit 1; }
     fi
     if [[ -d "$app" ]]; then open "$app" || true; fi
-    /usr/bin/osascript -e 'on run argv' -e 'display alert "Riff" message (item 1 of argv) as warning' -e 'end run' "$message" >/dev/null 2>&1 || true
+    /usr/bin/osascript -e 'on run argv' -e 'display alert "Riffvelio" message (item 1 of argv) as warning' -e 'end run' "$message" >/dev/null 2>&1 || true
   fi
   if [[ -n "$stage" && ( -z "$backup" || ! -d "$backup" ) ]]; then rm -rf "$stage"; fi
   rm -rf "$work"
@@ -31,12 +31,12 @@ if kill -0 "$pid" 2>/dev/null; then
   message="$quit_message"
   exit 1
 fi
-stage="$(mktemp -d "$parent/.riff-update.XXXXXX")"
+stage="$(mktemp -d "$parent/.riffvelio-update.XXXXXX")"
 /usr/bin/ditto -x -k "$work/update.zip" "$stage"
-candidate="$stage/Riff.app"
+candidate="$stage/Riffvelio.app"
 [[ -d "$candidate" && ! -L "$candidate" ]]
 plist="$candidate/Contents/Info.plist"
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" == "local.riff.desktop" ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist")" == "dev.zabolotskikh.Riffvelio" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" == "$version" ]]
 /usr/bin/codesign --verify --deep --strict "$candidate"
 backup="$stage/previous.app"

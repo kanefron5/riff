@@ -1,6 +1,6 @@
-import RiffDiagnostics
+import RiffvelioDiagnostics
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 package enum GeniusSearch {
     private struct Response: Decodable {

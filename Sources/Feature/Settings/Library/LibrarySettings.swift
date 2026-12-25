@@ -1,6 +1,6 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffUI
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 
@@ -14,11 +14,11 @@ package struct LibrarySettings: View {
                    detail: L("show.names.from.the.album")) {
             Toggle(L("album.artists.only"), isOn: $settings.albumArtistsOnly).handCursor()
         }
-        SettingRow(title: L("music.folders"), detail: L("riff.also.searches.subfolders.for")) {
+        SettingRow(title: L("music.folders"), detail: L("riffvelio.also.searches.subfolders.for")) {
             Button(L("library.addFolder.action")) { store.pickFolder() }.buttonStyle(SettingsButton())
         }
         if !store.sources.isEmpty {
-            SettingRow(title: L("library.update"), detail: L("with.auto.update.enabled.riff")) {
+            SettingRow(title: L("library.update"), detail: L("with.auto.update.enabled.riffvelio")) {
                 Button(L("update.all")) { store.scanAll() }.buttonStyle(SettingsButton())
                     .disabled(!store.canScanSources)
             }

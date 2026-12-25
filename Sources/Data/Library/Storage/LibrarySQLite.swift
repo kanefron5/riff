@@ -1,5 +1,5 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import Foundation
 import SQLite3
 

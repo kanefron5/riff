@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 struct CollectionHeader: View {
@@ -21,17 +21,17 @@ struct CollectionHeader: View {
         return HStack(alignment: .bottom, spacing: 16) {
             Cover(page: page, size: size).shadow(color: .black.opacity(0.34), radius: 25, y: 7)
             VStack(alignment: .leading, spacing: 9) {
-                if !page.isArtist { Text(page.kind).font(.riffMedium) }
+                if !page.isArtist { Text(page.kind).font(.riffvelioMedium) }
                 Text(c.title(page))
                     .font(.system(size: page.isArtist ? min(76, size * 0.47) : min(66, size * 0.36), weight: .heavy))
                     .tracking(-0.9).lineLimit(1).minimumScaleFactor(0.35)
                     .help(c.title(page))
                 if page.isArtist {
                     Label(L("in.your.library"), systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.riffBold)
+                        .foregroundStyle(.white, Color(hex: 0xbcefc9)).font(.riffvelioBold)
                     let heard = content.listeningTime(stats)
                     Text(heard > 0 ? L("history.listened.summary", [String(describing: count), String(describing: durationText(heard))]) : "\(count) • \(time)")
-                        .font(.riffLead).lineLimit(1).minimumScaleFactor(0.75)
+                        .font(.riffvelioLead).lineLimit(1).minimumScaleFactor(0.75)
                 } else {
                     HStack(spacing: 5) {
                         if page.isAlbum, let first = items.first {
@@ -45,10 +45,10 @@ struct CollectionHeader: View {
                             Text(store.account).bold()
                         }
                         Text("• \(count), \(time)").foregroundStyle(.white.opacity(0.68))
-                    }.font(.riffBody).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 2)
+                    }.font(.riffvelioBody).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 2)
                 }
             }.padding(.bottom, page.isArtist ? 6 : 0)
-        }.padding(RiffLayout.panelInset).padding(.top, 27).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(RiffvelioLayout.panelInset).padding(.top, 27).frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(.white)
             .background(LinearGradient(colors: [scheme.0, scheme.1], startPoint: .top, endPoint: .bottom))
     }

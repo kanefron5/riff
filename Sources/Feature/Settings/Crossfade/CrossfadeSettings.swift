@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import SettingsUI
-import RiffPlayback
-import RiffUI
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 package struct CrossfadeSettings: View {
@@ -17,17 +17,17 @@ package struct CrossfadeSettings: View {
     package var body: some View {
         @Bindable var settings = store
         SettingRow(title: L("volume.leveling"),
-                   detail: L("riff.analyzes.tracks.in.the")) {
+                   detail: L("riffvelio.analyzes.tracks.in.the")) {
             Toggle(L("volume.leveling"), isOn: $settings.normalization).handCursor()
         }
         if store.normalization && !store.loudnessStatus.isEmpty {
-            Text(store.loudnessStatus).font(.riffBody).foregroundStyle(Color.muted).monospacedDigit()
+            Text(store.loudnessStatus).font(.riffvelioBody).foregroundStyle(Color.muted).monospacedDigit()
         }
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(L("crossfade.between.tracks"))
                 Spacer()
-                Text(L("sec", [String(describing: player.crossfade)])).monospacedDigit().foregroundStyle(Color.riffAccent)
+                Text(L("sec", [String(describing: player.crossfade)])).monospacedDigit().foregroundStyle(Color.riffvelioAccent)
             }
             Text(L("adjust.fade.and.overlap.duration")).foregroundStyle(Color.muted)
             HStack(spacing: 12) {
@@ -38,6 +38,6 @@ package struct CrossfadeSettings: View {
                     .accessibilityValue(L("sec", [String(describing: player.crossfade)]))
                 Text(L("12.sec"))
             }.foregroundStyle(Color.muted).padding(.top, 6)
-        }.font(.riffBody)
+        }.font(.riffvelioBody)
     }
 }

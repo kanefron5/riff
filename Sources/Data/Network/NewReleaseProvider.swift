@@ -1,6 +1,6 @@
-import RiffDiagnostics
+import RiffvelioDiagnostics
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 package actor NewReleaseProvider {
     package static let shared = NewReleaseProvider()
@@ -123,7 +123,7 @@ package actor NewReleaseProvider {
             ]
             guard let endpoint = url.url else { throw URLError(.badURL) }
             var request = URLRequest(url: endpoint, timeoutInterval: 15)
-            request.setValue("Riff/6.0.0 (https://musicbrainz.org/doc/MusicBrainz_API)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Riffvelio/6.0.0 (https://musicbrainz.org/doc/MusicBrainz_API)", forHTTPHeaderField: "User-Agent")
             let data = try await send(request, trace: trace)
             let response = try trace.run(.decode) { try JSONDecoder().decode(Response.self, from: data) }
             guard let page = response.`release-groups`, !page.isEmpty else { break }

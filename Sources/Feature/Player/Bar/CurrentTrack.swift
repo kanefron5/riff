@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffPlayback
-import RiffUI
+import RiffvelioPlayback
+import RiffvelioUI
 import SwiftUI
 
 struct CurrentTrack: View {
@@ -20,12 +20,12 @@ struct CurrentTrack: View {
                     if player.waiting {
                         Button { store.go(.settings) } label: {
                             Text(player.willResume ? L("waiting.for.drive") : L("drive.unavailable"))
-                                .font(.riffCaption).foregroundStyle(.orange).lineLimit(1)
+                                .font(.riffvelioCaption).foregroundStyle(.orange).lineLimit(1)
                         }
                     } else if player.loading {
-                        Text(L("loading")).font(.riffCaption).foregroundStyle(Color.muted)
+                        Text(L("loading")).font(.riffvelioCaption).foregroundStyle(Color.muted)
                     } else {
-                        ArtistLine(track: track).font(.riffCaption)
+                        ArtistLine(track: track).font(.riffvelioCaption)
                     }
                 }
                 FavoriteButton(track: track, size: 16)
@@ -48,7 +48,7 @@ private struct PlaybackTitle: View {
     @State private var textWidth: CGFloat = 0
 
     var body: some View {
-        let label = Text(verbatim: title).font(.riffMedium).lineLimit(1)
+        let label = Text(verbatim: title).font(.riffvelioMedium).lineLimit(1)
         ViewThatFits(in: .horizontal) {
             label.fixedSize()
             if !reduceMotion {

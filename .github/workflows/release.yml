@@ -1,4 +1,4 @@
-name: Release Riff
+name: Release Riffvelio
 
 on:
   push:
@@ -43,20 +43,20 @@ jobs:
 
       - name: Build and verify app
         run: |
-          ./build.sh "$RUNNER_TEMP/riff-release"
-          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/riff-release/Riff.app"
+          ./build.sh "$RUNNER_TEMP/riffvelio-release"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/riffvelio-release/Riffvelio.app"
 
       - name: Archive app
         env:
           TAG: ${{ github.ref_name }}
         run: |
           ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/riff-release/Riff.app" "$RUNNER_TEMP/Riff-$TAG-macos-arm64.zip"
+            "$RUNNER_TEMP/riffvelio-release/Riffvelio.app" "$RUNNER_TEMP/Riffvelio-$TAG-macos-arm64.zip"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" "$RUNNER_TEMP/Riff-$TAG-macos-arm64.zip" \
-            --verify-tag --title "Riff $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" "$RUNNER_TEMP/Riffvelio-$TAG-macos-arm64.zip" \
+            --verify-tag --title "Riffvelio $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"

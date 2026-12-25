@@ -1,8 +1,8 @@
-import RiffLocalization
-import RiffDiagnostics
+import RiffvelioLocalization
+import RiffvelioDiagnostics
 import Darwin
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 /// Enumeration, file identity checks and tag reads run off the database actor. Only
 /// a complete directory traversal is eligible to change membership of a source.

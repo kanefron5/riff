@@ -3,7 +3,7 @@ import Foundation
 
 /// Samples on a separate queue so a blocked UI thread does not hide system load.
 package final class PlaybackLoadMonitor: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "dev.riff.playback-load", qos: .utility)
+    private let queue = DispatchQueue(label: "dev.riffvelio.playback-load", qos: .utility)
     private let journal: Diagnostics
     private var timer: DispatchSourceTimer?
     private var previous: Sample?

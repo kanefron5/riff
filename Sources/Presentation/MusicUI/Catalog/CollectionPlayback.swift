@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct CollectionHover: ViewModifier {
@@ -23,13 +23,13 @@ package struct CollectionHover: ViewModifier {
         let selected = cardSize == nil && store.page == page
         content
             .buttonStyle(.plain).handCursor()
-            .background(selected ? (hovered ? Color.riffHoveredSelection : .riffSelection) : hovered ? Color.raised : .clear,
-                        in: RoundedRectangle(cornerRadius: RiffLayout.rowRadius))
+            .background(selected ? (hovered ? Color.riffvelioHoveredSelection : .riffvelioSelection) : hovered ? Color.raised : .clear,
+                        in: RoundedRectangle(cornerRadius: RiffvelioLayout.rowRadius))
             .overlay(alignment: .topLeading) {
                 if hovered {
                     ZStack {
                         if let cardSize {
-                            RoundedRectangle(cornerRadius: page.isArtist ? cardSize / 2 : RiffLayout.artworkRadius)
+                            RoundedRectangle(cornerRadius: page.isArtist ? cardSize / 2 : RiffvelioLayout.artworkRadius)
                                 .fill(.black.opacity(0.24))
                                 .frame(width: cardSize, height: cardSize)
                                 .allowsHitTesting(false)
@@ -40,7 +40,7 @@ package struct CollectionHover: ViewModifier {
                 }
             }
             .contentShape(Rectangle())
-            .riffHover { pointerInside = $0 }
+            .riffvelioHover { pointerInside = $0 }
             .animation(scrolling?.active == true ? nil : .easeOut(duration: 0.13), value: hovered)
     }
 }
@@ -75,7 +75,7 @@ package struct CollectionPlayback: View {
                     Image(systemName: control.playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 48, height: 48)
-                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: page.isArtist ? 24 : RiffLayout.artworkRadius))
+                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: page.isArtist ? 24 : RiffvelioLayout.artworkRadius))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).handCursor()

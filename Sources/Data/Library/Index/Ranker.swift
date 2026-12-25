@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 actor Ranker: TrackRanking {
     private let library: Library

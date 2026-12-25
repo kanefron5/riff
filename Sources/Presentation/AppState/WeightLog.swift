@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 import Observation
-import RiffDomain
+import RiffvelioDomain
 
 @Observable package final class WeightLog {
     package struct Entry: Identifiable {

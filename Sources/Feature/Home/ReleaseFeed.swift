@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 import Observation
-import RiffDomain
-import RiffNetwork
+import RiffvelioDomain
+import RiffvelioNetwork
 
 @Observable @MainActor
 final class ReleaseFeed {

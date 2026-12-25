@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AVFoundation
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 enum Metadata {
     static let extensions: Set<String> = [

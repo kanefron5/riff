@@ -1,5 +1,5 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import AppKit
 
 extension Store {

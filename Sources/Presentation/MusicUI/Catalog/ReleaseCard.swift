@@ -1,6 +1,6 @@
 import Foundation
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct ReleaseCard: View {

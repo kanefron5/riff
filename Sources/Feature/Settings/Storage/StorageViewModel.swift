@@ -1,8 +1,8 @@
 import Foundation
 import AppState
 import Observation
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 
 @MainActor @Observable final class StorageViewModel {
     private(set) var usage: StorageUsage?

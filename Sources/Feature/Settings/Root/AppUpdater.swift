@@ -1,7 +1,7 @@
-import RiffDiagnostics
+import RiffvelioDiagnostics
 import AppKit
 import CryptoKit
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 
 struct UpdateRelease: Decodable, Equatable {
@@ -21,7 +21,7 @@ struct UpdateRelease: Decodable, Equatable {
 
     var archive: Asset? {
         guard let version else { return nil }
-        return assets.first { $0.name == "Riff-v\(version)-macos-arm64.zip" }
+        return assets.first { $0.name == "Riffvelio-v\(version)-macos-arm64.zip" }
     }
 }
 
@@ -63,7 +63,7 @@ final class AppUpdater: ObservableObject {
     private var checkID: UUID?
     private let checkTimeout: Duration
     private let session: URLSession
-    private let endpoint = URL(string: "https://api.github.com/repos/kanefron5/riff/releases/latest")!
+    private let endpoint = URL(string: "https://api.github.com/repos/kanefron5/riffvelio/releases/latest")!
 
     init(session: URLSession = .shared, checkTimeout: Duration = .seconds(15)) {
         self.session = session
@@ -88,7 +88,7 @@ final class AppUpdater: ObservableObject {
             var request = URLRequest(url: endpoint)
             request.timeoutInterval = 15
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            request.setValue("Riff/\(current)", forHTTPHeaderField: "User-Agent")
+            request.setValue("Riffvelio/\(current)", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await Self.fetch(request, session: session, timeout: checkTimeout, trace: trace)
             guard checkID == id, !Task.isCancelled else { return }
             stage = .response
@@ -149,15 +149,15 @@ final class AppUpdater: ObservableObject {
                   UpdateVersion.components(version) != nil,
                   asset.browser_download_url.scheme == "https",
                   asset.browser_download_url.host == "github.com",
-                  asset.browser_download_url.path.hasPrefix("/kanefron5/riff/releases/download/"),
+                  asset.browser_download_url.path.hasPrefix("/kanefron5/riffvelio/releases/download/"),
                   let digest = asset.digest, digest.hasPrefix("sha256:"), digest.count == 71,
                   asset.size > 0 else { throw UpdateError.archive }
             let app = Bundle.main.bundleURL
-            guard app.pathExtension == "app", Bundle.main.bundleIdentifier == "local.riff.desktop",
+            guard app.pathExtension == "app", Bundle.main.bundleIdentifier == "dev.zabolotskikh.Riffvelio",
                   FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path),
                   let helper = Bundle.module.url(forResource: "install-update", withExtension: "sh", subdirectory: "Assets")
             else { throw UpdateError.installation }
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("RiffUpdate-\(UUID().uuidString)", isDirectory: true)
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("RiffvelioUpdate-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             workspace = dir
             let archive = dir.appendingPathComponent("update.zip")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the native Riff window and compare it with the checked-in references."""
+"""Capture the native Riffvelio window and compare it with the checked-in references."""
 import argparse
 import os
 import json
@@ -11,7 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCES = ROOT / "Tests" / "WindowGoldens"
-WORK = Path("/tmp/RiffWindowGoldensFixture")
+WORK = Path("/tmp/RiffvelioWindowGoldensFixture")
 THEMES = ("dark", "light")
 
 
@@ -45,22 +45,22 @@ def capture(binary_dir, scenario, update, baseline_theme="dark"):
         actual = WORK / "frames"
         env = os.environ.copy()
         theme = capture_theme(scenario) if scenario else baseline_theme
-        env.update(RIFF_TEST_DATA=str(WORK / "Library"), RIFF_WINDOW_GOLDENS=str(actual),
-                   RIFF_GOLDEN_THEME=theme,
-                   RIFF_GOLDEN_DEFAULTS="Riff.Golden." + str(uuid.uuid4()))
-        env.pop("RIFF_GOLDEN_FEATURE", None)
-        env.pop("RIFF_GOLDEN_FRAMES", None)
-        env.pop("RIFF_GOLDEN_FLAG", None)
-        env.pop("RIFF_UPDATE_GOLDENS", None)
-        args = [str(Path(binary_dir) / "Riff"), "-interface.language", "ru", "-mix.enabled", "YES",
+        env.update(RIFFVELIO_TEST_DATA=str(WORK / "Library"), RIFFVELIO_WINDOW_GOLDENS=str(actual),
+                   RIFFVELIO_GOLDEN_THEME=theme,
+                   RIFFVELIO_GOLDEN_DEFAULTS="Riffvelio.Golden." + str(uuid.uuid4()))
+        env.pop("RIFFVELIO_GOLDEN_FEATURE", None)
+        env.pop("RIFFVELIO_GOLDEN_FRAMES", None)
+        env.pop("RIFFVELIO_GOLDEN_FLAG", None)
+        env.pop("RIFFVELIO_UPDATE_GOLDENS", None)
+        args = [str(Path(binary_dir) / "Riffvelio"), "-interface.language", "ru", "-mix.enabled", "YES",
                 "-appearance.theme", theme]
         for item in feature_scenarios():
             args += ["-" + item["flag"], "YES" if scenario and item["name"] == scenario["name"] else "NO"]
         if scenario:
             print(f"Проверка с включённым флагом {scenario['flag']}, тема {theme}...", flush=True)
-            env["RIFF_GOLDEN_FEATURE"] = scenario["name"]
-            env["RIFF_GOLDEN_FLAG"] = scenario["flag"]
-            env["RIFF_GOLDEN_FRAMES"] = ",".join(scenario["frames"])
+            env["RIFFVELIO_GOLDEN_FEATURE"] = scenario["name"]
+            env["RIFFVELIO_GOLDEN_FLAG"] = scenario["flag"]
+            env["RIFFVELIO_GOLDEN_FRAMES"] = ",".join(scenario["frames"])
         else:
             print(f"Проверка обычных эталонов, тема {theme}...", flush=True)
         subprocess.run(args, cwd=ROOT, env=env, check=True, timeout=180)
@@ -70,9 +70,9 @@ def capture(binary_dir, scenario, update, baseline_theme="dark"):
         for frame in frames:
             subprocess.run(["sips", "-z", "780", "1110", str(frame), "--out", str(frame)],
                            check=True, stdout=subprocess.DEVNULL)
-        env["RIFF_WINDOW_ACTUAL"] = str(actual)
+        env["RIFFVELIO_WINDOW_ACTUAL"] = str(actual)
         if update:
-            env["RIFF_UPDATE_GOLDENS"] = "1"
+            env["RIFFVELIO_UPDATE_GOLDENS"] = "1"
         subprocess.run(["swift", "test", "--disable-sandbox", "--filter", "WindowGoldenTests"],
                        cwd=ROOT, env=env, check=True)
     finally:
@@ -127,7 +127,7 @@ def main():
             parser.error(str(error))
     else:
         selection = select_scenarios(current_branch(), scenarios, "push" if args.push else "auto")
-    subprocess.run(["swift", "build", "--disable-sandbox", "--product", "Riff"], cwd=ROOT, check=True)
+    subprocess.run(["swift", "build", "--disable-sandbox", "--product", "Riffvelio"], cwd=ROOT, check=True)
     binary_dir = subprocess.check_output(
         ["swift", "build", "--disable-sandbox", "--show-bin-path"], cwd=ROOT, text=True
     ).strip()

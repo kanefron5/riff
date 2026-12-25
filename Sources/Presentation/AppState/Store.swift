@@ -1,10 +1,10 @@
-import RiffDiagnostics
-import RiffLocalization
+import RiffvelioDiagnostics
+import RiffvelioLocalization
 import Combine
 import Foundation
 import Observation
-import RiffDomain
-import RiffPlayback
+import RiffvelioDomain
+import RiffvelioPlayback
 
 @Observable @MainActor
 package final class Store {
@@ -14,7 +14,7 @@ package final class Store {
     package var requestDemoMode: ((Bool) -> Void)?
     package let player: Player
     package let directory: URL
-    package var account: String { isDemo ? "Riff" : NSUserName() }
+    package var account: String { isDemo ? "Riffvelio" : NSUserName() }
     let library: any LibraryRepository
     package let weightLog = WeightLog()
     package var catalog = Catalog()
@@ -179,7 +179,7 @@ package final class Store {
         self.library = library
         directory = library.directory
         ranker = library.makeRanker()
-        let demoDefaults = ProcessInfo.processInfo.environment["RIFF_GOLDEN_DEFAULTS"] ?? "Riff.Demo"
+        let demoDefaults = ProcessInfo.processInfo.environment["RIFFVELIO_GOLDEN_DEFAULTS"] ?? "Riffvelio.Demo"
         player = Player(systemIntegration: systemIntegration, defaults: demo ? (UserDefaults(suiteName: demoDefaults) ?? .standard) : .standard)
         player.currentTracks.sink { [weak self] track in
             self?.currentID = track?.id

@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 package enum RepeatMode: String, Sendable, Codable {
     case off, all, one

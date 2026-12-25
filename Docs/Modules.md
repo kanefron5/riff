@@ -1,22 +1,22 @@
-# Зависимости модулей Riff
+# Зависимости модулей Riffvelio
 
 Стрелка идёт от модуля к его прямой зависимости. Пунктиром показаны зависимости тестов.
 
 ```mermaid
 flowchart LR
     subgraph group0["App"]
-        Riff
+        Riffvelio
     end
     subgraph group1["Audio"]
         AudioSupport
-        RiffPlayback
+        RiffvelioPlayback
     end
     subgraph group2["Data"]
-        RiffData
-        RiffNetwork
+        RiffvelioData
+        RiffvelioNetwork
     end
     subgraph group3["Domain"]
-        RiffDomain
+        RiffvelioDomain
     end
     subgraph group4["Feature / Catalog"]
         AlbumsFeature
@@ -64,175 +64,175 @@ flowchart LR
     subgraph group10["Presentation"]
         AppState
         MusicUI
-        RiffUI
+        RiffvelioUI
     end
     subgraph group11["Tests"]
-        RiffTests
+        RiffvelioTests
     end
-    Riff --> AlbumFeature
-    Riff --> AlbumsFeature
-    Riff --> AppState
-    Riff --> ArtistFeature
-    Riff --> ArtistsFeature
-    Riff --> DialogsFeature
-    Riff --> FavoritesFeature
-    Riff --> HomeFeature
-    Riff --> InspectorFeature
-    Riff --> LyricsFeature
-    Riff --> NavigationFeature
-    Riff --> PlayerFeature
-    Riff --> PlaylistFeature
-    Riff --> PlaylistsFeature
-    Riff --> ProfileFeature
-    Riff --> ReplaysFeature
-    Riff --> RiffData
-    Riff --> RiffUI
-    Riff --> SearchFeature
-    Riff --> SettingsFeature
-    Riff --> SidebarFeature
-    Riff --> TracksFeature
-    RiffPlayback --> AudioSupport
-    RiffPlayback --> RiffDomain
-    RiffData --> AudioSupport
-    RiffData --> RiffDomain
-    RiffData --> RiffNetwork
-    RiffNetwork --> RiffDomain
+    Riffvelio --> AlbumFeature
+    Riffvelio --> AlbumsFeature
+    Riffvelio --> AppState
+    Riffvelio --> ArtistFeature
+    Riffvelio --> ArtistsFeature
+    Riffvelio --> DialogsFeature
+    Riffvelio --> FavoritesFeature
+    Riffvelio --> HomeFeature
+    Riffvelio --> InspectorFeature
+    Riffvelio --> LyricsFeature
+    Riffvelio --> NavigationFeature
+    Riffvelio --> PlayerFeature
+    Riffvelio --> PlaylistFeature
+    Riffvelio --> PlaylistsFeature
+    Riffvelio --> ProfileFeature
+    Riffvelio --> ReplaysFeature
+    Riffvelio --> RiffvelioData
+    Riffvelio --> RiffvelioUI
+    Riffvelio --> SearchFeature
+    Riffvelio --> SettingsFeature
+    Riffvelio --> SidebarFeature
+    Riffvelio --> TracksFeature
+    RiffvelioPlayback --> AudioSupport
+    RiffvelioPlayback --> RiffvelioDomain
+    RiffvelioData --> AudioSupport
+    RiffvelioData --> RiffvelioDomain
+    RiffvelioData --> RiffvelioNetwork
+    RiffvelioNetwork --> RiffvelioDomain
     AlbumsFeature --> CatalogFeature
-    AlbumsFeature --> RiffDomain
+    AlbumsFeature --> RiffvelioDomain
     ArtistsFeature --> CatalogFeature
-    ArtistsFeature --> RiffDomain
+    ArtistsFeature --> RiffvelioDomain
     PlaylistsFeature --> AppState
     PlaylistsFeature --> CatalogFeature
-    PlaylistsFeature --> RiffDomain
-    PlaylistsFeature --> RiffUI
+    PlaylistsFeature --> RiffvelioDomain
+    PlaylistsFeature --> RiffvelioUI
     CatalogFeature --> AppState
     CatalogFeature --> MusicUI
-    CatalogFeature --> RiffDomain
-    CatalogFeature --> RiffUI
+    CatalogFeature --> RiffvelioDomain
+    CatalogFeature --> RiffvelioUI
     CatalogFeature --> WelcomeFeature
     AlbumFeature --> CollectionFeature
-    AlbumFeature --> RiffDomain
-    AlbumFeature --> RiffUI
+    AlbumFeature --> RiffvelioDomain
+    AlbumFeature --> RiffvelioUI
     ArtistFeature --> AppState
     ArtistFeature --> CollectionFeature
     ArtistFeature --> MusicUI
-    ArtistFeature --> RiffDomain
-    ArtistFeature --> RiffUI
+    ArtistFeature --> RiffvelioDomain
+    ArtistFeature --> RiffvelioUI
     FavoritesFeature --> CollectionFeature
-    FavoritesFeature --> RiffDomain
-    FavoritesFeature --> RiffUI
+    FavoritesFeature --> RiffvelioDomain
+    FavoritesFeature --> RiffvelioUI
     PlaylistFeature --> CollectionFeature
-    PlaylistFeature --> RiffDomain
-    PlaylistFeature --> RiffUI
+    PlaylistFeature --> RiffvelioDomain
+    PlaylistFeature --> RiffvelioUI
     ReplaysFeature --> CollectionFeature
-    ReplaysFeature --> RiffDomain
-    ReplaysFeature --> RiffUI
+    ReplaysFeature --> RiffvelioDomain
+    ReplaysFeature --> RiffvelioUI
     CollectionFeature --> AppState
     CollectionFeature --> MusicUI
-    CollectionFeature --> RiffDomain
-    CollectionFeature --> RiffPlayback
-    CollectionFeature --> RiffUI
+    CollectionFeature --> RiffvelioDomain
+    CollectionFeature --> RiffvelioPlayback
+    CollectionFeature --> RiffvelioUI
     CollectionFeature --> WelcomeFeature
     TracksFeature --> CollectionFeature
-    TracksFeature --> RiffDomain
-    TracksFeature --> RiffUI
+    TracksFeature --> RiffvelioDomain
+    TracksFeature --> RiffvelioUI
     HistoryFeature --> AppState
     HistoryFeature --> MusicUI
-    HistoryFeature --> RiffDomain
-    HistoryFeature --> RiffUI
+    HistoryFeature --> RiffvelioDomain
+    HistoryFeature --> RiffvelioUI
     ProfileFeature --> AppState
     ProfileFeature --> HistoryFeature
     ProfileFeature --> MusicUI
-    ProfileFeature --> RiffDomain
-    ProfileFeature --> RiffUI
+    ProfileFeature --> RiffvelioDomain
+    ProfileFeature --> RiffvelioUI
     HomeFeature --> AppState
     HomeFeature --> MusicUI
-    HomeFeature --> RiffDomain
-    HomeFeature --> RiffUI
+    HomeFeature --> RiffvelioDomain
+    HomeFeature --> RiffvelioUI
     HomeFeature --> WelcomeFeature
     SearchFeature --> AppState
     SearchFeature --> CollectionFeature
     SearchFeature --> MusicUI
-    SearchFeature --> RiffDomain
+    SearchFeature --> RiffvelioDomain
     WelcomeFeature --> AppState
-    WelcomeFeature --> RiffUI
+    WelcomeFeature --> RiffvelioUI
     DialogsFeature --> AppState
-    DialogsFeature --> RiffUI
+    DialogsFeature --> RiffvelioUI
     SidebarFeature --> AppState
     SidebarFeature --> MusicUI
-    SidebarFeature --> RiffDomain
-    SidebarFeature --> RiffUI
+    SidebarFeature --> RiffvelioDomain
+    SidebarFeature --> RiffvelioUI
     NavigationFeature --> AppState
-    NavigationFeature --> RiffUI
+    NavigationFeature --> RiffvelioUI
     PlayerFeature --> AppState
     PlayerFeature --> MusicUI
-    PlayerFeature --> RiffDomain
-    PlayerFeature --> RiffPlayback
-    PlayerFeature --> RiffUI
+    PlayerFeature --> RiffvelioDomain
+    PlayerFeature --> RiffvelioPlayback
+    PlayerFeature --> RiffvelioUI
     InspectorFeature --> AppState
     InspectorFeature --> NowPlayingFeature
     InspectorFeature --> QueueFeature
-    InspectorFeature --> RiffDomain
-    InspectorFeature --> RiffPlayback
-    InspectorFeature --> RiffUI
+    InspectorFeature --> RiffvelioDomain
+    InspectorFeature --> RiffvelioPlayback
+    InspectorFeature --> RiffvelioUI
     LyricsFeature --> AppState
-    LyricsFeature --> RiffDomain
-    LyricsFeature --> RiffPlayback
-    LyricsFeature --> RiffUI
+    LyricsFeature --> RiffvelioDomain
+    LyricsFeature --> RiffvelioPlayback
+    LyricsFeature --> RiffvelioUI
     NowPlayingFeature --> AppState
     NowPlayingFeature --> MusicUI
-    NowPlayingFeature --> RiffDomain
-    NowPlayingFeature --> RiffUI
+    NowPlayingFeature --> RiffvelioDomain
+    NowPlayingFeature --> RiffvelioUI
     QueueFeature --> MusicUI
-    QueueFeature --> RiffDomain
-    QueueFeature --> RiffPlayback
-    QueueFeature --> RiffUI
+    QueueFeature --> RiffvelioDomain
+    QueueFeature --> RiffvelioPlayback
+    QueueFeature --> RiffvelioUI
     CrossfadeSettingsFeature --> AppState
     CrossfadeSettingsFeature --> SettingsUI
-    CrossfadeSettingsFeature --> RiffPlayback
-    CrossfadeSettingsFeature --> RiffUI
+    CrossfadeSettingsFeature --> RiffvelioPlayback
+    CrossfadeSettingsFeature --> RiffvelioUI
     DeveloperSettingsFeature --> AppState
     DeveloperSettingsFeature --> MusicUI
-    DeveloperSettingsFeature --> RiffUI
+    DeveloperSettingsFeature --> RiffvelioUI
     DeveloperSettingsFeature --> SettingsUI
     LibrarySettingsFeature --> AppState
-    LibrarySettingsFeature --> RiffDomain
-    LibrarySettingsFeature --> RiffUI
+    LibrarySettingsFeature --> RiffvelioDomain
+    LibrarySettingsFeature --> RiffvelioUI
     LibrarySettingsFeature --> SettingsUI
     RecommendationSettingsFeature --> AppState
-    RecommendationSettingsFeature --> RiffDomain
-    RecommendationSettingsFeature --> RiffUI
+    RecommendationSettingsFeature --> RiffvelioDomain
+    RecommendationSettingsFeature --> RiffvelioUI
     RecommendationSettingsFeature --> SettingsUI
     SettingsFeature --> AppState
     SettingsFeature --> CrossfadeSettingsFeature
     SettingsFeature --> DeveloperSettingsFeature
     SettingsFeature --> LibrarySettingsFeature
     SettingsFeature --> RecommendationSettingsFeature
-    SettingsFeature --> RiffDomain
-    SettingsFeature --> RiffUI
+    SettingsFeature --> RiffvelioDomain
+    SettingsFeature --> RiffvelioUI
     SettingsFeature --> StorageSettingsFeature
-    SettingsUI --> RiffUI
+    SettingsUI --> RiffvelioUI
     StorageSettingsFeature --> AppState
-    StorageSettingsFeature --> RiffDomain
-    StorageSettingsFeature --> RiffUI
+    StorageSettingsFeature --> RiffvelioDomain
+    StorageSettingsFeature --> RiffvelioUI
     StorageSettingsFeature --> SettingsUI
-    AppState --> RiffDomain
-    AppState --> RiffPlayback
+    AppState --> RiffvelioDomain
+    AppState --> RiffvelioPlayback
     MusicUI --> AppState
-    MusicUI --> RiffDomain
-    MusicUI --> RiffUI
-    RiffTests -.-> AppState
-    RiffTests -.-> AudioSupport
-    RiffTests -.-> CollectionFeature
-    RiffTests -.-> HistoryFeature
-    RiffTests -.-> HomeFeature
-    RiffTests -.-> MusicUI
-    RiffTests -.-> ProfileFeature
-    RiffTests -.-> RiffData
-    RiffTests -.-> RiffDomain
-    RiffTests -.-> RiffNetwork
-    RiffTests -.-> RiffPlayback
-    RiffTests -.-> SearchFeature
-    RiffTests -.-> SettingsFeature
-    RiffTests -.-> SidebarFeature
+    MusicUI --> RiffvelioDomain
+    MusicUI --> RiffvelioUI
+    RiffvelioTests -.-> AppState
+    RiffvelioTests -.-> AudioSupport
+    RiffvelioTests -.-> CollectionFeature
+    RiffvelioTests -.-> HistoryFeature
+    RiffvelioTests -.-> HomeFeature
+    RiffvelioTests -.-> MusicUI
+    RiffvelioTests -.-> ProfileFeature
+    RiffvelioTests -.-> RiffvelioData
+    RiffvelioTests -.-> RiffvelioDomain
+    RiffvelioTests -.-> RiffvelioNetwork
+    RiffvelioTests -.-> RiffvelioPlayback
+    RiffvelioTests -.-> SearchFeature
+    RiffvelioTests -.-> SettingsFeature
+    RiffvelioTests -.-> SidebarFeature
 ```

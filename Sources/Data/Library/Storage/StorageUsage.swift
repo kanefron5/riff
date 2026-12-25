@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension StorageUsage {
     static func load(in directory: URL) async -> StorageUsage? {

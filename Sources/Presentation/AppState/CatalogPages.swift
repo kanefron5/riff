@@ -1,5 +1,5 @@
 import Foundation
-import RiffDomain
+import RiffvelioDomain
 
 extension Catalog {
     package func sidebarPages(filter: Page?, query: String, sortByName: Bool, hasHistory: Bool) -> [Page] {

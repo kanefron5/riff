@@ -1,9 +1,9 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import CollectionFeature
 import MusicUI
-import RiffUI
-import RiffDomain
+import RiffvelioUI
+import RiffvelioDomain
 import SwiftUI
 
 package struct SearchView: View {

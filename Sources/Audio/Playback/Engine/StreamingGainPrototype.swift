@@ -1,4 +1,4 @@
-import RiffDiagnostics
+import RiffvelioDiagnostics
 import AVFAudio
 import Foundation
 

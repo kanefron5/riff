@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import RiffDomain
+import RiffvelioDomain
 
 @Observable @MainActor
 package final class NavigationEntry: Identifiable {

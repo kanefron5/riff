@@ -1,11 +1,11 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SwiftUI
 
 package struct ArtistLink: View {
-    package init(name: String, color: Color = .muted, hoverColor: Color = .riffText) {
+    package init(name: String, color: Color = .muted, hoverColor: Color = .riffvelioText) {
         self.name = name
         self.color = color
         self.hoverColor = hoverColor
@@ -14,12 +14,12 @@ package struct ArtistLink: View {
     @Environment(Store.self) var store
     var name: String
     var color: Color = .muted
-    var hoverColor: Color = .riffText
+    var hoverColor: Color = .riffvelioText
     @State private var hovered = false
     package var body: some View {
         Button { store.go(.artist(name)) } label: {
             Text(MetadataPlaceholder.display(name)).underline(hovered).lineLimit(1).foregroundStyle(hovered ? hoverColor : color)
-        }.buttonStyle(.plain).handCursor().riffHover { hovered = $0 }.help(name)
+        }.buttonStyle(.plain).handCursor().riffvelioHover { hovered = $0 }.help(name)
     }
 }
 

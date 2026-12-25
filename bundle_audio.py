@@ -75,7 +75,7 @@ def collect():
 
 def notices(root, packages):
     report = [
-        "Компоненты FFmpeg в локальной сборке Riff",
+        "Компоненты FFmpeg в локальной сборке Riffvelio",
         "",
         "ffmpeg и ffprobe запускаются отдельными процессами. Файлы взяты из локальных",
         "пакетов Homebrew. Скрипт bundle_audio.py изменил пути загрузки Mach-O и подписи.",

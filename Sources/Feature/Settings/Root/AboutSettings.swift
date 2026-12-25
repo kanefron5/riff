@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppKit
 import AppState
 import AudioSupport
-import RiffUI
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 
@@ -62,7 +62,7 @@ struct AboutSettings: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
         }
-        .riffSheet(isPresented: $showsUpdate) {
+        .riffvelioSheet(isPresented: $showsUpdate) {
             UpdateSheet(updater: updater, current: version) { showsUpdate = false }
                 .task { await updater.check(current: version) }
         }
@@ -91,7 +91,7 @@ struct UpdateSheet: View {
     }
 
     var body: some View {
-        RiffDialog(title: L("update.title"), closeLabel: L("update.close"),
+        RiffvelioDialog(title: L("update.title"), closeLabel: L("update.close"),
                    canClose: automaticDecision == nil && !isDownloading,
                    showsClose: automaticDecision == nil, onClose: dismiss) {
             switch updater.phase {
@@ -159,7 +159,7 @@ struct UpdateSheet: View {
 }
 
 enum ReleaseNotesLanguage {
-    static func text(from body: String, language: RiffLanguage) -> String {
+    static func text(from body: String, language: RiffvelioLanguage) -> String {
         let lines = body.components(separatedBy: .newlines)
         let headings = lines.indices.filter { lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix("## ") }
         func section(_ title: String) -> String? {
@@ -224,7 +224,7 @@ private struct ReleaseNotesView: View {
                         Text(formatted(line.text))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.riffBody)
+                    .font(.riffvelioBody)
                 }
             }
         }
@@ -252,10 +252,10 @@ private struct DownloadProgress: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(L("update.download.title")).foregroundStyle(Color.muted)
-            RiffLinearProgress(value: fraction)
+            RiffvelioLinearProgress(value: fraction)
                 .accessibilityLabel(L("update.download.title"))
             Text(fraction.formatted(.percent.precision(.fractionLength(0))))
-                .font(.riffCaption.monospacedDigit())
+                .font(.riffvelioCaption.monospacedDigit())
                 .foregroundStyle(Color.muted)
         }
         .frame(maxWidth: .infinity, minHeight: 140)

@@ -1,8 +1,8 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import MusicUI
-import RiffDiagnostics
-import RiffUI
+import RiffvelioDiagnostics
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 
@@ -41,8 +41,8 @@ package struct DeveloperSettings: View {
                     }
             }
         }
-        .riffSheet(isPresented: $showing) { WeightPanel() }
-        .riffSheet(isPresented: $showingDiagnostics) { DiagnosticLogPanel() }
+        .riffvelioSheet(isPresented: $showing) { WeightPanel() }
+        .riffvelioSheet(isPresented: $showingDiagnostics) { DiagnosticLogPanel() }
     }
 }
 
@@ -65,7 +65,7 @@ private struct WeightPanel: View {
         let key = Key(catalog: store.catalog.revision, history: store.historyRevision,
                       latestChange: store.weightLog.changes.first?.id, current: current, query: query)
         let rows = cache.value(for: key) { store.weightEntries(current: current, query: query) }
-        RiffDialog(title: L("weight.history"), closeLabel: L("close"), onClose: { dismiss() }) {
+        RiffvelioDialog(title: L("weight.history"), closeLabel: L("close"), onClose: { dismiss() }) {
             Picker(L("mode"), selection: $current) {
                 Text(L("session.changes")).tag(false)
                 Text(L("current.weights")).tag(true)
@@ -99,7 +99,7 @@ private struct WeightPanel: View {
                         }
                         Spacer()
                         Text(String(format: "%+.3f", row.delta))
-                            .foregroundStyle(row.delta > 0 ? Color.riffAccent : Color.orange)
+                            .foregroundStyle(row.delta > 0 ? Color.riffvelioAccent : Color.orange)
                             .frame(width: 90, alignment: .trailing)
                         Text(String(format: "%.3f", row.total)).frame(width: 80, alignment: .trailing)
                     }.monospacedDigit()

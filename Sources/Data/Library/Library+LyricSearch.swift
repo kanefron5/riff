@@ -1,6 +1,6 @@
 import Foundation
-import RiffDomain
-import RiffNetwork
+import RiffvelioDomain
+import RiffvelioNetwork
 
 extension LibrarySQLite {
     func createLyricSearch() throws {

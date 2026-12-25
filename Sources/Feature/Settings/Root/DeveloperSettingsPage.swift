@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
 import DeveloperSettingsFeature
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 package struct DeveloperSettingsPage: View {

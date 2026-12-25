@@ -1,4 +1,4 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 
 package struct AudioProgress {

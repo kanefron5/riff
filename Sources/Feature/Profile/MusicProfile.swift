@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import AppState
-import RiffDomain
+import RiffvelioDomain
 
 @Observable final class MusicProfile: ListeningReport, @unchecked Sendable {
     struct Entry: Identifiable, Equatable {

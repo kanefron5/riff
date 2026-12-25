@@ -1,7 +1,7 @@
-import RiffLocalization
+import RiffvelioLocalization
 import AppState
-import RiffDomain
-import RiffUI
+import RiffvelioDomain
+import RiffvelioUI
 import SettingsUI
 import SwiftUI
 
@@ -47,7 +47,7 @@ package struct StorageSettings: View {
         .alert(L("release.artwork.clear.failed"), isPresented: $model.artworkClearFailed) {
             Button(L("close"), role: .cancel) {}
         }
-        .font(.riffBody)
+        .font(.riffvelioBody)
         .task(id: model.revision, priority: .utility) {
             await model.load(from: store)
         }

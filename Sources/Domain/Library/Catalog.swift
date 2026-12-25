@@ -1,4 +1,4 @@
-import RiffLocalization
+import RiffvelioLocalization
 import Foundation
 
 package enum Page: Hashable, Identifiable {
@@ -263,7 +263,7 @@ package func durationText(_ seconds: Double) -> String {
 }
 
 package func trackCount(_ n: Int) -> String {
-    if RiffLanguage.selected.locale.language.languageCode?.identifier == "en" {
+    if RiffvelioLanguage.selected.locale.language.languageCode?.identifier == "en" {
         return n == 1 ? L("track.count.oneWithNumber", [String(describing: n)]) : L("track.count.many", [String(describing: n)])
     }
     let mod = n % 10

@@ -1,12 +1,12 @@
 import SettingsUI
-import RiffLocalization
-import RiffLocalization
+import RiffvelioLocalization
+import RiffvelioLocalization
 import AppState
 import CrossfadeSettingsFeature
 import LibrarySettingsFeature
 import RecommendationSettingsFeature
-import RiffUI
-import RiffDomain
+import RiffvelioUI
+import RiffvelioDomain
 import StorageSettingsFeature
 import SwiftUI
 
@@ -103,20 +103,20 @@ private struct OnlineSettings: View {
 
 
 private struct LanguageSettings: View {
-    @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
+    @AppStorage(RiffvelioLanguage.defaultsKey) private var language = RiffvelioLanguage.system.rawValue
 
     var body: some View {
         SettingRow(title: L("settings.language.title"), detail: L("settings.language.description")) {
-            FilterMenu(RiffLanguage.allCases.map { ($0.rawValue, $0.title) },
+            FilterMenu(RiffvelioLanguage.allCases.map { ($0.rawValue, $0.title) },
                        selection: $language, symbol: "globe")
         }
     }
 }
 
 private struct AppearanceSettings: View {
-    @AppStorage(RiffAppearance.themeKey) private var theme = RiffAppearance.Theme.system.rawValue
+    @AppStorage(RiffvelioAppearance.themeKey) private var theme = RiffvelioAppearance.Theme.system.rawValue
 
-    private func title(_ value: RiffAppearance.Theme) -> String {
+    private func title(_ value: RiffvelioAppearance.Theme) -> String {
         switch value {
         case .system: return L("appearance.system")
         case .dark: return L("appearance.dark")
@@ -126,7 +126,7 @@ private struct AppearanceSettings: View {
 
     var body: some View {
         SettingRow(title: L("appearance.theme"), detail: L("appearance.detail")) {
-            FilterMenu(RiffAppearance.Theme.allCases.map { ($0.rawValue, title($0)) },
+            FilterMenu(RiffvelioAppearance.Theme.allCases.map { ($0.rawValue, title($0)) },
                        selection: $theme, symbol: "circle.lefthalf.filled")
         }
     }

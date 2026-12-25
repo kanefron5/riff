@@ -1,4 +1,4 @@
-import RiffUI
+import RiffvelioUI
 import SwiftUI
 
 package struct SettingRow<Control: View>: View {
@@ -31,7 +31,7 @@ package struct SettingRow<Control: View>: View {
             }.fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             control().fixedSize().labelsHidden()
-        }.font(.riffBody)
+        }.font(.riffvelioBody)
     }
 }
 
@@ -40,9 +40,9 @@ package struct SettingsButton: ButtonStyle {
 
     @Environment(\.isEnabled) private var enabled
     package func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.riffBold)
+        configuration.label.font(.riffvelioBold)
             .padding(.horizontal, 16).frame(height: 34)
-            .background(Color.riffOverlay.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
+            .background(Color.riffvelioOverlay.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
             .handCursor()
             .opacity(enabled ? 1 : 0.45)
     }
