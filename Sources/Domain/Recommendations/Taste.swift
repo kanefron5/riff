@@ -147,7 +147,13 @@ package enum Taste {
             if let distance = last[t.id], distance < cooldown { score -= 5 + Float(cooldown-distance) }
             scores.append((t,score))
         }
-        let ranked = scores.sorted { $0.1 > $1.1 }.map { $0.0 }
+        let sorted = scores.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }
+        let ranked: [Track]
+        if case .radio = mode {
+            ranked = radioOrder(sorted, recent: recent)
+        } else {
+            ranked = sorted.map { $0.0 }
+        }
         guard !alternatives.isEmpty else { return ranked }
         alternatives.sort { $0.similarity < $1.similarity }
         let pool = alternatives.prefix((alternatives.count + 1) / 2)
@@ -156,5 +162,44 @@ package enum Taste {
         }.sorted { $0.1 > $1.1 }.map { $0.0 }
         let ids = Set(discoveries.map { $0.id })
         return discoveries + ranked.filter { !ids.contains($0.id) }
+    }
+
+    // Diversify the first radio batch while retaining similarity within each artist.
+    private static func radioOrder(_ sorted: [(Track, Float)], recent: [Track]) -> [Track] {
+        func artist(_ track: Track) -> String {
+            let name = track.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return name.isEmpty ? "id:\(track.id)" : "artist:\(name)"
+        }
+        var groups = [String: [(Track, Float)]]()
+        for item in sorted { groups[artist(item.0), default: []].append(item) }
+        var offsets = [String: Int]()
+        var previous = recent.suffix(4).map(artist)
+        var selected = [Track]()
+        for _ in 0..<min(24, sorted.count) {
+            let last = previous.last
+            let consecutive = previous.suffix(2).count == 2 && previous.suffix(2).allSatisfy { $0 == last }
+            let available = groups.keys.filter { (offsets[$0] ?? 0) < groups[$0]!.count }
+            let alternatives = available.filter { !consecutive || $0 != last }
+            let eligible = alternatives.isEmpty ? available : alternatives
+            var best: String?
+            var bestScore = -Float.infinity
+            for name in eligible {
+                let item = groups[name]![offsets[name] ?? 0]
+                let repeats = previous.suffix(4).filter { $0 == name }.count
+                let score = item.1 - Float(repeats) * 0.18
+                if score > bestScore || (score == bestScore && item.0.id < (best.map { groups[$0]![offsets[$0] ?? 0].0.id } ?? "")) {
+                    best = name
+                    bestScore = score
+                }
+            }
+            guard let name = best else { break }
+            let index = offsets[name] ?? 0
+            selected.append(groups[name]![index].0)
+            offsets[name] = index + 1
+            previous.append(name)
+            if previous.count > 4 { previous.removeFirst() }
+        }
+        let ids = Set(selected.map(\.id))
+        return selected + sorted.lazy.map { $0.0 }.filter { !ids.contains($0.id) }
     }
 }

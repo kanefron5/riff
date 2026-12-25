@@ -53,6 +53,45 @@ final class RecommendationTests: XCTestCase {
         XCTAssertEqual(rank([song("a"),song("b"),song("c")]).first, "a")
     }
 
+    func testRadioSpreadsArtistsAcrossTheQueue() {
+        var seed = song("seed")
+        seed.artist = "Seed"
+        var tracks = [seed]
+        var audio: [String: [Float]] = [seed.id: [1, 0]]
+        for i in 0..<30 {
+            var track = song("dominant-\(i)")
+            track.artist = i.isMultiple(of: 2) ? "Sum 41" : " sum 41 "
+            tracks.append(track)
+            audio[track.id] = [1, 0]
+        }
+        for name in ["Other", "Third", "Fourth"] {
+            for i in 0..<8 {
+                var track = song("\(name)-\(i)")
+                track.artist = name
+                tracks.append(track)
+                audio[track.id] = [0.98, 0.199]
+            }
+        }
+        let ranked = Taste.rank(.radio(seed.id), catalog: Catalog(tracks), vectors: audio,
+                                online: ["local"], history: [], recent: [seed], jitter: { 0 })
+        let queue = Array(ranked.prefix(24))
+        let artists = queue.map { $0.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        XCTAssertEqual(Set(artists).count, 4)
+        XCTAssertEqual(Set(queue.map(\.id)).count, 24)
+        XCTAssertFalse(queue.contains { $0.id == seed.id })
+        for i in 2..<artists.count {
+            XCTAssertFalse(artists[i] == artists[i - 1] && artists[i] == artists[i - 2])
+        }
+    }
+
+    func testRadioKeepsAvailableTracksWhenOnlyOneArtistExists() {
+        var tracks = ["a", "b", "c", "d"].map(song)
+        for i in tracks.indices { tracks[i].artist = "One" }
+        let result = Taste.rank(.radio("a"), catalog: Catalog(tracks), vectors: vectors,
+                                online: ["local"], history: [], recent: [tracks[0]], jitter: { 0 })
+        XCTAssertEqual(Set(result.map(\.id)), ["b", "c", "d"])
+    }
+
     func testClustersAndColdStart() throws {
         let clusters = Taste.clusters([([1,0],3),([0,1],2),([0.8,0.6],1)])
         XCTAssertEqual(clusters.count, 2)
