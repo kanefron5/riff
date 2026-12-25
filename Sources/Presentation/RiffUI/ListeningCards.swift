@@ -3,8 +3,10 @@ import SwiftUI
 
 package extension Color {
     static let profileLime = Color(hex: 0xd4ff66)
+    static let profileHighlight = riffAdaptive(dark: 0xd4ff66, light: 0x007a63)
+    static let profileVioletInk = riffAdaptive(dark: 0xc3a6ff, light: 0x6941b5)
     static let profileLilac = Color(hex: 0xc3a6ff)
-    static let profilePalette: [Color] = [.profileLime, Color(hex: 0xffaa83), .profileLilac, Color(hex: 0x7de0cf)]
+    static let profilePalette: [Color] = [riffAdaptive(dark: 0xd4ff66, light: 0x9bdac9), Color(hex: 0xffaa83), .profileLilac, Color(hex: 0x7de0cf)]
 }
 
 package struct MetricCard: View {
@@ -21,7 +23,7 @@ package struct MetricCard: View {
             Text(label).foregroundStyle(Color.muted).font(.system(size: 13)).lineLimit(1).minimumScaleFactor(0.7)
             Text(amount).font(.system(size: 23, weight: .bold)).lineLimit(1).minimumScaleFactor(0.55)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
+            .background(Color.riffOverlay.opacity(0.08), in: RoundedRectangle(cornerRadius: RiffLayout.panelRadius))
     }
 }
 
@@ -92,7 +94,7 @@ package struct RankingCard: View {
                     GeometryReader { geo in
                         Rectangle().fill(color.opacity(0.24)).frame(width: geo.size.width * row.share)
                     }
-                }.background(.white.opacity(0.05)).clipShape(RoundedRectangle(cornerRadius: 7))
+                }.background(Color.riffOverlay.opacity(0.05)).clipShape(RoundedRectangle(cornerRadius: 7))
                     .help(row.detail)
             }
             Spacer(minLength: 0)

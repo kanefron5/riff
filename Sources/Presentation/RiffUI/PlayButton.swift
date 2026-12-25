@@ -18,8 +18,8 @@ public struct PlayButton: View {
         ScalingButton(enabled: true, action: action) { _ in
             Image(systemName: playing ? "pause.fill" : "play.fill")
                 .font(.system(size: side * 0.36, weight: .bold)).offset(x: playing ? 0 : side * 0.026)
-                .foregroundStyle(.black).frame(width: side, height: side)
-                .background(light ? Color.white : .greenRI, in: Circle()).contentShape(Circle())
+                .foregroundStyle(light ? Color.riffOnText : .riffOnAccent).frame(width: side, height: side)
+                .background(light ? Color.riffText : .greenRI, in: Circle()).contentShape(Circle())
         }
         .accessibilityLabel(playing ? L("pause") : L("player.listen.action")).help(playing ? L("pause") : L("player.listen.action"))
     }

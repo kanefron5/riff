@@ -36,7 +36,7 @@ struct CollectionHeader: View {
                     HStack(spacing: 5) {
                         if page.isAlbum, let first = items.first {
                             let name = first.creditedArtist
-                            if !c.items(.artist(name)).isEmpty { ArtistLink(name: name, color: .white).fontWeight(.bold) }
+                            if !c.items(.artist(name)).isEmpty { ArtistLink(name: name, color: .white, hoverColor: .white).fontWeight(.bold) }
                             else { Text(name).bold() }
                             if first.year > 0 { Text("• \(first.year.formatted(.number.grouping(.never)))") }
                         } else {
@@ -49,6 +49,7 @@ struct CollectionHeader: View {
                 }
             }.padding(.bottom, page.isArtist ? 6 : 0)
         }.padding(RiffLayout.panelInset).padding(.top, 27).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
             .background(LinearGradient(colors: [scheme.0, scheme.1], startPoint: .top, endPoint: .bottom))
     }
 }

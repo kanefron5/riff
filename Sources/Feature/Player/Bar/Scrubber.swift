@@ -14,9 +14,9 @@ struct Scrubber: View {
             let fraction = dragging ?? (maximum > 0 ? max(0, min(1, value / maximum)) : 0)
             let x = geo.size.width * fraction
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.30)).frame(height: 4)
-                Capsule().fill(hovered || dragging != nil ? Color.greenRI : .white).frame(width: x, height: 4)
-                if hovered || dragging != nil { Circle().fill(.white).frame(width: 12, height: 12).offset(x: x-6) }
+                Capsule().fill(Color.riffOverlay.opacity(0.30)).frame(height: 4)
+                Capsule().fill(hovered || dragging != nil ? Color.riffAccent : .riffText).frame(width: x, height: 4)
+                if hovered || dragging != nil { Circle().fill(Color.riffText).frame(width: 12, height: 12).offset(x: x-6) }
             }.frame(maxHeight: .infinity).contentShape(Rectangle()).riffHover { hovered = $0 }
                 .handCursor().gesture(DragGesture(minimumDistance: 0)
                     .onChanged { gesture in

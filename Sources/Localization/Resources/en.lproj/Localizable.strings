@@ -327,6 +327,7 @@
 "settings.language.description" = "Riff interface language.";
 "settings.language.russian" = "Русский";
 "settings.language.system" = "System";
+"settings.general.title" = "General";
 "settings.language.title" = "Language";
 "settings.library.title" = "Library";
 "settings.menu" = "Settings…";
@@ -489,3 +490,11 @@
 "diagnostics.clear.confirm" = "Clear log?";
 "diagnostics.clear.detail" = "All saved events will be removed.";
 "diagnostics.clear.failed" = "Could not clear the log.";
+
+"appearance.title" = "Appearance";
+"appearance.theme" = "Theme";
+"appearance.detail" = "App color theme.";
+"appearance.dark" = "Dark";
+"appearance.light" = "Light";
+"search.appearance" = "theme appearance light dark color";
+"appearance.system" = "System";

@@ -46,7 +46,7 @@ package struct QuickLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).handCursor()
-        .background(.white.opacity(hovered ? 0.21 : 0.105))
+        .background(Color.riffOverlay.opacity(hovered ? 0.21 : 0.105))
         .clipShape(RoundedRectangle(cornerRadius: RiffLayout.artworkRadius))
         .overlay(alignment: .trailing) {
             if home && hovered && page != .settings && page != .history {

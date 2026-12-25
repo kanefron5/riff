@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 public extension Color {
@@ -5,14 +6,29 @@ public extension Color {
         self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255,
                   blue: Double(hex & 255) / 255, opacity: 1)
     }
-    static let riffSurface = Color(hex: 0x242424)
-    static let riffSelection = Color(hex: 0x292929)
-    static let riffHoveredSelection = Color(hex: 0x333333)
+    static func riffAdaptive(dark: Int, light: Int) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255,
+                           green: CGFloat(hex >> 8 & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+    }
 
-    static let greenRI = Color(hex: 0x1ed760)
-    static let paneRI = Color(hex: 0x121212)
-    static let raised = Color(hex: 0x1f1f1f)
-    static let muted = Color(hex: 0xb3b3b3)
+    static let riffText = riffAdaptive(dark: 0xffffff, light: 0x171b19)
+    static let riffOnText = riffAdaptive(dark: 0x000000, light: 0xffffff)
+    static let riffOverlay = riffAdaptive(dark: 0xffffff, light: 0x17231b)
+    static let riffCanvas = riffAdaptive(dark: 0x000000, light: 0xe7ebe8)
+    static let riffSurface = riffAdaptive(dark: 0x242424, light: 0xf1f4f2)
+    static let riffAccent = riffAdaptive(dark: 0x1ed760, light: 0x007a63)
+    static let riffSelection = riffAdaptive(dark: 0x292929, light: 0xe0e7e2)
+    static let riffHoveredSelection = riffAdaptive(dark: 0x333333, light: 0xd4ded7)
+
+    static let greenRI = riffAdaptive(dark: 0x1ed760, light: 0x007a63)
+    static let riffOnAccent = riffAdaptive(dark: 0x000000, light: 0xffffff)
+    static let paneRI = riffAdaptive(dark: 0x121212, light: 0xffffff)
+    static let raised = riffAdaptive(dark: 0x1f1f1f, light: 0xf0f3f1)
+    static let muted = riffAdaptive(dark: 0xb3b3b3, light: 0x535e57)
 }
 
 public extension View {
@@ -40,4 +56,28 @@ public enum RiffLayout {
     public static let rowRadius: CGFloat = 6
     public static let artworkRadius: CGFloat = 4
     public static let trackInset: CGFloat = 7
+}
+
+public enum RiffAppearance {
+    public static let themeKey = "appearance.theme"
+
+    public enum Theme: String, CaseIterable {
+        case system, dark, light
+
+        public func resolved(systemIsDark: Bool) -> Theme {
+            self == .system ? (systemIsDark ? .dark : .light) : self
+        }
+
+        public var colorScheme: ColorScheme? {
+            switch self {
+            case .system: return nil
+            case .dark: return .dark
+            case .light: return .light
+            }
+        }
+    }
+
+    public static func selectedTheme(theme: String) -> Theme {
+        return Theme(rawValue: theme) ?? .system
+    }
 }

@@ -5,7 +5,7 @@ import RiffDomain
 enum SettingsSection: String, CaseIterable {
     var title: String {
         switch self {
-        case .language: return L("settings.language.title")
+        case .general: return L("settings.general.title")
         case .library: return L("settings.library.title")
         case .playback: return L("settings.playback.title")
         case .recommendations: return L("settings.recommendations.title")
@@ -16,7 +16,7 @@ enum SettingsSection: String, CaseIterable {
         }
     }
 
-    case language
+    case general
     case library
     case playback
     case recommendations
@@ -29,8 +29,10 @@ enum SettingsSection: String, CaseIterable {
     func matches(_ query: String, sources: [Source]) -> Bool {
         let terms: String
         switch self {
-        case .language:
-            terms = localized("search.language", language: .ru) + " " + localized("search.language", language: .en)
+        case .general:
+            terms = ["search.appearance", "search.language"].flatMap { key in
+                [localized(key, language: .ru), localized(key, language: .en)]
+            }.joined(separator: " ")
         case .about:
             terms = localized("search.about", language: .ru) + " " + localized("search.about", language: .en)
         case .developer:

@@ -5,18 +5,20 @@ import RiffUI
 import SwiftUI
 
 package struct ArtistLink: View {
-    package init(name: String, color: Color = .muted) {
+    package init(name: String, color: Color = .muted, hoverColor: Color = .riffText) {
         self.name = name
         self.color = color
+        self.hoverColor = hoverColor
     }
 
     @Environment(Store.self) var store
     var name: String
     var color: Color = .muted
+    var hoverColor: Color = .riffText
     @State private var hovered = false
     package var body: some View {
         Button { store.go(.artist(name)) } label: {
-            Text(MetadataPlaceholder.display(name)).underline(hovered).lineLimit(1).foregroundStyle(hovered ? .white : color)
+            Text(MetadataPlaceholder.display(name)).underline(hovered).lineLimit(1).foregroundStyle(hovered ? hoverColor : color)
         }.buttonStyle(.plain).handCursor().riffHover { hovered = $0 }.help(name)
     }
 }

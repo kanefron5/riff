@@ -226,9 +226,7 @@ private struct DownloadProgress: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(L("update.download.title")).foregroundStyle(Color.muted)
-            ProgressView(value: fraction)
-                .progressViewStyle(.linear)
-                .tint(.greenRI)
+            RiffLinearProgress(value: fraction)
                 .accessibilityLabel(L("update.download.title"))
             Text(fraction.formatted(.percent.precision(.fractionLength(0))))
                 .font(.riffCaption.monospacedDigit())

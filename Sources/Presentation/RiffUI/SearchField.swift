@@ -23,7 +23,7 @@ public struct SearchField: View {
             if let focus { field.focused(focus) } else { field }
         }
         .padding(compact ? 8 : 10)
-        .background(Color.white.opacity(compact ? 0.12 : 0.08),
+        .background(Color.riffOverlay.opacity(compact ? 0.12 : 0.08),
                     in: RoundedRectangle(cornerRadius: compact ? 5 : 6))
     }
 }

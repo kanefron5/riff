@@ -99,7 +99,7 @@ private struct WeightPanel: View {
                         }
                         Spacer()
                         Text(String(format: "%+.3f", row.delta))
-                            .foregroundStyle(row.delta > 0 ? Color.greenRI : Color.orange)
+                            .foregroundStyle(row.delta > 0 ? Color.riffAccent : Color.orange)
                             .frame(width: 90, alignment: .trailing)
                         Text(String(format: "%.3f", row.total)).frame(width: 80, alignment: .trailing)
                     }.monospacedDigit()

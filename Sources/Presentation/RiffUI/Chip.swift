@@ -15,9 +15,9 @@ public struct Chip: View {
     public var body: some View {
         Button(action: action) {
             Text(title).lineLimit(1).font(.riffBody)
-                .foregroundStyle(active ? .black : .white)
+                .foregroundStyle(active ? Color.riffOnText : .riffText)
                 .padding(.horizontal, 12).frame(height: 32)
-                .background(active ? Color.white : .white.opacity(hovered ? 0.2 : 0.1), in: Capsule())
+                .background(active ? Color.riffText : Color.riffOverlay.opacity(hovered ? 0.2 : 0.1), in: Capsule())
                 .contentShape(Capsule())
         }.buttonStyle(.plain).handCursor().riffHover { hovered = $0 }.fixedSize()
     }

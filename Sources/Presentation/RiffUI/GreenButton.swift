@@ -19,7 +19,7 @@ public struct GreenButton: View {
                 Text(title)
             }
             .font(.riffBold).lineLimit(1)
-            .foregroundStyle(.black).padding(.horizontal, 19).frame(height: 40)
+            .foregroundStyle(Color.riffOnAccent).padding(.horizontal, 19).frame(height: 40)
         }.buttonStyle(HoverButton(base: .greenRI, radius: 24, light: 0.18))
     }
 }
@@ -54,7 +54,7 @@ public struct WaveButton: View {
                     .contentShape(Rectangle())
             }
             .riffMenu()
-            .background(Color.white.opacity(menuHovered ? 0.18 : 0))
+            .background(Color.riffOverlay.opacity(menuHovered ? 0.18 : 0))
             .riffHover { menuHovered = $0 }
             .overlay(alignment: .leading) {
                 Rectangle().fill(.black.opacity(0.25))
@@ -63,7 +63,7 @@ public struct WaveButton: View {
             .help(L("choose.wave.mode"))
             .accessibilityLabel(L("choose.wave.mode"))
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(Color.riffOnAccent)
         .background(Color.greenRI)
         .clipShape(Capsule())
     }

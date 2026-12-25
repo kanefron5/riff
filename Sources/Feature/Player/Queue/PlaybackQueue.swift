@@ -41,7 +41,7 @@ package struct PlaybackQueue: View {
                         Text(mode.title).bold()
                         Spacer()
                         Glyph("stop.circle", L("stop.selection"), size: 16) { player.stopForQueue() }
-                    }.foregroundStyle(Color.greenRI).padding(8)
+                    }.foregroundStyle(Color.riffAccent).padding(8)
                 } else {
                     let i = row - offset
                     let t = tracks[i]
@@ -80,7 +80,7 @@ private struct QueueTrackRow: View {
         }
         .padding(RiffLayout.trackInset)
         .contentShape(Rectangle())
-        .background(hovered ? .white.opacity(0.09) : current ? .white.opacity(0.08) : .clear,
+        .background(hovered ? Color.riffOverlay.opacity(0.09) : current ? Color.riffOverlay.opacity(0.08) : .clear,
                     in: RoundedRectangle(cornerRadius: RiffLayout.rowRadius))
         .riffHover { hovered = $0 }
     }

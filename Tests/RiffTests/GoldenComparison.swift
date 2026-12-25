@@ -17,7 +17,14 @@ enum GoldenComparison {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("WindowGoldens")
         let feature = ProcessInfo.processInfo.environment["RIFF_GOLDEN_FEATURE"]
-        let references = feature.map { directory.appendingPathComponent("Features").appendingPathComponent($0) } ?? directory
+        let references: URL
+        if let feature {
+            references = directory.appendingPathComponent("Features").appendingPathComponent(feature)
+        } else if ProcessInfo.processInfo.environment["RIFF_GOLDEN_THEME"] == "light" {
+            references = directory.appendingPathComponent("Light")
+        } else {
+            references = directory
+        }
         let reference = references.appendingPathComponent(name)
         if ProcessInfo.processInfo.environment["RIFF_UPDATE_GOLDENS"] == "1" {
             try FileManager.default.createDirectory(at: references, withIntermediateDirectories: true)

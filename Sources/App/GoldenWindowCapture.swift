@@ -3,7 +3,9 @@ import AppKit
 import AppState
 import Foundation
 import RiffDomain
+import RiffUI
 import HomeFeature
+import NavigationFeature
 
 /// Captures the same native window and Shell used by the app.
 @MainActor
@@ -22,11 +24,25 @@ enum GoldenWindowCapture {
                !UserDefaults.standard.bool(forKey: flag) {
                 throw NSError(domain: "RiffGoldens", code: 3, userInfo: [NSLocalizedDescriptionKey: "Флаг не включён: \(flag)"])
             }
+            if let expected = ProcessInfo.processInfo.environment["RIFF_GOLDEN_THEME"] {
+                let defaults = UserDefaults.standard
+                let theme = RiffAppearance.selectedTheme(theme: defaults.string(forKey: RiffAppearance.themeKey) ?? "system")
+                guard theme.rawValue == expected else {
+                    throw NSError(domain: "RiffGoldens", code: 4,
+                                  userInfo: [NSLocalizedDescriptionKey: "Тема не совпадает с заданной: \(expected)"])
+                }
+            }
             store.fixedDisplayDate = date
             prepareDemoScreens(directory: store.directory, now: date)
             window.setContentSize(NSSize(width: 1110, height: 780))
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(nanoseconds: 300_000_000)
+            let originalOrigin = window.frame.origin
+            window.setFrameOrigin(NSPoint(x: originalOrigin.x + 20, y: originalOrigin.y - 20))
+            try await Task.sleep(nanoseconds: 300_000_000)
+            try validateWindowControls(window)
+            window.setFrameOrigin(originalOrigin)
             let directory = URL(fileURLWithPath: output, isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let pages: [(String, Page)] = [
@@ -64,10 +80,34 @@ enum GoldenWindowCapture {
         }
     }
 
+    private static func validateWindowControls(_ window: NSWindow) throws {
+        if let content = window.contentView, !window.styleMask.contains(.fullScreen) {
+            func controls(in view: NSView) -> NSView? {
+                if view.identifier?.rawValue == "riff.windowControls" { return view }
+                return view.subviews.lazy.compactMap { controls(in: $0) }.first
+            }
+            guard let controlsView = controls(in: content), controlsView.subviews.count == 3 else {
+                throw NSError(domain: "RiffGoldens", code: 4,
+                              userInfo: [NSLocalizedDescriptionKey: "Кнопки окна не найдены"])
+            }
+            let top = content.convert(content.bounds, to: nil).maxY
+            for (index, button) in controlsView.subviews.enumerated() {
+                let rect = button.convert(button.bounds, to: nil)
+                guard !button.isHidden, rect.width > 0, rect.height > 0,
+                      abs(rect.midX - (27 + CGFloat(index) * 23)) <= 2,
+                      abs(rect.midY - (top - TopBar.barHeight / 2)) <= 2 else {
+                    throw NSError(domain: "RiffGoldens", code: 5,
+                                  userInfo: [NSLocalizedDescriptionKey: "Кнопка окна смещена: \(rect)"])
+                }
+            }
+        }
+    }
+
     private static func capture(window: NSWindow, directory: URL, name: String) async throws {
         print("Снимок окна: \(name)")
         window.displayIfNeeded()
         try await Task.sleep(nanoseconds: 800_000_000)
+        try validateWindowControls(window)
         let path = directory.appendingPathComponent(name + ".png").path
         for _ in 0..<6 {
             let process = Process()

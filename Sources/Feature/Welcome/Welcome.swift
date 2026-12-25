@@ -38,7 +38,7 @@ struct Vinyl: View {
                     Circle().stroke(Color.white.opacity(i % 4 == 0 ? 0.20 : 0.10), lineWidth: 0.7)
                         .padding(CGFloat(i)*2.65 + 1)
                 }
-                Circle().fill(Color.greenRI).frame(width: 44, height: 44)
+                Circle().fill(Color(hex: 0x1ed760)).frame(width: 44, height: 44)
                 Circle().fill(Color.paneRI).frame(width: 8, height: 8)
             }.frame(width: 130, height: 130).offset(x: 28, y: 1)
             ZStack {

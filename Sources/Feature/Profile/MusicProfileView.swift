@@ -58,8 +58,8 @@ package struct MusicProfileView: View {
             SoundProfileView(data: data).id(ObjectIdentifier(data))
             rhythm(data)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
-                ranking(L("artists"), data.artists, .profileLime, data.total)
-                ranking(L("genres"), data.genres, .profileLilac, data.total)
+                ranking(L("artists"), data.artists, .profileHighlight, data.total)
+                ranking(L("genres"), data.genres, .profileVioletInk, data.total)
             }
             if data.tagged < data.total {
                 Text(L("catalog.noGenre.prefix") + durationText(data.total - data.tagged))

@@ -23,7 +23,7 @@ struct HomeNewReleases: View {
             if feed.loading || feed.remaining > 0 {
                 HStack(spacing: 8) {
                     if feed.loading {
-                        ProgressView(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
+                        RiffLinearProgress(value: Double(feed.progressValue), total: Double(max(1, feed.progressTotal)))
                             .frame(width: 100)
                     }
                     Text(feed.loading ? feed.progressTitle : feed.failureTitle)

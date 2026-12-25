@@ -187,9 +187,9 @@ private struct SidebarEntry: View {
                 if !compact {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).font(.riffLead)
-                            .foregroundStyle((page == .favorites) ? Color.greenRI : .white)
+                            .foregroundStyle((page == .favorites) ? Color.riffAccent : .riffText)
                         HStack(spacing: 4) {
-                            if page == .favorites { Image(systemName: "pin.fill").font(.riffCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.greenRI) }
+                            if page == .favorites { Image(systemName: "pin.fill").font(.riffCaption).rotationEffect(.degrees(42)).foregroundStyle(Color.riffAccent) }
                             Text(subtitle).foregroundStyle(Color.muted)
                         }.font(.riffBody)
                     }.lineLimit(1)

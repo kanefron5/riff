@@ -51,7 +51,8 @@ private struct IndexSettings: View {
                 Text(L("remaining.you.can.keep.listening", [String(describing: time)]))
                     .foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             }
-            ProgressView(value: Double(state.indexed), total: Double(max(1,state.total)))
+            RiffLinearProgress(value: Double(state.indexed), total: Double(max(1,state.total)))
+                .accessibilityLabel(L("track.analysis.for.recommendations"))
             if state.offline > 0 { Text(L("tracks.unavailable", [String(describing: state.offline)])) }
             if let error = state.error {
                 Text(L("analysis.errors.detail", [String(describing: state.failed), String(describing: error)])).foregroundStyle(.orange).lineLimit(3)

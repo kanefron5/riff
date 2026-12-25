@@ -10,6 +10,7 @@ package struct LyricsView: View {
         self.title = title
     }
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(Store.self) private var store
     @AppStorage("lyrics.zoom") private var zoom = 0
     let lyrics: SongLyrics
@@ -37,27 +38,39 @@ package struct LyricsView: View {
                     SyncedLyrics(lyrics: lyrics, player: store.player, size: size, viewport: geo.size)
                 }
             }
-            .background(Color(red: 0.12, green: 0.16, blue: 0.22))
+            .background(Color.riffAdaptive(dark: 0x1f2938, light: 0xffffff))
             .overlay(alignment: .top) {
-                LinearGradient(colors: [.black.opacity(0.9), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 100)
-                    .allowsHitTesting(false)
+                if colorScheme == .dark {
+                    LinearGradient(colors: [.black.opacity(0.9), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 100)
+                        .allowsHitTesting(false)
+                } else {
+                    LinearGradient(stops: [
+                        .init(color: .white.opacity(0.92), location: 0),
+                        .init(color: .white.opacity(0.78), location: 0.6),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 100)
+                        .shadow(color: .black.opacity(0.12), radius: 5, x: 0, y: 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .overlay(alignment: .top) {
                 HStack {
                     Text(title).font(.headline).lineLimit(1)
                     Spacer()
-                    Glyph("minus.magnifyingglass", L("decrease.font.size")) {
+                    Glyph("minus.magnifyingglass", L("decrease.font.size"), onDarkBackground: colorScheme == .dark) {
                         zoom -= 1
                     }.disabled(zoom <= -6)
-                    Glyph("plus.magnifyingglass", L("increase.font.size")) {
+                    Glyph("plus.magnifyingglass", L("increase.font.size"), onDarkBackground: colorScheme == .dark) {
                         zoom += 1
                     }.disabled(zoom >= 6)
-                    Glyph("xmark", L("close.lyrics")) {
+                    Glyph("xmark", L("close.lyrics"), onDarkBackground: colorScheme == .dark) {
                         store.showingLyrics = false
                     }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.riffText)
                 .padding(.horizontal, 24)
                 .frame(height: 64)
             }
@@ -66,7 +79,7 @@ package struct LyricsView: View {
 }
 
 extension Color {
-    static let lyricUpcoming = Color(red: 0.76, green: 0.81, blue: 0.89)
+    static let lyricUpcoming = riffAdaptive(dark: 0xc2cfe3, light: 0x536158)
 }
 
 struct LyricsCredit: View {

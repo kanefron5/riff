@@ -35,7 +35,7 @@ public struct TrackSummary: View {
             case .history:
                 Text(title).font(.system(size: 15, weight: .medium))
             case .queue:
-                Text(title).foregroundStyle(current ? Color.greenRI : .white)
+                Text(title).foregroundStyle(current ? Color.riffAccent : .riffText)
             }
             Text(detail).font(style == .history ? .system(size: 13) : .riffCaption)
                 .foregroundStyle(Color.muted)

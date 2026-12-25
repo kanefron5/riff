@@ -15,6 +15,7 @@ package struct Discover: View {
     private let entry: NavigationEntry
     @State private var scrolling: HomeScroll
     @Environment(Store.self) var store
+    @Environment(\.colorScheme) private var colorScheme
     @State private var tint: Color?
     private var catalog: Catalog { store.catalog }
 
@@ -54,7 +55,7 @@ package struct Discover: View {
                 scrolling.active = phase.isScrolling
             }
             .background(alignment: .top) {
-                (tint ?? Color.riffSurface)
+                (tint?.opacity(colorScheme == .light ? 0.2 : 1) ?? Color.riffSurface)
                     .animation(.easeInOut(duration: 0.38), value: tint)
                     .frame(height: cols == 4 ? 254 : 336)
                     .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))

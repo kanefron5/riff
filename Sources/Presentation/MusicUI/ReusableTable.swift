@@ -107,7 +107,7 @@ package struct ReusableTable<Version: Equatable, Row: View>: NSViewRepresentable
                 .environment(\.riffInteractionEnabled, interactionEnabled)
                 .environment(\.navigationPreview, preview)
                 .buttonStyle(RiffButtonStyle())
-                .font(.riffBody).foregroundStyle(.white).environment(\.colorScheme, .dark))
+                .font(.riffBody).foregroundStyle(Color.riffText))
         }
         if !layoutChanged {
             if let rowUpdate, (0..<count).contains(rowUpdate.index) {

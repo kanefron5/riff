@@ -15,7 +15,7 @@ public struct LyricsButton: View {
 
     public var body: some View {
         ScalingButton(enabled: enabled, action: action) { hovered in
-            let color: Color = active ? .greenRI : hovered && enabled ? .white : .muted
+            let color: Color = active ? .riffAccent : hovered && enabled ? .riffText : .muted
             Path { path in
                 path.addArc(center: CGPoint(x: 4, y: 4), radius: 3.2,
                             startAngle: .degrees(140), endAngle: .degrees(400), clockwise: false)

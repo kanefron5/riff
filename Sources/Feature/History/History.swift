@@ -125,7 +125,7 @@ package struct HistoryView: View {
                     let weekday = days[i].formatted(.dateTime.locale(locale).weekday(.abbreviated))
                     VStack(spacing: 5) {
                         Text(weekday.capitalized + " · " + days[i].formatted(.dateTime.day()))
-                            .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color.profileLime : .primary)
+                            .bold().foregroundStyle(values[i] == peak && peak > 0 ? Color.profileHighlight : .primary)
                         Text(values[i] > 0 ? durationText(values[i]) : L("0.min"))
                             .foregroundStyle(Color.muted).font(.callout)
                     }.lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)

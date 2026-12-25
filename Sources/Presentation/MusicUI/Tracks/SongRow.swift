@@ -23,7 +23,7 @@ package struct TrackHeader: View {
             Image(systemName: "clock").icon(15).frame(width: 54, alignment: .trailing)
             Color.clear.frame(width: 39)
         }.foregroundStyle(Color.muted).frame(height: 33)
-            .overlay(alignment: .bottom) { Color.white.opacity(0.12).frame(height: 1) }.padding(.bottom, 9)
+            .overlay(alignment: .bottom) { Color.riffOverlay.opacity(0.12).frame(height: 1) }.padding(.bottom, 9)
     }
 }
 
@@ -71,7 +71,7 @@ package struct SongRow: View {
                     else if running { Image(systemName: "waveform") }
                     else { Text(String(position+1)).monospacedDigit() }
                 }.font(.riffLead).frame(width: 48, height: height).contentShape(Rectangle())
-                    .foregroundStyle(current ? Color.greenRI : hovered ? .white : .muted)
+                    .foregroundStyle(current ? Color.riffAccent : hovered ? .riffText : .muted)
             }.help(offline ? L("waiting.for.drive.connection") : running ? L("pause") : L("play"))
             HStack(spacing: 12) {
                 if !page.isAlbum {
@@ -83,9 +83,9 @@ package struct SongRow: View {
                     if lyricMatch { Text(L("lyrics.search.match")).font(.caption).foregroundStyle(Color.muted) }
                     Button(action: play) {
                         Text(track.title).font(.riffLead).lineLimit(1)
-                            .foregroundStyle(current ? Color.greenRI : .white)
+                            .foregroundStyle(current ? Color.riffAccent : .riffText)
                     }.help(track.title)
-                    ArtistLine(track: track, color: hovered ? .white : .muted).font(.riffBody)
+                    ArtistLine(track: track, color: hovered ? .riffText : .muted).font(.riffBody)
                 }
             }.padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading)
             if !page.isAlbum && width > 510 {
@@ -94,7 +94,7 @@ package struct SongRow: View {
                     else {
                         Button { store.go(.album(track.albumKey)) } label: { Text(MetadataPlaceholder.display(track.album)).lineLimit(1) }.help(track.album)
                     }
-                }.foregroundStyle(hovered ? .white : Color.muted).padding(.trailing, 6)
+                }.foregroundStyle(hovered ? .riffText : Color.muted).padding(.trailing, 6)
                     .frame(width: width*0.25, alignment: .leading)
             }
             FavoriteButton(track: track).opacity(hovered || store.liked(track) ? 1 : 0).frame(width: 30)
@@ -107,7 +107,7 @@ package struct SongRow: View {
                 .opacity(hovered ? 1 : 0).help(L("track.menu"))
         }
         .frame(height: height).contentShape(Rectangle())
-        .background(hovered ? .white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .background(hovered ? Color.riffOverlay.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 5))
         .opacity(offline ? 0.53 : 1)
         .riffHover { hovered = $0 }
         .handCursor().onTapGesture(count: 2) { play() }

@@ -95,7 +95,7 @@ package struct RankedTrackRow: View {
     package var body: some View {
         Button(action: play) {
             HStack(spacing: 14) {
-                Text(String(format: "%02d", rank)).font(.title2.bold()).foregroundStyle(Color.profileLilac)
+                Text(String(format: "%02d", rank)).font(.title2.bold()).foregroundStyle(Color.profileVioletInk)
                 Art(key: track.artwork, size: 46)
                 TrackSummary(track.title, detail: MetadataPlaceholder.display(track.artist), style: .history)
                 Spacer()

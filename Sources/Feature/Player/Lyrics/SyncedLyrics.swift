@@ -65,9 +65,9 @@ struct SyncedLyrics: View {
                     } label: {
                         Label(L("synchronization"), systemImage: "waveform")
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Color.riffOnText)
                             .padding(.horizontal, 28).padding(.vertical, 14)
-                            .background(.white, in: Capsule())
+                            .background(Color.riffText, in: Capsule())
                     }
                     .buttonStyle(RiffButtonStyle())
                     .padding(.bottom, 28)
@@ -94,6 +94,7 @@ private struct LyricRow: View, Equatable {
         lhs.line == rhs.line && lhs.current == rhs.current && lhs.past == rhs.past && lhs.player === rhs.player
     }
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var hovered = false
 
     var body: some View {
@@ -105,7 +106,7 @@ private struct LyricRow: View, Equatable {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .underline(hovered)
-                .foregroundStyle(current || hovered ? Color.white : Color.lyricUpcoming.opacity(past ? 0.5 : 1))
+                .foregroundStyle(current || hovered ? Color.riffText : Color.lyricUpcoming.opacity(past ? (colorScheme == .dark ? 0.5 : 0.8) : 1))
         }
         .buttonStyle(RiffButtonStyle())
         .riffHover { hovered = $0 }

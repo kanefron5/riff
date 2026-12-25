@@ -27,7 +27,7 @@ package struct CrossfadeSettings: View {
             HStack {
                 Text(L("crossfade.between.tracks"))
                 Spacer()
-                Text(L("sec", [String(describing: player.crossfade)])).monospacedDigit().foregroundStyle(Color.greenRI)
+                Text(L("sec", [String(describing: player.crossfade)])).monospacedDigit().foregroundStyle(Color.riffAccent)
             }
             Text(L("adjust.fade.and.overlap.duration")).foregroundStyle(Color.muted)
             HStack(spacing: 12) {

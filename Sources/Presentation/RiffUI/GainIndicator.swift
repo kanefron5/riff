@@ -19,7 +19,7 @@ package struct GainIndicator: View {
             Text(text).monospacedDigit()
         }
         .font(.riffCaption).lineLimit(1).minimumScaleFactor(0.85)
-        .foregroundStyle(active ? Color.greenRI : Color.muted)
+        .foregroundStyle(active ? Color.riffAccent : Color.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(detail)
         .help(detail)

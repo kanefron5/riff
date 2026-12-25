@@ -38,6 +38,9 @@ final class SettingsTests: XCTestCase {
             SettingsSection.allCases.filter { $0.matches(text, sources: [source]) }
         }
         XCTAssertEqual(matches("  "), SettingsSection.allCases)
+        XCTAssertEqual(matches("оформление"), [.general])
+        XCTAssertEqual(matches("язык"), [.general])
+        XCTAssertEqual(matches("appearance"), [.general])
         XCTAssertEqual(matches("индикатор громкости"), [.developer])
         XCTAssertEqual(matches("РАДИО"), [.recommendations])
         XCTAssertEqual(matches("музыка  очередь"), [.recommendations])

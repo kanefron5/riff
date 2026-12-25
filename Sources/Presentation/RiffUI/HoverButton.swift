@@ -22,7 +22,7 @@ public struct HoverButton: ButtonStyle {
         let light: Double
         @State var hovered = false
         var body: some View {
-            content.contentShape(Rectangle()).background(hovered ? Color.white.opacity(light) : Color.clear)
+            content.contentShape(Rectangle()).background(hovered ? Color.riffOverlay.opacity(light) : Color.clear)
                 .background(base).clipShape(RoundedRectangle(cornerRadius: radius))
                 .handCursor().opacity(pressed ? 0.75 : 1).riffHover { hovered = $0 }
         }

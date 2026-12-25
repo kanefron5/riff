@@ -132,11 +132,38 @@ final class StoreHost: ObservableObject {
     }
 }
 
+@MainActor
+final class SystemAppearanceObserver: ObservableObject {
+    @Published private(set) var isDark: Bool
+    private var observation: NSKeyValueObservation?
+
+    init() {
+        let app = NSApplication.shared
+        isDark = Self.isDarkAppearance(app.effectiveAppearance)
+        observation = app.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.refresh() }
+        }
+    }
+
+    private static func isDarkAppearance(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    private func refresh() {
+        let next = Self.isDarkAppearance(NSApplication.shared.effectiveAppearance)
+        if isDark != next { isDark = next }
+    }
+}
+
 @main
 struct RiffApp: App {
     @NSApplicationDelegateAdaptor(RiffDelegate.self) var delegate
     @StateObject private var host = StoreHost()
+    @StateObject private var systemAppearance = SystemAppearanceObserver()
     @State private var modalState = RiffModalState()
+    @AppStorage(RiffAppearance.themeKey) private var theme = RiffAppearance.Theme.system.rawValue
+    private var selectedTheme: RiffAppearance.Theme { RiffAppearance.selectedTheme(theme: theme) }
+    private var resolvedTheme: RiffAppearance.Theme { selectedTheme.resolved(systemIsDark: systemAppearance.isDark) }
     @AppStorage(RiffLanguage.defaultsKey) private var language = RiffLanguage.system.rawValue
     var store: Store? { host.store }
 
@@ -150,15 +177,18 @@ struct RiffApp: App {
                     .modifier(RiffUpdateMonitor())
                     .environment(store)
                     .environment(\.riffModalState, modalState)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(resolvedTheme.colorScheme)
                     .tint(.greenRI)
+                    .onChange(of: selectedTheme) { _, _ in
+                        Diagnostics.shared.log(.info, .settingsChanged)
+                    }
                     .buttonStyle(RiffButtonStyle())
                     .focusEffectDisabled()
                     .font(.riffBody)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.riffText)
                     .frame(minWidth: 910, minHeight: 610)
                     .ignoresSafeArea(.container, edges: .top)
-                    .background(WindowReader { delegate.mainWindow = $0 })
+                    .background(WindowReader(theme: resolvedTheme) { delegate.mainWindow = $0 })
                     .id(ObjectIdentifier(store))
                     .task(id: ObjectIdentifier(store)) {
                         delegate.store = store
@@ -213,10 +243,24 @@ struct RiffApp: App {
 }
 
 struct WindowReader: NSViewRepresentable {
+    var theme: RiffAppearance.Theme
     var onWindow: (NSWindow) -> Void
+
+    private static func applyTheme(_ theme: RiffAppearance.Theme, to window: NSWindow) {
+        let appearance: NSAppearance?
+        switch theme {
+        case .system, .dark: appearance = NSAppearance(named: .darkAqua)
+        case .light: appearance = NSAppearance(named: .aqua)
+        }
+        if window.appearance?.name != appearance?.name { window.appearance = appearance }
+        window.backgroundColor = theme == .light
+            ? NSColor(srgbRed: 231 / 255.0, green: 235 / 255.0, blue: 232 / 255.0, alpha: 1)
+            : .black
+    }
 
     final class Reader: NSView {
         var onWindow: ((NSWindow) -> Void)?
+        var theme: RiffAppearance.Theme = .dark
         private var mouseMonitor: Any?
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -232,10 +276,9 @@ struct WindowReader: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             guard let window else { return }
             onWindow?(window)
+            WindowReader.applyTheme(theme, to: window)
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
-            window.backgroundColor = .black
-            window.appearance = NSAppearance(named: .darkAqua)
             window.tabbingMode = .disallowed
             window.isMovableByWindowBackground = false
             // The transparent native title bar also starts drags over SwiftUI controls.
@@ -245,47 +288,19 @@ struct WindowReader: NSViewRepresentable {
                 }
                 return event
             }
-            for event in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification,
-                          NSWindow.didBecomeKeyNotification] {
-                NotificationCenter.default.addObserver(self, selector: #selector(alignControls),
-                                                       name: event, object: window)
-            }
-            DispatchQueue.main.async { [weak self] in self?.alignControls() }
-        }
-
-        @objc private func alignControls() {
-            guard let window, !window.styleMask.contains(.fullScreen),
-                  let close = window.standardWindowButton(.closeButton),
-                  let bar = close.superview, let container = bar.superview,
-                  container !== window.contentView?.superview else { return }
-
-            // Keep the native buttons inside the title bar's hit-testing area.
-            let height = TopBar.barHeight
-            if container.frame.height < height {
-                var frame = container.frame
-                if container.superview?.isFlipped != true {
-                    frame.origin.y = frame.maxY - height
-                }
-                frame.size.height = height
-                container.frame = frame
-                container.layoutSubtreeIfNeeded()
-            }
-            let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
-            for (index, type) in buttons.enumerated() {
-                guard let button = window.standardWindowButton(type), button.superview === bar else { continue }
-                let center = bar.convert(NSPoint(x: 27 + CGFloat(index) * 23,
-                                                 y: window.frame.height - height / 2), from: nil)
-                button.setFrameOrigin(NSPoint(x: center.x - button.frame.width / 2,
-                                              y: center.y - button.frame.height / 2))
-            }
         }
     }
     func makeNSView(context: Context) -> NSView {
         let reader = Reader()
         reader.onWindow = onWindow
+        reader.theme = theme
         return reader
     }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard let reader = nsView as? Reader, reader.theme != theme else { return }
+        reader.theme = theme
+        if let window = reader.window { Self.applyTheme(theme, to: window) }
+    }
 }
 
 struct Shell: View {
@@ -348,7 +363,7 @@ struct Shell: View {
                 }
                 PlaybackBar(player: store.player).frame(height: 88)
             }
-            .background(.black)
+            .background(Color.riffCanvas)
             .navigationSwipe(enabled: !store.back.isEmpty && !store.showingLyrics && store.dialog == nil && store.alert == nil && !settling) { distance, ended, cancelled in
                 guard !settling else { return }
                 if !ended {
@@ -390,7 +405,7 @@ struct Shell: View {
             }
         })
         .riffSheet(item: $store.dialog) { dialog in
-            DialogView(dialog: dialog).environment(store).preferredColorScheme(.dark)
+            DialogView(dialog: dialog).environment(store)
         }
         .alert("Riff", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button(L("close")) { store.alert = nil }

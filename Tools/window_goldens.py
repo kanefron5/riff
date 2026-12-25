@@ -12,6 +12,15 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCES = ROOT / "Tests" / "WindowGoldens"
 WORK = Path("/tmp/RiffWindowGoldensFixture")
+THEMES = ("dark", "light")
+
+
+def capture_theme(scenario):
+    # References must be independent of the host macOS appearance.
+    theme = scenario.get("theme", "dark") if scenario else "dark"
+    if theme not in THEMES:
+        raise ValueError(f"Для эталонов нужна фиксированная тема: {theme}")
+    return theme
 
 
 def feature_scenarios():
@@ -21,35 +30,39 @@ def feature_scenarios():
         name, flag, frames = scenario["name"], scenario["flag"], scenario["frames"]
         if (not re.fullmatch(r"[a-z0-9-]+", name) or name in names
                 or not re.fullmatch(r"[A-Za-z0-9._]+", flag)
-                or not frames or any(not re.fullmatch(r"[a-z0-9-]+", frame) for frame in frames)):
+                or not frames or any(not re.fullmatch(r"[a-z0-9-]+", frame) for frame in frames)
+                or scenario.get("theme", "dark") not in THEMES):
             raise ValueError(f"Некорректный визуальный сценарий: {name}")
         names.add(name)
     return scenarios
 
 
-def capture(binary_dir, scenario, update):
+def capture(binary_dir, scenario, update, baseline_theme="dark"):
     if WORK.exists():
         raise SystemExit(f"Каталог {WORK} уже существует. Удалите или переименуйте его перед запуском.")
     WORK.mkdir()
     try:
         actual = WORK / "frames"
         env = os.environ.copy()
+        theme = capture_theme(scenario) if scenario else baseline_theme
         env.update(RIFF_TEST_DATA=str(WORK / "Library"), RIFF_WINDOW_GOLDENS=str(actual),
+                   RIFF_GOLDEN_THEME=theme,
                    RIFF_GOLDEN_DEFAULTS="Riff.Golden." + str(uuid.uuid4()))
         env.pop("RIFF_GOLDEN_FEATURE", None)
         env.pop("RIFF_GOLDEN_FRAMES", None)
         env.pop("RIFF_GOLDEN_FLAG", None)
         env.pop("RIFF_UPDATE_GOLDENS", None)
-        args = [str(Path(binary_dir) / "Riff"), "-interface.language", "ru", "-mix.enabled", "YES"]
+        args = [str(Path(binary_dir) / "Riff"), "-interface.language", "ru", "-mix.enabled", "YES",
+                "-appearance.theme", theme]
         for item in feature_scenarios():
             args += ["-" + item["flag"], "YES" if scenario and item["name"] == scenario["name"] else "NO"]
         if scenario:
-            print(f"Проверка с включённым флагом {scenario['flag']}...", flush=True)
+            print(f"Проверка с включённым флагом {scenario['flag']}, тема {theme}...", flush=True)
             env["RIFF_GOLDEN_FEATURE"] = scenario["name"]
             env["RIFF_GOLDEN_FLAG"] = scenario["flag"]
             env["RIFF_GOLDEN_FRAMES"] = ",".join(scenario["frames"])
         else:
-            print("Проверка обычных эталонов...", flush=True)
+            print(f"Проверка обычных эталонов, тема {theme}...", flush=True)
         subprocess.run(args, cwd=ROOT, env=env, check=True, timeout=180)
         frames = sorted(actual.glob("*.png"))
         if len(frames) != 18:
@@ -86,6 +99,8 @@ def select_scenarios(branch, scenarios, mode="auto", name=None):
         name = branch.removeprefix("feature/")
         matches = [item for item in scenarios if item["name"] == name]
         if matches:
+            if mode == "push" and matches[0].get("checkBaselineOnPush", False):
+                return [None, *matches]
             return matches
     return [None]
 
@@ -94,6 +109,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--update", action="store_true", help="Обновить выбранные эталоны")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--push", action="store_true", help="Проверить наборы для pre-push")
     mode.add_argument("--baseline", action="store_true", help="Проверить обычные эталоны")
     mode.add_argument("--all", action="store_true", help="Проверить обычные эталоны и все функции")
     mode.add_argument("--feature", metavar="NAME", help="Проверить функцию")
@@ -110,13 +126,14 @@ def main():
         except ValueError as error:
             parser.error(str(error))
     else:
-        selection = select_scenarios(current_branch(), scenarios)
+        selection = select_scenarios(current_branch(), scenarios, "push" if args.push else "auto")
     subprocess.run(["swift", "build", "--disable-sandbox", "--product", "Riff"], cwd=ROOT, check=True)
     binary_dir = subprocess.check_output(
         ["swift", "build", "--disable-sandbox", "--show-bin-path"], cwd=ROOT, text=True
     ).strip()
     for scenario in selection:
-        capture(binary_dir, scenario, args.update or bool(args.update_feature))
+        for theme in (THEMES if scenario is None else (capture_theme(scenario),)):
+            capture(binary_dir, scenario, args.update or bool(args.update_feature), theme)
 
 
 if __name__ == "__main__":

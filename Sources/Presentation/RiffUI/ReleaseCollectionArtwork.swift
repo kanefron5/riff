@@ -9,7 +9,7 @@ public struct ReleaseCollectionArtwork: View {
         ZStack {
             LinearGradient(colors: [Color(hex: 0x254638), Color(hex: 0x14271f), Color(hex: 0x151d19)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [Color.greenRI.opacity(0.23), .clear],
+            RadialGradient(colors: [Color(hex: 0x1ed760).opacity(0.23), .clear],
                            center: .topTrailing, startRadius: 0, endRadius: size * 0.9)
             vinyl
                 .frame(width: size * 0.55, height: size * 0.55)
@@ -23,7 +23,7 @@ public struct ReleaseCollectionArtwork: View {
                 .font(.system(size: size * 0.075, weight: .bold))
                 .foregroundStyle(Color(hex: 0x102218))
                 .frame(width: size * 0.17, height: size * 0.17)
-                .background(Color.greenRI, in: Circle())
+                .background(Color(hex: 0x1ed760), in: Circle())
                 .shadow(color: .black.opacity(0.3), radius: size * 0.025, y: size * 0.015)
                 .offset(x: size * 0.34, y: size * 0.34)
         }

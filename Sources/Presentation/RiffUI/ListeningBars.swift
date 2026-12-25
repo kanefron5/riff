@@ -17,7 +17,7 @@ package struct ListeningBars: View {
             ForEach(values.indices, id: \.self) { i in
                 let value = values[i]
                 Capsule()
-                    .fill(value > 0 && value == peak ? Color.profileLime : .white.opacity(0.55))
+                    .fill(value > 0 && value == peak ? Color.profileHighlight : Color.riffOverlay.opacity(0.55))
                     .frame(maxWidth: 32)
                     .frame(height: peak > 0 ? max(3, 84 * value / peak) : 3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

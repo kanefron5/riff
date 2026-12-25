@@ -50,7 +50,9 @@ package struct SettingsPage: View {
                                 Text(section.title).font(.system(size: 16, weight: .bold))
                             }
                             switch section {
-                            case .language: LanguageSettings()
+                            case .general:
+                                AppearanceSettings()
+                                LanguageSettings()
                             case .developer: DeveloperSettings()
                             case .online: OnlineSettings()
                             case .library: LibrarySettings()
@@ -109,6 +111,25 @@ private struct LanguageSettings: View {
         SettingRow(title: L("settings.language.title"), detail: L("settings.language.description")) {
             FilterMenu(RiffLanguage.allCases.map { ($0.rawValue, $0.title) },
                        selection: $language, symbol: "globe")
+        }
+    }
+}
+
+private struct AppearanceSettings: View {
+    @AppStorage(RiffAppearance.themeKey) private var theme = RiffAppearance.Theme.system.rawValue
+
+    private func title(_ value: RiffAppearance.Theme) -> String {
+        switch value {
+        case .system: return L("appearance.system")
+        case .dark: return L("appearance.dark")
+        case .light: return L("appearance.light")
+        }
+    }
+
+    var body: some View {
+        SettingRow(title: L("appearance.theme"), detail: L("appearance.detail")) {
+            FilterMenu(RiffAppearance.Theme.allCases.map { ($0.rawValue, title($0)) },
+                       selection: $theme, symbol: "circle.lefthalf.filled")
         }
     }
 }

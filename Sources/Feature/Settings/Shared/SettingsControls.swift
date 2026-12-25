@@ -42,7 +42,7 @@ package struct SettingsButton: ButtonStyle {
     package func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.riffBold)
             .padding(.horizontal, 16).frame(height: 34)
-            .background(.white.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
+            .background(Color.riffOverlay.opacity(configuration.isPressed ? 0.18 : 0.1), in: Capsule())
             .handCursor()
             .opacity(enabled ? 1 : 0.45)
     }

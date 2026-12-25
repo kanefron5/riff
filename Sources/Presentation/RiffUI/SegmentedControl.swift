@@ -20,7 +20,7 @@ public struct SegmentedControl<Value: Hashable>: View {
                 } label: {
                     Text(title)
                         .font(.riffMedium)
-                        .foregroundStyle(selection == value ? Color.black : Color.muted)
+                        .foregroundStyle(selection == value ? Color.riffOnAccent : Color.muted)
                         .padding(.horizontal, 14)
                         .frame(height: 38)
                         .background {

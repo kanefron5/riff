@@ -66,6 +66,7 @@ private struct CollectionContentView<Supplement: View>: View {
     private let searchingNow: Bool
     @State private var model: CollectionViewModel
     @Environment(Store.self) var store
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.navigationPreview) private var preview
     private var entry: NavigationEntry { preview ?? store.navigation }
     let page: Page
@@ -193,7 +194,7 @@ private struct CollectionContentView<Supplement: View>: View {
                     .padding(.horizontal, 16).padding(.bottom, 60).frame(maxWidth: .infinity, alignment: .leading)
                     .background(alignment: .top) {
                         if page != .search {
-                            LinearGradient(colors: [colors.1.opacity(0.62), .paneRI], startPoint: .top, endPoint: .bottom)
+                            LinearGradient(colors: [colors.1.opacity(colorScheme == .light ? 0.12 : 0.62), .paneRI], startPoint: .top, endPoint: .bottom)
                                 .frame(height: 190)
                         }
                     }

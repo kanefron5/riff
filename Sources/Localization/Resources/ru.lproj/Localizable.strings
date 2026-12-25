@@ -327,6 +327,7 @@
 "settings.language.description" = "Язык интерфейса Riff.";
 "settings.language.russian" = "Русский";
 "settings.language.system" = "Системный";
+"settings.general.title" = "Основное";
 "settings.language.title" = "Язык";
 "settings.library.title" = "Медиатека";
 "settings.menu" = "Настройки…";
@@ -489,3 +490,11 @@
 "diagnostics.clear.confirm" = "Очистить журнал?";
 "diagnostics.clear.detail" = "Все сохранённые события будут удалены.";
 "diagnostics.clear.failed" = "Не удалось очистить журнал.";
+
+"appearance.title" = "Оформление";
+"appearance.theme" = "Тема";
+"appearance.detail" = "Цветовая тема приложения.";
+"appearance.dark" = "Тёмная";
+"appearance.light" = "Светлая";
+"search.appearance" = "тема оформление светлая тёмная цвет";
+"appearance.system" = "Системная";
