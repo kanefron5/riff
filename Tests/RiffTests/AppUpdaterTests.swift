@@ -24,6 +24,29 @@ final class AppUpdaterTests: XCTestCase {
         XCTAssertEqual(release.body, "Changes")
     }
 
+    func testReleaseNotesUseSelectedLanguage() {
+        let body = """
+        ## Русский
+        ### Исправления
+        - Исправлен звук.
+        ## English
+        ### Fixes
+        - Audio fixed.
+        ## Français
+        - Son corrigé.
+        """
+        XCTAssertEqual(ReleaseNotesLanguage.text(from: body, language: .ru), "### Исправления\n- Исправлен звук.")
+        XCTAssertEqual(ReleaseNotesLanguage.text(from: body, language: .en), "### Fixes\n- Audio fixed.")
+    }
+
+    func testReleaseNotesKeepLegacyBodyAndFallbackToEnglish() {
+        XCTAssertEqual(ReleaseNotesLanguage.text(from: "## Fixes\n- Audio fixed.", language: .ru),
+                       "## Fixes\n- Audio fixed.")
+        XCTAssertEqual(ReleaseNotesLanguage.text(from: "## English\n- Audio fixed.", language: .ru),
+                       "- Audio fixed.")
+        XCTAssertEqual(ReleaseNotesLanguage.text(from: "## Русский\n- Исправлено.", language: .en), "")
+    }
+
     func testArchiveChecksum() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }

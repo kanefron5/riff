@@ -12,9 +12,9 @@ package enum RiffLanguage: String, CaseIterable {
     package var locale: Locale {
         switch self {
         case .system:
-            let preferred = Locale.preferredLanguages.first ?? "ru"
+            let preferred = Locale.preferredLanguages.first ?? "en"
             let language = Locale(identifier: preferred).language.languageCode?.identifier
-            return Locale(identifier: language == "en" ? "en" : "ru")
+            return Locale(identifier: language == "ru" ? "ru" : "en")
         case .ru: return Locale(identifier: "ru")
         case .en: return Locale(identifier: "en")
         }

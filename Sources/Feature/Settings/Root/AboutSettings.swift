@@ -103,7 +103,7 @@ struct UpdateSheet: View {
                 Text(String(format: L("update.available"), release.tag_name))
                     .font(.headline)
                 ScrollView {
-                    ReleaseNotesView(bodyText: release.body ?? "")
+                    ReleaseNotesView(bodyText: ReleaseNotesLanguage.text(from: release.body ?? "", language: .selected))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -155,6 +155,29 @@ struct UpdateSheet: View {
     private var retryButton: some View {
         Button(L("update.retry")) { Task { await updater.check(current: current) } }
             .buttonStyle(SettingsButton())
+    }
+}
+
+enum ReleaseNotesLanguage {
+    static func text(from body: String, language: RiffLanguage) -> String {
+        let lines = body.components(separatedBy: .newlines)
+        let headings = lines.indices.filter { lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix("## ") }
+        func section(_ title: String) -> String? {
+            guard let start = headings.first(where: { lines[$0].trimmingCharacters(in: .whitespaces) == "## " + title }) else {
+                return nil
+            }
+            let end = headings.first(where: { $0 > start }) ?? lines.count
+            let content = lines[(start + 1)..<end].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            return content.isEmpty ? nil : content
+        }
+        let russian = section("Русский")
+        let english = section("English")
+        // Older releases contain a single unlabelled set of notes.
+        guard russian != nil || english != nil else { return body }
+        if language.locale.language.languageCode?.identifier == "ru" {
+            return russian ?? english ?? ""
+        }
+        return english ?? ""
     }
 }
 
