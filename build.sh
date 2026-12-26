@@ -11,7 +11,12 @@ if [[ -z "${RIFFVELIO_SIGN_IDENTITY:-}" ]]; then
     fi
 fi
 if [[ "$RIFFVELIO_SIGN_IDENTITY" != "-" ]]; then
-    if ! security find-identity -v -p codesigning | grep -Fq "\"$RIFFVELIO_SIGN_IDENTITY\""; then
+    if [[ -n "${RIFFVELIO_SIGN_KEYCHAIN:-}" ]]; then
+        identities="$(security find-identity -p codesigning "$RIFFVELIO_SIGN_KEYCHAIN")"
+    else
+        identities="$(security find-identity -v -p codesigning)"
+    fi
+    if ! grep -Fq "$RIFFVELIO_SIGN_IDENTITY" <<< "$identities"; then
         echo "Сертификат подписи не найден." >&2
         exit 1
     fi
@@ -65,7 +70,11 @@ xcrun actool Resources/RiffvelioIcon.icon --compile "$stage/icons" --platform ma
     --output-partial-info-plist "$stage/icons/info.plist" --output-format human-readable-text
 cp "$stage/icons/Assets.car" "$app/Contents/Resources/"
 python3 bundle_audio.py "$app"
-codesign --force --sign "$RIFFVELIO_SIGN_IDENTITY" --timestamp=none "$app"
+if [[ -n "${RIFFVELIO_SIGN_KEYCHAIN:-}" ]]; then
+    codesign --force --keychain "$RIFFVELIO_SIGN_KEYCHAIN" --sign "$RIFFVELIO_SIGN_IDENTITY" --timestamp=none "$app"
+else
+    codesign --force --sign "$RIFFVELIO_SIGN_IDENTITY" --timestamp=none "$app"
+fi
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ "$mode" != build ]]; then
     /bin/bash Tools/install_app.sh "$mode" "$app" /Applications
