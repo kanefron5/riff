@@ -1,102 +1,75 @@
+<p align="right"><strong>English</strong> · <a href="README.ru.md">Русский</a></p>
+
 <div align="center">
-  <img src="Docs/riffvelio-icon.png" width="256" height="256" alt="Иконка Riffvelio">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/wave-dark.svg"><img src="Docs/readme/wave-light.svg" width="34%" align="middle" alt=""></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/riffvelio-icon.png"><img src="Docs/riffvelio-icon-light.png" width="20%" align="middle" alt=""></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/wave-dark.svg"><img src="Docs/readme/wave-light.svg" width="34%" align="middle" alt=""></picture>
   <h1>Riffvelio</h1>
-  <p>Музыкальный плеер для Mac с локальной медиатекой</p>
-  <p><img src="Docs/riffvelio-badges.svg" width="300" height="22" alt="macOS 27, Apple Silicon, Offline-first"></p>
-  <p><a href="https://github.com/kanefron5/riffvelio/releases/latest">Скачать Riffvelio</a></p>
+  <h3>A music player for your Mac</h3>
+  <p>Play music from your folders and external drives. Listen offline, no account needed.</p>
+  <p><strong><a href="https://github.com/kanefron5/riffvelio/releases/latest">Download Riffvelio for Mac ↓</a></strong></p>
+  <p><sub>Requires a Mac with Apple silicon and macOS 27</sub></p>
 </div>
 
-Добавьте папки с музыкой, соберите любимые треки в плейлисты и слушайте без интернета. Riffvelio хранит медиатеку и историю на вашем Mac. Аккаунт не нужен.
-
 <p align="center">
-  <img src="Docs/screenshots/01-home.png" width="760" alt="Главная страница Riffvelio">
+  <a href="Docs/screenshots/en/albums.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/albums.png"><img src="Docs/screenshots/en/light/albums.png" width="49%" alt="Albums"></picture></a>
+  <a href="Docs/screenshots/en/home.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/home.png"><img src="Docs/screenshots/en/light/home.png" width="49%" alt="Home"></picture></a>
+</p>
+<p align="center">
+  <a href="Docs/screenshots/en/albums.md">View gallery</a>　·　<a href="Docs/screenshots/en/albums-light.md">Light theme</a>　·　<a href="Docs/screenshots/en/albums-dark.md">Dark theme</a>
 </p>
 
-## Ваша музыка
+## <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/library-dark.svg"><img src="Docs/readme/library-light.svg" width="30" align="middle" alt=""></picture> Browse by cover, artist or song
 
-Альбомы, исполнители и треки собраны в одном месте. Ищите по названию, фильтруйте по жанрам и открывайте музыку с подключённых дисков. При отключении диска записи и обложки остаются в медиатеке.
+Flip through album covers, browse an artist’s records or search for a song by name. When you unplug a drive, its albums and artwork stay in view. Plug it back in to listen.
 
 <p align="center">
-  <img src="Docs/screenshots/03-albums.png" width="760" alt="Альбомы">
+  <a href="Docs/screenshots/en/artist.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/artist.png"><img src="Docs/screenshots/en/light/artist.png" width="49%" alt="Artist"></picture></a>
+  <a href="Docs/screenshots/en/playlist.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/playlist.png"><img src="Docs/screenshots/en/light/playlist.png" width="49%" alt="Playlist"></picture></a>
+</p>
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/play-dark.svg"><img src="Docs/readme/play-light.svg" width="30" align="middle" alt=""></picture> Pick the next song or let the music play
+
+Make a playlist for the road or move a favorite song to the front of the queue. Turn on smooth transitions to blend the end of one track into the next.
+
+Turn on recommendations in Settings. **My Wave** picks songs from your collection based on what you listen to. Start **Track radio** from a song to hear more like it.
+
+<p align="center">
+  <a href="Docs/screenshots/en/queue.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/queue.png"><img src="Docs/screenshots/en/light/queue.png" width="86%" alt="Queue"></picture></a>
+</p>
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/lyrics-dark.svg"><img src="Docs/readme/lyrics-light.svg" width="30" align="middle" alt=""></picture> Jump straight to the chorus
+
+Follow the highlighted line as the song plays. Click a line to hear it again. Riffvelio needs an internet connection to find lyrics, then saves them on your Mac for offline listening.
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/profile-dark.svg"><img src="Docs/readme/profile-light.svg" width="30" align="middle" alt=""></picture> Your listening habits in numbers
+
+See how many hours you spent listening and which artists and genres you played most. If you forgot the name of a song you heard yesterday, find it in your listening history.
+
+<p align="center">
+  <a href="Docs/screenshots/en/profile.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/profile.png"><img src="Docs/screenshots/en/light/profile.png" width="49%" alt="Music profile"></picture></a>
+  <a href="Docs/screenshots/en/history.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/history.png"><img src="Docs/screenshots/en/light/history.png" width="49%" alt="Listening history"></picture></a>
 </p>
 
 <p align="center">
-  <a href="#riffvelio-library-albums"><img src="Docs/screenshots/03-albums.png" width="96" alt="Альбомы"></a>
-  <a href="#riffvelio-library-tracks"><img src="Docs/screenshots/02-tracks.png" width="96" alt="Все треки"></a>
-  <a href="#riffvelio-library-artists"><img src="Docs/screenshots/04-artists.png" width="96" alt="Исполнители"></a>
-  <a href="#riffvelio-library-album"><img src="Docs/screenshots/05-album.png" width="96" alt="Альбом"></a>
-  <a href="#riffvelio-library-artist"><img src="Docs/screenshots/07-artist.png" width="96" alt="Исполнитель"></a>
-  <a href="#riffvelio-library-search"><img src="Docs/screenshots/12-search.png" width="96" alt="Поиск"></a>
+  <a href="Docs/screenshots/en/albums.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/albums.png"><img src="Docs/screenshots/en/light/thumbs/albums.png" width="11%" alt="Albums"></picture></a>
+  <a href="Docs/screenshots/en/home.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/home.png"><img src="Docs/screenshots/en/light/thumbs/home.png" width="11%" alt="Home"></picture></a>
+  <a href="Docs/screenshots/en/artist.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/artist.png"><img src="Docs/screenshots/en/light/thumbs/artist.png" width="11%" alt="Artist"></picture></a>
+  <a href="Docs/screenshots/en/playlist.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/playlist.png"><img src="Docs/screenshots/en/light/thumbs/playlist.png" width="11%" alt="Playlist"></picture></a>
+  <a href="Docs/screenshots/en/queue.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/queue.png"><img src="Docs/screenshots/en/light/thumbs/queue.png" width="11%" alt="Queue"></picture></a>
+  <a href="Docs/screenshots/en/now-playing.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/now-playing.png"><img src="Docs/screenshots/en/light/thumbs/now-playing.png" width="11%" alt="Now playing"></picture></a>
+  <a href="Docs/screenshots/en/profile.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/profile.png"><img src="Docs/screenshots/en/light/thumbs/profile.png" width="11%" alt="Music profile"></picture></a>
+  <a href="Docs/screenshots/en/history.md"><picture><source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/en/dark/thumbs/history.png"><img src="Docs/screenshots/en/light/thumbs/history.png" width="11%" alt="Listening history"></picture></a>
 </p>
 
-## Слушайте в своём порядке
+<p align="center"><a href="Docs/screenshots/en/albums.md">Browse all 8 screenshots →</a></p>
 
-Создавайте плейлисты, добавляйте треки в любимые и меняйте очередь на ходу. Перемешивание, повтор и плавные переходы доступны в плеере.
+## <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/readme/download-dark.svg"><img src="Docs/readme/download-light.svg" width="30" align="middle" alt=""></picture> Play your first album
 
-<p align="center">
-  <img src="Docs/screenshots/10-queue.png" width="760" alt="Очередь">
-</p>
+1. [Download Riffvelio](https://github.com/kanefron5/riffvelio/releases/latest) and open it on your Mac. You may see a warning from macOS the first time you open it.
+2. Click **Add folder** and choose a folder with music.
+3. Open an album and press play.
 
-<p align="center">
-  <a href="#riffvelio-playback-queue"><img src="Docs/screenshots/10-queue.png" width="96" alt="Очередь"></a>
-  <a href="#riffvelio-playback-playlist"><img src="Docs/screenshots/06-playlist.png" width="96" alt="Плейлист"></a>
-  <a href="#riffvelio-playback-playlists"><img src="Docs/screenshots/09-playlists.png" width="96" alt="Плейлисты"></a>
-  <a href="#riffvelio-playback-favorites"><img src="Docs/screenshots/11-favorites.png" width="96" alt="Любимые треки"></a>
-</p>
-
-## Тексты песен
-
-Riffvelio находит текст и подсвечивает текущую строку по мере воспроизведения. Нажмите на строку, чтобы перейти к этому моменту трека. Размер текста можно изменить.
-
-Для поиска и загрузки текста нужен интернет. Загруженные тексты сохраняются на Mac и доступны повторно без сети.
-
-<p align="center">
-  <img src="Docs/screenshots/14-lyrics.png" width="370" alt="Подсвечена текущая строка">
-  <img src="Docs/screenshots/15-lyrics-later.png" width="370" alt="Подсветка после перехода к другой позиции">
-</p>
-
-## Откройте свою волну
-
-Включите локальные рекомендации в настройках. «Моя волна» подбирает музыку из вашей медиатеки, а радио по треку собирает очередь похожих записей. Анализ проходит на Mac.
-
-## Ваш музыкальный профиль
-
-Посмотрите, сколько времени вы провели с музыкой, какие исполнители и жанры звучали чаще. Раздел «Твоё звучание» показывает группы музыки по характеру звучания и позволяет сразу их включить.
-
-<p align="center">
-  <img src="Docs/screenshots/13-profile.png" width="760" alt="Музыкальный профиль Riffvelio">
-</p>
-
-История помогает вспомнить, что вы слушали и сколько времени провели с музыкой.
-
-<p align="center">
-  <img src="Docs/screenshots/08-history.png" width="760" alt="История прослушиваний">
-</p>
-
-## Как начать
-
-1. Установите [последнюю версию Riffvelio](https://github.com/kanefron5/riffvelio/releases/latest) и откройте приложение.
-2. Нажмите «Добавить папку» и выберите папку с музыкой на Mac или внешнем диске.
-3. После сканирования откройте альбом или «Все треки» и нажмите «Слушать».
-
-Riffvelio рассчитан на Mac с Apple Silicon и macOS 27. Сборка подписана локально. При первом запуске macOS может показать предупреждение.
-
-## Что работает без сети
-
-Прослушивание локальных файлов, поиск, плейлисты, история и рекомендации работают на Mac. Для поиска текстов песен и новых релизов исполнителей Riffvelio обращается к внешним сервисам. Найденные тексты сохраняются локально.
+Your library and listening history stay on your Mac. Search, playlists and recommendations work offline. You need the internet to look up lyrics and check for new releases from artists.
 
 ---
 
-[Исходники и сборка](Docs/Reference.md)
-
-## Лицензия
-
-Код Riffvelio доступен для бесплатного некоммерческого использования,
-изменения и распространения по [Riffvelio Noncommercial License](LICENSE).
-Для коммерческого использования кода Riffvelio требуется предварительное
-письменное разрешение правообладателя.
-
-Сторонние компоненты сохраняют свои лицензии. Модель Discogs-EffNet
-распространяется по [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-FFmpeg и его зависимости имеют собственные условия использования и
-распространения. Подробнее в [описании сборки](Docs/Reference.md).
+Free for noncommercial use. Commercial use requires prior written permission. [License](LICENSE) · [Project details and credits (in Russian)](Docs/Reference.md)
